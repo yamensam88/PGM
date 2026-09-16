@@ -5,10 +5,11 @@ import prisma from "@/lib/prisma";
 import { assertStrongPassword } from "@/lib/password";
 import { TRIAL_DURATION_DAYS } from "@/lib/plans";
 import { normalizeWorker } from "@/lib/worker";
+import { clearFailedAttempts } from "@/lib/login-throttle";
 import { driverCostFor, computeRunRevenue } from "@/lib/finance";
 import { countWorkingDays } from "@/lib/calendar";
 import { randomBytes } from "crypto";
-import { requireDirection, requireRole, requireOwner, requireFeature, assertTrialQuota, assertCanOperateRun, resolveSessionDriver, assertBelongsToOrg, getMasterOrgId } from "@/lib/authz"; // fix P0-05/P0-07 + SA-C1
+import { requireSession, requireDirection, requireRole, requireOwner, requireFeature, assertTrialQuota, assertCanOperateRun, resolveSessionDriver, assertBelongsToOrg, getMasterOrgId } from "@/lib/authz"; // fix P0-05/P0-07 + SA-C1
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -4157,5 +4158,71 @@ export async function createPortalSession(): Promise<{ ok: boolean; url?: string
     console.error("createPortalSession error:", e, "detail=", e?.detail, "cause=", e?.cause);
     const detail = e?.detail?.message || e?.cause?.message || (e?.cause ? String(e.cause) : "") || e?.code || "";
     return { ok: false, error: (e?.message || "Erreur Stripe inconnue.") + (detail ? ` — détail: ${String(detail).slice(0, 160)}` : "") };
+  }
+}
+
+/**
+ * Changement de son PROPRE mot de passe.
+ *
+ * L'ecran Parametres > Securite affichait deux champs et un bouton relies a rien :
+ * le formulaire n'avait aucune action, aucune verification, aucun enregistrement.
+ * Resultat : personne ne pouvait appliquer la politique de mot de passe depuis
+ * l'application — y compris les comptes crees avec un mot de passe trop court.
+ *
+ * Trois garde-fous ici :
+ *  - le mot de passe ACTUEL est verifie (sinon une session volee suffirait a
+ *    verrouiller definitivement le compte de son proprietaire) ;
+ *  - le nouveau passe par la meme politique que partout ailleurs ;
+ *  - les tentatives de connexion echouees sont purgees, pour ne pas laisser un
+ *    compte bloque juste apres un changement legitime.
+ */
+export async function changeOwnPassword(formData: FormData) {
+  try {
+    const session = await requireSession();
+    const userId = session.user.id;
+
+    const currentPassword = (formData.get("currentPassword") as string) || "";
+    const newPassword = (formData.get("newPassword") as string) || "";
+    const confirmPassword = (formData.get("confirmPassword") as string) || "";
+
+    if (!currentPassword || !newPassword) {
+      throw new Error("Renseignez votre mot de passe actuel et le nouveau.");
+    }
+    if (newPassword !== confirmPassword) {
+      throw new Error("Les deux nouveaux mots de passe ne correspondent pas.");
+    }
+    if (newPassword === currentPassword) {
+      throw new Error("Le nouveau mot de passe doit être différent de l'actuel.");
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new Error("Compte introuvable.");
+
+    const ok = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!ok) throw new Error("Mot de passe actuel incorrect.");
+
+    await assertStrongPassword(newPassword, {
+      email: user.email,
+      firstName: user.first_name,
+      lastName: user.last_name,
+    });
+
+    const hashed = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({ where: { id: userId }, data: { password_hash: hashed } });
+
+    // Journalise le changement et libere le compteur de tentatives.
+    await prisma.sessionLog.create({
+      data: {
+        user_id: user.id,
+        organization_id: user.organization_id,
+        action: "PASSWORD_CHANGED",
+        created_at: new Date(),
+      },
+    }).catch(() => {});
+    await clearFailedAttempts(user.id);
+
+    return { success: true };
+  } catch (e: any) {
+    return { success: false, error: e?.message || "Erreur lors du changement de mot de passe." };
   }
 }

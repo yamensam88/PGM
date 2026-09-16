@@ -22,6 +22,7 @@ import { isSectionBlocked } from "@/lib/access";
 import { LockedFeatureScreen } from "@/components/plans/LockedFeatureScreen";
 import { HrSettingsForm } from "@/components/settings/HrSettingsForm";
 import { hrSettingsFor } from "@/lib/hr-settings";
+import { ChangePasswordForm } from "@/components/settings/ChangePasswordForm";
 
 export const dynamic = 'force-dynamic';
 
@@ -172,16 +173,17 @@ export default async function SettingsPage() {
                 <CardTitle className="flex items-center gap-2"><Key className="w-5 h-5 text-amber-500" /> Mot de passe</CardTitle>
                 <CardDescription>Mettez à jour le mot de passe de votre compte administrateur.</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4 w-full md:max-w-md">
-                <div className="space-y-2">
-                  <Label htmlFor="currentPwd">Mot de passe actuel</Label>
-                  <Input id="currentPwd" type="password" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="newPwd">Nouveau mot de passe</Label>
-                  <Input id="newPwd" type="password" />
-                </div>
-                <Button className="bg-white text-slate-900 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 mt-2">Mettre à jour mot de passe</Button>
+              <CardContent>
+                {/* Ce formulaire n'etait relie a AUCUNE action : deux champs et un bouton
+                    qui ne faisaient rien. Personne ne pouvait donc appliquer la politique
+                    de mot de passe depuis l'application. */}
+                <ChangePasswordForm
+                  context={{
+                    email: session?.user?.email,
+                    firstName: (session?.user as any)?.first_name,
+                    lastName: (session?.user as any)?.last_name,
+                  }}
+                />
               </CardContent>
             </Card>
           </TabsContent>

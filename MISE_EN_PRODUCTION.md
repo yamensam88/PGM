@@ -85,7 +85,11 @@ La nouvelle politique (12 caractères minimum, refus des mots de passe compromis
 créations et aux changements. **Les mots de passe déjà en base ne sont pas revalidés** : le
 compte `sami` conserve son mot de passe de 2 caractères tant qu'il n'est pas changé.
 
-Changez-le dès maintenant, puis demandez à chaque utilisateur existant d'en faire autant.
+Le formulaire **Paramètres → Sécurité** est désormais fonctionnel — il ne l'était pas : deux
+champs et un bouton reliés à aucune action. Il vérifie le mot de passe actuel, applique la
+politique et affiche les règles au fur et à mesure de la saisie.
+
+Changez le vôtre dès maintenant, puis demandez à chaque utilisateur existant d'en faire autant.
 
 ---
 
@@ -144,9 +148,6 @@ récupère les données des portails Colis Privé et GoFo avec ses identifiants.
 fragile techniquement, et probablement contraire aux conditions d'utilisation de ces portails. À
 packager (exécutable signé) et à faire autoriser explicitement par le client — ou, mieux, à remplacer
 par un accès API négocié avec le donneur d'ordre.
-
-**Le formulaire de changement de mot de passe de Paramètres → Sécurité n'est relié à rien** : il
-s'affiche mais n'envoie aucune donnée. Repéré en travaillant sur cet écran ; non corrigé à ce stade.
 
 ---
 
