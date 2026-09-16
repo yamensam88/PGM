@@ -4,6 +4,7 @@
 import prisma from "@/lib/prisma";
 import { assertStrongPassword } from "@/lib/password";
 import { TRIAL_DURATION_DAYS } from "@/lib/plans";
+import { normalizeWorker } from "@/lib/worker";
 import { driverCostFor, computeRunRevenue } from "@/lib/finance";
 import { countWorkingDays } from "@/lib/calendar";
 import { randomBytes } from "crypto";
@@ -260,8 +261,16 @@ export async function createEmployee(formData: FormData) {
     const lastName = formData.get("lastName") as string;
     const phone = formData.get("phone") as string;
     const jobTitle = formData.get("jobTitle") as string;
-    const employmentType = formData.get("employmentType") as string;
-    const workerType = (formData.get("workerType") as string) || "salarie";
+    const employmentTypeRaw = formData.get("employmentType") as string;
+    const workerTypeRaw = (formData.get("workerType") as string) || "salarie";
+    // Coherence salarie / independant imposee a l'ecriture : un independant ne peut pas
+    // porter un contrat de travail (CDI, CDD...), et inversement. Sans ce garde-fou,
+    // la base accumule des fiches « CDI + Independant », juridiquement impossibles et
+    // qui constituent un faisceau d'indices de requalification (art. L8221-6).
+    const { worker_type: workerType, employment_type: employmentType } = normalizeWorker({
+      worker_type: workerTypeRaw,
+      employment_type: employmentTypeRaw,
+    });
     const payMode = (formData.get("payMode") as string) || "daily";
     const costPerPackage = formData.get("costPerPackage") ? parseFloat(formData.get("costPerPackage") as string) : 0;
     const hireDateStr = formData.get("hireDate") as string;
@@ -394,8 +403,16 @@ export async function updateEmployee(formData: FormData) {
     const phone = formData.get("phone") as string;
     const email = formData.get("email") as string; // Optional custom email update for Driver profile
     const jobTitle = formData.get("jobTitle") as string;
-    const employmentType = formData.get("employmentType") as string;
-    const workerType = (formData.get("workerType") as string) || "salarie";
+    const employmentTypeRaw = formData.get("employmentType") as string;
+    const workerTypeRaw = (formData.get("workerType") as string) || "salarie";
+    // Coherence salarie / independant imposee a l'ecriture : un independant ne peut pas
+    // porter un contrat de travail (CDI, CDD...), et inversement. Sans ce garde-fou,
+    // la base accumule des fiches « CDI + Independant », juridiquement impossibles et
+    // qui constituent un faisceau d'indices de requalification (art. L8221-6).
+    const { worker_type: workerType, employment_type: employmentType } = normalizeWorker({
+      worker_type: workerTypeRaw,
+      employment_type: employmentTypeRaw,
+    });
     const payMode = (formData.get("payMode") as string) || "daily";
     const costPerPackage = formData.get("costPerPackage") ? parseFloat(formData.get("costPerPackage") as string) : 0;
     const dailyCostEdit = formData.get("dailyCost") ? parseFloat(formData.get("dailyCost") as string) : null;
@@ -3977,6 +3994,75 @@ export async function updateOrganizationProfile(formData: FormData) {
     settings.address = address;
     await prisma.organization.update({ where: { id: orgId }, data: { name, tax_id: taxId, settings_json: settings } });
     revalidatePath("/dispatch/settings");
+    return { success: true };
+  } catch (e: any) {
+    return { success: false, error: e?.message || "Erreur serveur." };
+  }
+}
+
+/**
+ * Parametres sociaux de l'organisation (horaire de reference, methode de retenue,
+ * periode de conges, fondement de la prime d'assiduite).
+ *
+ * Ces valeurs dependent de la convention collective et des accords d'entreprise : les
+ * coder en dur imposerait un calcul faux a la majorite des clients. Elles sont stockees
+ * dans settings_json.hr — aucune migration necessaire.
+ */
+export async function updateHrSettings(formData: FormData) {
+  try {
+    await requireDirection();
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.organization_id) throw new Error("Non autorisé.");
+    const orgId = session.user.organization_id;
+
+    const num = (k: string, min: number, max: number, fallback: number) => {
+      const v = Number(formData.get(k));
+      if (!isFinite(v) || v < min || v > max) return fallback;
+      return v;
+    };
+    const bool = (k: string) => formData.get(k) === "on" || formData.get(k) === "true";
+    const str = (k: string) => ((formData.get(k) as string) || "").trim();
+
+    const method = str("deductionMethod");
+    const bonusEnabled = bool("bonusEnabled");
+    const bonusLegalBasis = str("bonusLegalBasis");
+
+    // Garde-fou de conformite : activer une prime d'assiduite sans declarer le contrat
+    // ou l'accord qui la prevoit revient a instaurer une sanction pecuniaire deguisee,
+    // interdite par l'article L1331-2 du Code du travail.
+    if (bonusEnabled && !bonusLegalBasis) {
+      throw new Error(
+        "Indiquez le contrat ou l'accord qui prévoit la prime d'assiduité. Sans fondement écrit, sa suppression pour absence est une sanction pécuniaire, interdite (art. L1331-2 du Code du travail)."
+      );
+    }
+
+    const hr = {
+      monthlyReferenceHours: num("monthlyReferenceHours", 1, 400, 151.67),
+      dailyReferenceHours: num("dailyReferenceHours", 1, 24, 7),
+      deductionMethod: ["heures", "jours_ouvres", "trentiemes"].includes(method) ? method : "heures",
+      collectiveAgreement: str("collectiveAgreement"),
+
+      leavePeriodStartMonth: num("leavePeriodStartMonth", 1, 12, 6),
+      leavePeriodStartDay: num("leavePeriodStartDay", 1, 28, 1),
+      leaveAccrualPerMonth: num("leaveAccrualPerMonth", 0, 5, 2.08),
+      leaveUnit: str("leaveUnit") === "ouvrables" ? "ouvrables" : "ouvres",
+      leaveAnnualCap: num("leaveAnnualCap", 0, 60, 25),
+      leaveCarryOverAllowed: bool("leaveCarryOverAllowed"),
+      leaveCarryOverCap: num("leaveCarryOverCap", 0, 60, 25),
+
+      bonusEnabled,
+      bonusLegalBasis,
+      bonusLostOnSickLeave: bool("bonusLostOnSickLeave"),
+      bonusLostOnUnjustifiedAbsence: bool("bonusLostOnUnjustifiedAbsence"),
+      bonusMinPresenceDays: num("bonusMinPresenceDays", 0, 31, 10),
+    };
+
+    const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings_json: true } });
+    const settings: any = (org?.settings_json as any) || {};
+    settings.hr = hr;
+    await prisma.organization.update({ where: { id: orgId }, data: { settings_json: settings } });
+    revalidatePath("/dispatch/settings");
+    revalidatePath("/dispatch/hr");
     return { success: true };
   } catch (e: any) {
     return { success: false, error: e?.message || "Erreur serveur." };

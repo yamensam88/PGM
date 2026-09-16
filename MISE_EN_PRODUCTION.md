@@ -89,31 +89,64 @@ Changez-le dès maintenant, puis demandez à chaque utilisateur existant d'en fa
 
 ---
 
-## 6. Ce que le code ne peut pas décider à votre place
+## 6. Paramétrer vos règles sociales — **à faire une fois**
 
-**Salarié ou indépendant.** Le modèle de données permet aujourd'hui les deux mentions sur une
-même personne. Juridiquement, c'est impossible — et l'application archive ainsi, horodaté, le
-faisceau d'indices qu'examine l'URSSAF en cas de requalification. Il faut deux entités
-distinctes : `Salarié` (contrat, paie, congés) et `Sous-traitant` (contrat de prestation,
-factures, charge externe), séparées dans le calcul de marge. C'est un chantier de modèle de
-données, pas un correctif — et c'est aussi une fonctionnalité vendable.
+Les trois chantiers de conformité sociale sont livrés, mais ils sont **volontairement neutres
+tant que vous ne les avez pas paramétrés** : ces règles dépendent de votre convention collective
+et de vos accords, et les coder en dur imposerait un calcul faux.
 
-**Retenues pour absence.** L'écran RH affiche un montant déduit sans montrer sa base de calcul.
-Une retenue n'est licite que si elle est strictement proportionnelle à la durée d'absence réelle ;
-au-delà, c'est une sanction pécuniaire, interdite (art. L1331-2 du Code du travail : nullité,
-remboursement, 3 750 € d'amende). Il faut afficher `salaire mensuel ÷ heures de référence ×
-heures d'absence`, paramétrer l'horaire de référence et la convention collective, et retirer
-toute suppression automatique de prime — ou l'exposer comme un réglage que le client active
-sous sa responsabilité.
+Rendez-vous dans **Paramètres → RH & Social** :
 
-**Congés payés.** Les soldes montent au-delà de 50 jours, sans période de référence, sans
-plafond ni règle de report. Un client qui s'appuie sur ces chiffres provisionne faux.
+| Réglage | Défaut | À vérifier |
+|---|---|---|
+| Heures mensuelles de référence | 151,67 h | Votre horaire contractuel réel |
+| Méthode de retenue | Prorata des heures | La plus protectrice ; les trentièmes sont admis |
+| Convention collective | vide | Transports routiers = IDCC 0016 |
+| Période de congés | 1<sup>er</sup> juin – 31 mai | Votre période de référence |
+| Acquisition | 2,08 j/mois (ouvrés) | 2,5 j/mois si vous comptez en jours ouvrables |
+| Plafond annuel / report | 25 j / 25 j | Vos accords |
+| Prime d'assiduité | **désactivée** | Voir ci-dessous |
 
-**Suivi des livraisons.** La fonctionnalité demande au client de lancer `npm start` sur son
-poste, et récupère les données des portails Colis Privé et GoFo avec ses identifiants. Invendable
-en l'état, fragile techniquement, et probablement contraire aux conditions d'utilisation de ces
-portails. À packager (exécutable signé) et à faire autoriser explicitement par le client — ou,
-mieux, à remplacer par un accès API négocié avec le donneur d'ordre.
+### Avant d'activer la prime d'assiduité
+
+Le formulaire **refuse** de l'activer sans le contrat ou l'accord qui la prévoit. Ce n'est pas une
+contrainte gratuite : une prime supprimée pour absence sans fondement écrit est une **sanction
+pécuniaire, interdite** (art. L1331-2 du Code du travail — nullité, remboursement, 3 750 € d'amende).
+
+L'ancienne règle retirait la prime **dès le premier jour d'arrêt maladie**. Viser spécifiquement la
+maladie sans traiter les autres absences de la même manière est une **discrimination fondée sur
+l'état de santé** (art. L1132-1), sanctionnée par la nullité. L'option existe toujours, mais elle
+est désactivée par défaut et affiche un avertissement quand vous la cochez.
+
+### Renseigner les salaires mensuels
+
+Les retenues pour absence se calculent désormais sur `monthly_net_salary`, pas sur le coût
+employeur journalier. **Tant que ce champ est vide sur une fiche, aucune retenue n'est proposée** —
+l'écran affiche pourquoi, plutôt qu'un montant invérifiable. Complétez-le dans chaque fiche salarié.
+
+### Appliquer la migration de données
+
+```bash
+npx prisma migrate deploy
+```
+
+Elle corrige les fiches portant « CDI » + « Indépendant », neutralise les soldes de congés des
+indépendants et pose l'index du compteur de tentatives de connexion. **Lisez d'abord la requête de
+contrôle en tête du fichier** `prisma/migrations/20260916120000_coherence_statut_travailleur/migration.sql` :
+si l'une des fiches concernées est en réalité un salarié, corrigez son statut plutôt que son contrat.
+
+---
+
+## 6 bis. Ce qui reste hors du code
+
+**Suivi des livraisons.** La fonctionnalité demande au client de lancer `npm start` sur son poste et
+récupère les données des portails Colis Privé et GoFo avec ses identifiants. Invendable en l'état,
+fragile techniquement, et probablement contraire aux conditions d'utilisation de ces portails. À
+packager (exécutable signé) et à faire autoriser explicitement par le client — ou, mieux, à remplacer
+par un accès API négocié avec le donneur d'ordre.
+
+**Le formulaire de changement de mot de passe de Paramètres → Sécurité n'est relié à rien** : il
+s'affiche mais n'envoie aucune donnée. Repéré en travaillant sur cet écran ; non corrigé à ce stade.
 
 ---
 

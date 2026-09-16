@@ -1,27 +1,192 @@
 /**
- * leave.ts — Source unique du solde de congés payés.
- * Base acquise (paid_leave_balance) + acquisition +2,08 j/mois depuis la date de référence
- * (ou la date d'embauche), moins les congés réellement pris (en jours, bornes incluses).
+ * leave.ts — Source unique du solde de conges payes.
+ *
+ * PROBLEME CORRIGE. L'ancien calcul etait :
+ *
+ *     solde = base + (mois ecoules depuis la date de reference x 2,08) - jours pris
+ *
+ * sans periode de reference, sans plafond, sans regle de report et sans arrondi.
+ * Les soldes observes montaient a 50,87 j, 41,87 j, 36,87 j — la ou le droit annuel est
+ * de 25 jours ouvres — et s'affichaient en centiemes de jour (8,62 j, 0,02 j).
+ *
+ * Trois consequences concretes pour un transporteur :
+ *   - la provision pour conges payes au bilan est fausse ;
+ *   - un solde de tout compte calcule sur cette base est faux ;
+ *   - le salarie voit un droit qui n'existe pas, ce qui se termine aux prud'hommes.
+ *
+ * Ce module applique une periode de reference (1er juin - 31 mai par defaut, parametrable),
+ * une acquisition mensuelle plafonnee, une regle de report explicite et un arrondi a la
+ * demi-journee. Il expose le detail du calcul, pas seulement le resultat.
+ *
+ * Un independant n'acquiert pas de conges payes : son solde est nul par construction.
  */
-export function calculateLeaveBalance(driver: any): number {
-  const baseVacation = Number(driver?.paid_leave_balance || 0);
-  const refDateStr = driver?.paid_leave_reference_date || driver?.hire_date || null;
-  let accruedDays = 0;
-  let cutoffDate = new Date(0);
-  if (refDateStr) {
-    const ref = new Date(refDateStr);
-    cutoffDate = ref;
-    const diff = Date.now() - ref.getTime();
-    if (diff > 0) accruedDays = (diff / (1000 * 60 * 60 * 24 * 30.436875)) * 2.08;
-  }
-  const totalBase = baseVacation + accruedDays;
-  const consumed = (driver?.hr_events || [])
-    .filter((e: any) => e.event_type === "vacation" && new Date(e.start_date) >= cutoffDate)
-    .reduce((sum: number, e: any) => {
-      const s = new Date(e.start_date);
-      const en = e.end_date ? new Date(e.end_date) : s;
-      const d = Math.max(0, en.getTime() - s.getTime());
-      return sum + Math.ceil(d / (1000 * 60 * 60 * 24)) + 1;
+
+import type { HrSettings } from "@/lib/hr-settings";
+import { DEFAULT_HR_SETTINGS } from "@/lib/hr-settings";
+import { accruesPaidLeave } from "@/lib/worker";
+
+export type LeaveBreakdown = {
+  /** Solde utilisable aujourd'hui, arrondi a la demi-journee. */
+  balance: number;
+  /** Droits acquis sur la periode de reference en cours. */
+  accruedCurrent: number;
+  /** Droits reportes de la periode precedente, apres application du plafond. */
+  carriedOver: number;
+  /** Jours perdus faute de report autorise ou par depassement du plafond. */
+  lost: number;
+  /** Jours pris sur la periode en cours. */
+  taken: number;
+  /** Bornes de la periode de reference en cours. */
+  periodStart: Date;
+  periodEnd: Date;
+  /** Unite : jours ouvres ou ouvrables. */
+  unit: "ouvres" | "ouvrables";
+  /** Raison d'un solde nul, quand elle existe. */
+  note: string | null;
+};
+
+/** Debut de la periode de reference contenant la date donnee. */
+export function leavePeriodStart(on: Date, s: HrSettings): Date {
+  const y = on.getUTCFullYear();
+  const candidate = new Date(Date.UTC(y, s.leavePeriodStartMonth - 1, s.leavePeriodStartDay));
+  return on >= candidate ? candidate : new Date(Date.UTC(y - 1, s.leavePeriodStartMonth - 1, s.leavePeriodStartDay));
+}
+
+/** Fin de la periode de reference : la veille du debut suivant. */
+export function leavePeriodEnd(start: Date): Date {
+  const end = new Date(start);
+  end.setUTCFullYear(end.getUTCFullYear() + 1);
+  end.setUTCDate(end.getUTCDate() - 1);
+  return end;
+}
+
+/** Arrondi a la demi-journee : un droit a conges ne se compte pas en centiemes. */
+export function roundHalfDay(n: number): number {
+  return Math.round(n * 2) / 2;
+}
+
+function toDate(v: any): Date | null {
+  if (!v) return null;
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+/** Nombre de jours pris (bornes incluses) entre deux dates, borne a une fenetre. */
+function daysTaken(events: any[], from: Date, to: Date): number {
+  return events
+    .filter((e) => e.event_type === "vacation")
+    .reduce((sum, e) => {
+      const s = toDate(e.start_date);
+      if (!s) return sum;
+      const en = toDate(e.end_date) || s;
+      const clampedStart = s < from ? from : s;
+      const clampedEnd = en > to ? to : en;
+      if (clampedEnd < clampedStart) return sum;
+      const d = Math.floor((clampedEnd.getTime() - clampedStart.getTime()) / 86400000) + 1;
+      return sum + Math.max(0, d);
     }, 0);
-  return Math.max(0, totalBase - consumed);
+}
+
+/** Mois entiers ecoules entre deux dates (acquisition mensuelle). */
+function monthsBetween(from: Date, to: Date): number {
+  if (to <= from) return 0;
+  return Math.max(0, (to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24 * 30.436875));
+}
+
+/**
+ * Calcul detaille du solde de conges.
+ * @param driver   fiche salarie (hr_events inclus)
+ * @param settings parametres sociaux de l'organisation
+ * @param on       date d'evaluation (aujourd'hui par defaut)
+ */
+export function computeLeaveBalance(
+  driver: any,
+  settings: HrSettings = DEFAULT_HR_SETTINGS,
+  on: Date = new Date()
+): LeaveBreakdown {
+  const periodStart = leavePeriodStart(on, settings);
+  const periodEnd = leavePeriodEnd(periodStart);
+  const events = driver?.hr_events || [];
+
+  const empty: LeaveBreakdown = {
+    balance: 0,
+    accruedCurrent: 0,
+    carriedOver: 0,
+    lost: 0,
+    taken: 0,
+    periodStart,
+    periodEnd,
+    unit: settings.leaveUnit,
+    note: null,
+  };
+
+  if (!accruesPaidLeave(driver)) {
+    return { ...empty, note: "Prestataire indépendant : pas d'acquisition de congés payés." };
+  }
+
+  const hire = toDate(driver?.hire_date);
+  const refDate = toDate(driver?.paid_leave_reference_date);
+
+  // Point de depart de l'acquisition sur la periode en cours.
+  const accrualStart = [periodStart, hire, refDate]
+    .filter((d): d is Date => !!d)
+    .reduce((a, b) => (a > b ? a : b), periodStart);
+
+  const months = monthsBetween(accrualStart, on > periodEnd ? periodEnd : on);
+  const accruedRaw = months * settings.leaveAccrualPerMonth;
+  const accruedCurrent = Math.min(accruedRaw, settings.leaveAnnualCap);
+
+  // Reliquat de la periode precedente : le solde saisi manuellement est interprete
+  // comme un report, soumis au plafond et a l'autorisation de report.
+  const previousBalance = Math.max(0, Number(driver?.paid_leave_balance || 0));
+  let carriedOver = 0;
+  let lost = 0;
+  if (settings.leaveCarryOverAllowed) {
+    carriedOver = Math.min(previousBalance, settings.leaveCarryOverCap);
+    lost = previousBalance - carriedOver;
+  } else {
+    carriedOver = 0;
+    lost = previousBalance;
+  }
+
+  const taken = daysTaken(events, periodStart, periodEnd);
+  const balance = Math.max(0, roundHalfDay(accruedCurrent + carriedOver - taken));
+
+  return {
+    balance,
+    accruedCurrent: roundHalfDay(accruedCurrent),
+    carriedOver: roundHalfDay(carriedOver),
+    lost: roundHalfDay(lost),
+    taken,
+    periodStart,
+    periodEnd,
+    unit: settings.leaveUnit,
+    note:
+      accruedRaw > settings.leaveAnnualCap
+        ? `Acquisition plafonnée à ${settings.leaveAnnualCap} jours ${settings.leaveUnit} par période.`
+        : null,
+  };
+}
+
+/**
+ * Compatibilite : ancienne signature, conservee pour les appelants existants.
+ * Preferer computeLeaveBalance(), qui expose le detail du calcul.
+ */
+export function calculateLeaveBalance(driver: any, settings: HrSettings = DEFAULT_HR_SETTINGS): number {
+  return computeLeaveBalance(driver, settings).balance;
+}
+
+/**
+ * Provision pour conges payes, a transmettre a l'expert-comptable.
+ * Base : solde en jours x cout journalier employeur, majore des charges patronales
+ * si le taux est fourni.
+ */
+export function leaveProvision(params: {
+  balanceDays: number;
+  dailyEmployerCost: number;
+  employerChargesRate?: number;
+}): number {
+  const { balanceDays, dailyEmployerCost } = params;
+  const rate = params.employerChargesRate ?? 0;
+  return Math.round(balanceDays * dailyEmployerCost * (1 + rate) * 100) / 100;
 }

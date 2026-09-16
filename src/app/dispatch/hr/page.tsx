@@ -27,6 +27,10 @@ import { GlobalCalendar } from "@/components/dashboard/GlobalCalendar";
 import { DriverMetricBox } from "@/components/dashboard/DriverMetricBox";
 import { computeChauffeurHeadcount } from "@/lib/headcount";
 import { resolvePeriod, parisToday } from "@/lib/period";
+import { hrSettingsFor } from "@/lib/hr-settings";
+import { contractLabel, isSalarie as isSalarieWorker } from "@/lib/worker";
+import { computeLeaveBalance } from "@/lib/leave";
+import { computeAbsenceDeduction, evaluateAttendanceBonus } from "@/lib/payroll";
 import { EmployeeCalendarDialog } from "@/components/hr/EmployeeCalendarDialog";
 
 export const dynamic = 'force-dynamic';
@@ -56,6 +60,11 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
   const today = parisToday();
   const startDate = period.startDate;
   const endDate = period.endDate;
+
+  // Parametres sociaux de l'organisation (horaire de reference, methode de retenue,
+  // periode de conges, fondement de la prime). Sans eux, tout calcul social est arbitraire.
+  const hrOrg = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings_json: true } });
+  const hrSettings = hrSettingsFor(hrOrg);
 
   // Fetch Drivers with their HR events
   const rawDrivers = await prisma.driver.findMany({
@@ -112,47 +121,10 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
     performance_score: d.performance_score ? Number(d.performance_score) : 0,
   }));
 
-  // Helper to dynamically calculate accrued leaves (+2.08 / month)
-  const calculateDynamicLeaveBalance = (d: any) => {
-     const baseVacation = Number(d.paid_leave_balance || 0);
-     const refDateStr = d.paid_leave_reference_date;
-     
-     let accruedDays = 0;
-     let cutoffDate = new Date(0);
-     
-     if (refDateStr) {
-        const refDate = new Date(refDateStr);
-        cutoffDate = refDate;
-        const today = new Date();
-        const diffTime = today.getTime() - refDate.getTime();
-        if (diffTime > 0) {
-           const diffMonths = diffTime / (1000 * 60 * 60 * 24 * 30.436875);
-           accruedDays = diffMonths * 2.08;
-        }
-     } else if (d.hire_date) {
-        const hireDate = new Date(d.hire_date);
-        cutoffDate = hireDate;
-        const today = new Date();
-        const diffTime = today.getTime() - hireDate.getTime();
-        if (diffTime > 0) {
-           const diffMonths = diffTime / (1000 * 60 * 60 * 24 * 30.436875);
-           accruedDays = diffMonths * 2.08;
-        }
-     }
-     
-     const totalBase = baseVacation + accruedDays;
-     
-     const consumed = (d.hr_events || [])
-        .filter((e: any) => e.event_type === 'vacation' && new Date(e.start_date) >= cutoffDate)
-        .reduce((daysSum: number, e: any) => {
-           const start = new Date(e.start_date);
-           const end = e.end_date ? new Date(e.end_date) : start;
-           const diffTime = Math.max(0, end.getTime() - start.getTime());
-           return daysSum + Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-        }, 0);
-        
-     return Math.max(0, totalBase - consumed);
-  };
+  // Conges payes : source de verite UNIQUE (lib/leave), avec periode de reference,
+  // plafond annuel, regle de report et arrondi a la demi-journee. Cet ecran recalculait
+  // auparavant son propre solde, sans aucune de ces regles — d'ou des soldes a 50 jours.
+  const calculateDynamicLeaveBalance = (d: any) => computeLeaveBalance(d, hrSettings).balance;
 
   // Calculate high-level KPIs
   const totalDrivers = drivers.length;
@@ -412,7 +384,30 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
                              const sickDays = sickDates.length;
                              const unjustifiedAbs = unjustifiedAbsDates.length;
                              const leaveBalance = calculateDynamicLeaveBalance(driver);
-                             const getsBonus = sickDays === 0 && ((driver as any).hr_events || []).filter((e: any) => e.event_type === 'sanction').length === 0 && presentDays >= 10;
+                             const driverIsSalarie = isSalarieWorker(driver as any);
+
+                             // Retenue pour absence : strictement proportionnelle et justifiee.
+                             // L'ancien calcul retenait le COUT EMPLOYEUR journalier, superieur
+                             // au montant licite, et n'affichait aucune base de calcul.
+                             const deduction = computeAbsenceDeduction({
+                               monthlySalary: (driver as any).monthly_net_salary,
+                               absenceDays: unjustifiedAbs,
+                               settings: hrSettings,
+                               isSalarie: driverIsSalarie,
+                               referenceDate: endDate,
+                             });
+
+                             // Prime d'assiduite : evaluee seulement si l'employeur a declare
+                             // le contrat ou l'accord qui la fonde. L'ancienne regle etait codee
+                             // en dur et retirait la prime des le premier jour d'arret maladie.
+                             const bonus = evaluateAttendanceBonus({
+                               settings: hrSettings,
+                               isSalarie: driverIsSalarie,
+                               presenceDays: presentDays,
+                               sickDays,
+                               unjustifiedAbsenceDays: unjustifiedAbs,
+                               sanctions: ((driver as any).hr_events || []).filter((e: any) => e.event_type === 'sanction').length,
+                             });
 
                              const todayObj = new Date();
                              todayObj.setHours(0,0,0,0);
@@ -487,9 +482,11 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
                                   <Badge variant="outline" className={driver.status === 'active' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-white text-slate-500 border-slate-300'}>
                                     {(driver as any).job_title || 'Chauffeur'}
                                   </Badge>
-                                  <p className="text-[10px] uppercase text-slate-500 font-semibold tracking-wider">{driver.employment_type}</p>
-                                  {(driver as any).worker_type === 'independant' && (
-                                    <Badge className="bg-amber-50 text-amber-700 border border-amber-200 shadow-none text-[10px] font-bold">Indépendant</Badge>
+                                  {/* Un seul libelle coherent : « CDI » et « Independant » ne peuvent
+                                      pas coexister sur une meme fiche (voir lib/worker.ts). */}
+                                  <p className="text-[10px] uppercase text-slate-500 font-semibold tracking-wider">{contractLabel(driver as any)}</p>
+                                  {!isSalarieWorker(driver as any) && (
+                                    <Badge className="bg-amber-50 text-amber-700 border border-amber-200 shadow-none text-[10px] font-bold">Charge externe</Badge>
                                   )}
                                 </td>
                                 <td className="px-6 py-4 font-medium text-center text-slate-600">
@@ -507,9 +504,20 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
                                     {unjustifiedAbs > 0 ? (
                                       <div className="flex flex-col items-center">
                                         <span className="font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded text-[11px]">{unjustifiedAbs} j</span>
-                                        <span className="text-[10px] text-red-500 font-semibold mt-1">
-                                          -{(unjustifiedAbs * Number(driver.daily_base_cost || 0)).toFixed(2)}€
-                                        </span>
+                                        {deduction.blockedReason ? (
+                                          <span className="text-[10px] text-slate-500 mt-1 max-w-[180px] leading-snug">{deduction.blockedReason}</span>
+                                        ) : (
+                                          <>
+                                            <span className="text-[10px] text-red-500 font-semibold mt-1">
+                                              −{deduction.amount.toFixed(2)} €
+                                            </span>
+                                            {/* La base de calcul doit etre visible : sans elle, ni
+                                                l'employeur ni le salarie ne peuvent verifier que la
+                                                retenue est bien proportionnelle (art. L1331-2). */}
+                                            <span className="text-[9px] text-slate-400 mt-0.5 max-w-[190px] leading-snug">{deduction.formula}</span>
+                                            <span className="text-[9px] text-slate-400 italic">Proposition — à valider en paie</span>
+                                          </>
+                                        )}
                                       </div>
                                     ) : (
                                       <span className="font-medium text-slate-400">-</span>
@@ -518,14 +526,18 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
                                 </td>
                                 <td className="px-6 py-4 font-medium text-center text-indigo-400">
                                   <EmployeeCalendarDialog title="Historique des Congés Pris" subtitle={`${driver.first_name} ${driver.last_name}`} dates={vacationDates} colorType="blue">
-                                    <span className="bg-indigo-50 px-2 py-0.5 rounded text-[11px] font-bold">{leaveBalance > 0 ? `${leaveBalance.toFixed(2)} j` : '0 j'}</span>
+                                    <span className="bg-indigo-50 px-2 py-0.5 rounded text-[11px] font-bold">{leaveBalance > 0 ? `${leaveBalance.toLocaleString('fr-FR')} j` : '0 j'}</span>
                                   </EmployeeCalendarDialog>
                                 </td>
                                 <td className="px-6 py-4 text-center">
-                                    {getsBonus ? (
-                                       <Badge className="bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border-none font-medium text-xs">Oui</Badge>
+                                    {bonus.unavailable ? (
+                                       <span className="text-[10px] text-slate-400 leading-snug block max-w-[150px] mx-auto" title={bonus.warning || bonus.reason}>
+                                         Non paramétrée
+                                       </span>
+                                    ) : bonus.granted ? (
+                                       <Badge className="bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border-none font-medium text-xs" title={bonus.reason}>Oui</Badge>
                                     ) : (
-                                       <Badge className="bg-red-500/10 text-red-400 hover:bg-red-500/20 border-none font-medium text-xs">Non</Badge>
+                                       <Badge className="bg-red-500/10 text-red-400 hover:bg-red-500/20 border-none font-medium text-xs" title={bonus.reason}>Non</Badge>
                                     )}
                                 </td>
                                 <td className="px-6 py-4 text-right whitespace-nowrap">
