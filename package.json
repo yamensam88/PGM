@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
-    "test": "node tests/finance.test.cjs"
+    "test": "node tests/finance.test.cjs && npx tsx tests/period.test.ts",
+    "test:finance": "node tests/finance.test.cjs",
+    "test:period": "npx tsx tests/period.test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

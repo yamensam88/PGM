@@ -10,6 +10,7 @@ import { allowedFeatures } from "@/lib/plans";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { Lock, AlertCircle, ArrowRight, Ban } from "lucide-react";
+import { getMasterOrgId } from "@/lib/authz"; // fix SA
 
 export default async function DispatchLayout({
   children,
@@ -38,8 +39,9 @@ export default async function DispatchLayout({
     const org = await prisma.organization.findUnique({ where: { id: orgId } });
     planFeatures = allowedFeatures(org);
     
-    const masterOrg = await prisma.organization.findFirst({ orderBy: { created_at: 'asc' }, select: { id: true } });
-    isMasterOrg = masterOrg?.id === orgId;
+    // fix SA : même source de vérité que la page Super Admin (MASTER_ORG_ID, sinon plus ancienne).
+    const masterOrgId = await getMasterOrgId();
+    isMasterOrg = masterOrgId === orgId;
     if (userRole === "owner" && isMasterOrg) {
       isSuperAdmin = true;
     }

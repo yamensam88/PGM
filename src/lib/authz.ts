@@ -82,7 +82,8 @@ export async function requireOwner(): Promise<AuthedSession> {
  */
 // fix SA-C1
 export async function getMasterOrgId(): Promise<string | null> {
-  const fromEnv = process.env.MASTER_ORG_ID;
+  // fix SA : on nettoie la valeur d'env (espaces, retours ligne, guillemets collés au copier-coller).
+  const fromEnv = process.env.MASTER_ORG_ID?.trim().replace(/^["']|["']$/g, "");
   if (fromEnv) return fromEnv;
   const oldest = await prisma.organization.findFirst({
     orderBy: { created_at: "asc" },

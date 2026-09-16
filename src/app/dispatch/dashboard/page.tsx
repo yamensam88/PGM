@@ -10,6 +10,7 @@ import { AnalyticsChart } from "@/components/dashboard/AnalyticsChart";
 import { countWorkingDays } from "@/lib/calendar";
 import { computeRunRevenue } from "@/lib/finance";
 import { computeChauffeurHeadcount } from "@/lib/headcount";
+import { resolvePeriod, parisToday } from "@/lib/period";
 import { UnassignedSalariedGuard } from "@/components/dashboard/UnassignedSalariedGuard";
 import { DecisionReport } from "@/components/dashboard/DecisionReport";
 import { orgCan } from "@/lib/plans";
@@ -54,28 +55,12 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   const currentFuelPrice = (priceMode === "real" && realCosts && realCosts.fuel_price_per_liter != null) ? Number(realCosts.fuel_price_per_liter) : (orgSettings?.fuel_price_per_liter || 1.80);
   const realRates: Record<string, any> = ((org?.settings_json as any) && (org?.settings_json as any).real_rates) || {};
 
-  // Determine today's date in Paris to align with what the user considers 'Today'
-  const parisFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
-  const parisDateStr = parisFormat.format(new Date());
-  
-  const today = new Date(`${parisDateStr}T00:00:00.000Z`);
-
-  let startDate = new Date(today);
-  let endDate = new Date(today);
-  endDate.setHours(23, 59, 59, 999);
-
-  if (fromParam && toParam) {
-    startDate = new Date(fromParam);
-    endDate = new Date(toParam);
-    endDate.setHours(23, 59, 59, 999);
-  } else {
-    const activeFilter = filter || 'daily';
-    if (activeFilter === 'weekly') {
-      startDate.setDate(today.getDate() - 6);
-    } else if (activeFilter === 'monthly') {
-      startDate.setDate(today.getDate() - 29);
-    }
-  }
+  // Periode : resolution UNIQUE partagee avec l'Exploitation, la RH et le selecteur de dates.
+  // Chaque ecran calculait auparavant sa propre fenetre, avec des defauts differents.
+  const period = resolvePeriod({ filter, from: fromParam, to: toParam });
+  const today = parisToday();
+  const startDate = period.startDate;
+  const endDate = period.endDate;
 
   const dateDiffMs = endDate.getTime() - startDate.getTime();
   const dateDiffDays = Math.max(1, Math.ceil(dateDiffMs / (1000 * 60 * 60 * 24)));
@@ -1056,7 +1041,12 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
         {canDiagnostic && (
           <div className="grid lg:grid-cols-2 gap-6 mb-8">
             <MarginWaterfall revenue={totalRevenue} items={marginWaterfallItems} net={totalMargin} />
-            <StrategicRecommendation reco={strategicReco} />
+            <StrategicRecommendation
+              reco={strategicReco}
+              noRevenue={totalRevenue <= 0}
+              fixedCostBurn={Math.max(0, -totalMargin)}
+              periodLabel="sur la période"
+            />
           </div>
         )}
 

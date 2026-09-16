@@ -2,6 +2,7 @@
 "use server";
 
 import prisma from "@/lib/prisma";
+import { assertStrongPassword } from "@/lib/password";
 import { driverCostFor, computeRunRevenue } from "@/lib/finance";
 import { countWorkingDays } from "@/lib/calendar";
 import { randomBytes } from "crypto";
@@ -30,6 +31,9 @@ export async function registerOrganization(formData: FormData) {
 
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) throw new Error("Cet email est déjà utilisé sur la plateforme.");
+
+    // Politique de mot de passe (12 car. mini + controle des fuites connues).
+    await assertStrongPassword(password, { email, firstName: adminFirstName, lastName: adminLastName, companyName });
 
     const organization = await prisma.organization.create({
       data: {
@@ -193,6 +197,8 @@ export async function createDriver(formData: FormData) {
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) throw new Error("Cet email est déjà utilisé par un autre compte.");
 
+    await assertStrongPassword(password, { email, firstName, lastName });
+
     // 1. Create a User for authentication
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
@@ -300,6 +306,9 @@ export async function createEmployee(formData: FormData) {
 
        if (customPassword && customPassword.trim() !== "") {
           createdPassword = customPassword.trim();
+          // Un mot de passe choisi par l'employeur doit respecter la meme politique
+          // que celui choisi par l'utilisateur lui-meme.
+          await assertStrongPassword(createdPassword, { email: createdEmail, firstName, lastName });
        } else {
           // Mot de passe temporaire ALÉATOIRE (à changer à la 1re connexion) — plus de secret partagé en dur.
           createdPassword = "Pgm-" + randomBytes(6).toString("hex") + "!";
@@ -505,6 +514,8 @@ export async function createAdminUser(formData: FormData) {
       throw new Error("Rôle non autorisé.");
     }
 
+    await assertStrongPassword(password, { email, firstName, lastName });
+
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const newUser = await prisma.user.create({
@@ -587,6 +598,12 @@ export async function updateAdminUserPassword(userId: string, newPasswordStr: st
     });
 
     if (!targetUser) throw new Error("Utilisateur introuvable.");
+
+    await assertStrongPassword(newPasswordStr, {
+      email: targetUser.email,
+      firstName: targetUser.first_name,
+      lastName: targetUser.last_name,
+    });
 
     const hashedPassword = await bcrypt.hash(newPasswordStr, 10);
 

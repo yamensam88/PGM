@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { Resend } from "resend";
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
+import { assertStrongPassword } from "@/lib/password";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -61,7 +62,6 @@ export async function performPasswordReset(formData: FormData) {
     const password = formData.get("password") as string;
 
     if (!token || !password) throw new Error("Paramètres manquants.");
-    if (password.length < 6) throw new Error("Le mot de passe doit faire au moins 6 caractères.");
 
     const user = await prisma.user.findFirst({
       where: {
@@ -71,6 +71,14 @@ export async function performPasswordReset(formData: FormData) {
     });
 
     if (!user) throw new Error("Ce lien de réinitialisation est invalide ou a expiré.");
+
+    // Meme politique que partout ailleurs (12 car. mini + controle des fuites connues).
+    // L'ancien seuil de 6 caracteres laissait passer des mots de passe triviaux.
+    await assertStrongPassword(password, {
+      email: user.email,
+      firstName: user.first_name,
+      lastName: user.last_name,
+    });
 
     const hashedPassword = await bcrypt.hash(password, 10);
 

@@ -26,6 +26,7 @@ import { BonusActions } from "@/components/hr/BonusActions";
 import { GlobalCalendar } from "@/components/dashboard/GlobalCalendar";
 import { DriverMetricBox } from "@/components/dashboard/DriverMetricBox";
 import { computeChauffeurHeadcount } from "@/lib/headcount";
+import { resolvePeriod, parisToday } from "@/lib/period";
 import { EmployeeCalendarDialog } from "@/components/hr/EmployeeCalendarDialog";
 
 export const dynamic = 'force-dynamic';
@@ -47,26 +48,14 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
   const fromParam = searchParams.from;
   const toParam = searchParams.to;
 
-  const parisFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
-  const parisDateStr = parisFormat.format(new Date());
-  
-  const today = new Date(`${parisDateStr}T00:00:00.000Z`);
-  let startDate = new Date(today);
-  let endDate = new Date(today);
-  endDate.setHours(23, 59, 59, 999);
-
-  if (fromParam && toParam) {
-    startDate = new Date(fromParam);
-    endDate = new Date(toParam);
-    endDate.setHours(23, 59, 59, 999);
-  } else {
-    const activeFilter = filter || 'monthly';
-    if (activeFilter === 'weekly') {
-      startDate.setDate(today.getDate() - 6);
-    } else if (activeFilter === 'monthly') {
-      startDate.setDate(today.getDate() - 29);
-    }
-  }
+  // Periode : resolution UNIQUE (lib/period).
+  // BUG CORRIGE : la RH utilisait 'monthly' par defaut pendant que la Direction et
+  // l'Exploitation utilisaient 'daily'. Le selecteur de dates, lui, affichait 'daily'.
+  // D'ou trois effectifs differents affiches pour la meme journee.
+  const period = resolvePeriod({ filter, from: fromParam, to: toParam });
+  const today = parisToday();
+  const startDate = period.startDate;
+  const endDate = period.endDate;
 
   // Fetch Drivers with their HR events
   const rawDrivers = await prisma.driver.findMany({

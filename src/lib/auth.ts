@@ -2,6 +2,12 @@ import { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
+import {
+  isLockedOut,
+  recordFailedAttempt,
+  clearFailedAttempts,
+  LOCKOUT_MESSAGE,
+} from "@/lib/login-throttle";
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -20,15 +26,29 @@ export const authOptions: NextAuthOptions = {
           where: { email: credentials.email },
         });
 
+        // Message volontairement identique pour un compte inexistant et un mot de passe faux :
+        // preciser lequel des deux est en cause permet d'enumerer les comptes existants.
         if (!user) {
-          throw new Error("Aucun compte trouvé avec cet email.");
+          throw new Error("Identifiant ou mot de passe incorrect.");
+        }
+
+        // Limitation des tentatives : sans cela, la politique de mot de passe ne protege rien.
+        if (await isLockedOut(user.id)) {
+          throw new Error(LOCKOUT_MESSAGE);
+        }
+
+        if (user.status === "suspended") {
+          throw new Error("Ce compte est suspendu. Contactez l'administrateur de votre espace.");
         }
 
         const isValid = await bcrypt.compare(credentials.password, user.password_hash);
 
         if (!isValid) {
-          throw new Error("Mot de passe incorrect.");
+          await recordFailedAttempt(user.id, user.organization_id);
+          throw new Error("Identifiant ou mot de passe incorrect.");
         }
+
+        await clearFailedAttempts(user.id);
 
         // --- AUDIT LOGGING ---
         const now = new Date();
@@ -64,7 +84,10 @@ export const authOptions: NextAuthOptions = {
   ],
   session: {
     strategy: "jwt",
-    maxAge: 30 * 24 * 60 * 60, // 30 days
+    // 12 h glissantes au lieu de 30 jours : un poste d'exploitation partage ne doit pas
+    // rester ouvert un mois sur les couts de revient et les donnees RH de l'entreprise.
+    maxAge: 12 * 60 * 60,
+    updateAge: 60 * 60,
   },
   callbacks: {
     async jwt({ token, user }: { token: any, user: any }) {
