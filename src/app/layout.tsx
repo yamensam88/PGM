@@ -15,10 +15,36 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Une seule promesse, reprise partout. Auparavant quatre formulations coexistaient
+// (« chiffrez vos appels d'offres », « ERP dernier kilometre », « detectez les fraudes »,
+// « Cockpit Financier ») : quatre categories mentales, donc aucun bouche-a-oreille possible.
+const PGM_TAGLINE =
+  "Savoir si un contrat est rentable avant de le signer — pour les transporteurs et sous-traitants du dernier kilomètre.";
+
 export const metadata: Metadata = {
-  title: "PGM | Pilotage • Gestion • Maîtrise",
-  description: "Pilotez et maîtrisez votre activité transport en temps réel.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://pgm-ruddy.vercel.app"),
+  title: {
+    default: "PGM | Pilotage • Gestion • Maîtrise",
+    template: "%s",
+  },
+  description: PGM_TAGLINE,
   manifest: "/manifest.json",
+  applicationName: "PGM",
+  // Sans ces balises, un lien partagé sur WhatsApp ou LinkedIn s'affichait nu.
+  openGraph: {
+    type: "website",
+    locale: "fr_FR",
+    siteName: "PGM",
+    title: "PGM — Le cockpit financier du transport",
+    description: PGM_TAGLINE,
+    images: [{ url: "/logo.png", width: 512, height: 512, alt: "PGM" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "PGM — Le cockpit financier du transport",
+    description: PGM_TAGLINE,
+    images: ["/logo.png"],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -30,8 +56,8 @@ export const viewport: Viewport = {
   themeColor: "#4f46e5",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  // maximumScale/userScalable retirés : bloquer le zoom est un échec du critère WCAG 1.4.4,
+  // et les utilisateurs visés — des dirigeants de PME, souvent sur le terrain — zooment.
 };
 
 export default function RootLayout({
