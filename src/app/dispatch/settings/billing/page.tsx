@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, CreditCard, Receipt, Zap, Truck } from "lucide-react";
 import { updateBillingInterval } from "@/lib/actions";
 import { CheckoutButton } from "@/components/billing/CheckoutButton";
+import { EDITEUR } from "@/lib/legal";
 
 export const dynamic = 'force-dynamic';
 
@@ -69,7 +70,7 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
           Abonnement & Facturation
         </h1>
         <p className="text-slate-500 mt-2">
-          Votre offre est determinee par la taille de votre flotte (nombre de vehicules actifs).
+          Votre offre est déterminée par la taille de votre flotte (nombre de véhicules actifs).
         </p>
       </header>
 
@@ -94,7 +95,7 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
             <div className="flex justify-between items-center">
               <div>
                 <CardTitle className="text-xl text-slate-800">Votre Forfait</CardTitle>
-                <CardDescription>Tarification basee sur le nombre de vehicules actifs.</CardDescription>
+                <CardDescription>Tarification basée sur le nombre de véhicules actifs.</CardDescription>
               </div>
               <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-none px-3 py-1">
                 <CheckCircle2 className="w-4 h-4 mr-1.5" /> Forfait {tier.label}
@@ -139,7 +140,7 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
               )}
               {tier.quote && (
                 <p className="text-sm text-slate-500 mt-2">
-                  Au-dela de 15 vehicules, votre tarif est etabli sur mesure. Contactez-nous pour une proposition.
+                  Au-delà de 15 véhicules, votre tarif est établi sur mesure. Contactez-nous pour une proposition.
                 </p>
               )}
             </div>
@@ -151,10 +152,10 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
                     <Truck className="w-4 h-4 text-indigo-500" /> Taille de flotte
                   </h4>
                   <p className="text-[13px] text-slate-500 mt-0.5">
-                    Vous exploitez {activeVehicles} vehicule(s) actif(s) (palier {tier.label} : {tierRange}).
+                    Vous exploitez {activeVehicles} véhicule(s) actif(s) (palier {tier.label} : {tierRange}).
                   </p>
                 </div>
-                <span className="text-2xl font-bold text-indigo-600">{tier.quote ? `${activeVehicles} vehicules` : `${activeVehicles} / ${tier.max}`}</span>
+                <span className="text-2xl font-bold text-indigo-600">{tier.quote ? `${activeVehicles} véhicules` : `${activeVehicles} / ${tier.max}`}</span>
               </div>
               <div className="h-3 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                 <div className="h-full bg-indigo-600 transition-all duration-500 rounded-full" style={{ width: `${Math.min(100, Math.max(0, progressPercentage))}%` }} />
@@ -165,8 +166,9 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
                   <p>Vous etes sur le palier <strong>Business</strong>. Votre tarif est personnalise selon votre volume.</p>
                 ) : (
                   <p>
-                    Il vous reste <strong>{vehiclesToNext} vehicule(s)</strong> avant de passer au palier superieur.
-                    Au-dela de {tier.max} vehicules, vous basculez automatiquement vers l&apos;offre suivante.
+                    Il vous reste <strong>{vehiclesToNext} véhicule(s)</strong> avant d&apos;atteindre le palier supérieur.
+                    Au-delà de {tier.max} véhicules, nous vous proposons l&apos;offre suivante : le changement
+                    n&apos;est jamais appliqué sans votre accord (voir <a href="/cgv" className="underline">CGV, art. 3</a>).
                   </p>
                 )}
               </div>
@@ -183,9 +185,9 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
                       {active && <span className="text-[9px] font-bold uppercase tracking-wider bg-indigo-600 text-white px-1.5 py-0.5 rounded">Actuel</span>}
                     </div>
                     <div className="text-lg font-black text-slate-900">{t.quote ? "Sur devis" : `${t.monthly}€`}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">{t.quote ? `${t.min} et plus` : `${t.min} a ${t.max}`} vehicules</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">{t.quote ? `${t.min} et plus` : `${t.min} à ${t.max}`} véhicules</div>
                     {t.quote ? (
-                      <a href="mailto:contact@pgm.fr" className="mt-3 block w-full text-center rounded-md bg-slate-800 text-white text-[11px] font-semibold px-2 py-1.5 hover:bg-slate-900">Nous contacter</a>
+                      <a href={`mailto:${EDITEUR.email}`} className="mt-3 block w-full text-center rounded-md bg-slate-800 text-white text-[11px] font-semibold px-2 py-1.5 hover:bg-slate-900">Nous contacter</a>
                     ) : (
                       <div className="mt-3">
                         <CheckoutButton tier={t.key} interval={isAnnual ? "annual" : "monthly"} label={active ? "S'abonner" : "Choisir cette offre"} className={`w-full rounded-md text-[11px] font-semibold px-2 py-1.5 transition-colors disabled:opacity-50 ${active ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border border-indigo-300 text-indigo-700 hover:bg-indigo-50"}`} />
@@ -201,12 +203,12 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
         <Card className="border-slate-200 shadow-sm h-fit">
           <CardHeader className="pb-4 border-b border-slate-100">
             <CardTitle className="text-[15px] flex items-center gap-2">
-              <Receipt className="w-4 h-4 text-slate-500" /> Mode de Resolution
+              <Receipt className="w-4 h-4 text-slate-500" /> Mode de règlement
             </CardTitle>
           </CardHeader>
           <CardContent className="p-5 pt-5 space-y-4">
             <div>
-              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">Methode de Paiement</h4>
+              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">Méthode de paiement</h4>
               <div className="space-y-3">
                 <span className={`inline-block text-[11px] font-bold px-2 py-1 rounded ${paid ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
                   {organization.subscription_status === "active" ? "Abonnement actif" : organization.subscription_status === "past_due" ? "Paiement en retard" : organization.subscription_status === "canceled" ? "Abonnement résilié" : "Période d'essai"}
@@ -227,7 +229,7 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
             </div>
 
             <div>
-              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5 mt-2">Details d&apos;Entreprise</h4>
+              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5 mt-2">Détails d&apos;entreprise</h4>
               <div className="space-y-1 text-sm bg-slate-50 p-3 rounded-lg border border-slate-100">
                 <p><span className="text-slate-500">Raison Sociale:</span> <span className="font-semibold text-slate-800">{organization.name}</span></p>
                 <p><span className="text-slate-500">ID Fisc.:</span> <span className="font-semibold text-slate-800">{organization.tax_id || "-"}</span></p>

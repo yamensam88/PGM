@@ -6,7 +6,7 @@ import OnboardingTour from "@/components/OnboardingTour";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { allowedFeatures } from "@/lib/plans";
+import { allowedFeatures, isTrialExpired, trialDaysLeft, TRIAL_DURATION_DAYS } from "@/lib/plans";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { Lock, AlertCircle, ArrowRight, Ban } from "lucide-react";
@@ -66,14 +66,12 @@ export default async function DispatchLayout({
        }
     }
 
-    if (org?.subscription_status === 'trialing' && org.created_at) {
+    if (org?.subscription_status === 'trialing') {
+       // Meme source de verite que orgCan() et que les server actions (lib/plans).
+       // Cet ecran re-derivait auparavant sa propre date de fin d'essai.
        isTrialing = true;
-       const trialEndMs = org.created_at.getTime() + (7 * 24 * 60 * 60 * 1000);
-       const nowMs = Date.now();
-       remainingTrialDays = Math.max(0, Math.ceil((trialEndMs - nowMs) / (1000 * 3600 * 24)));
-       if (remainingTrialDays <= 0) {
-          isTrialLocked = true;
-       }
+       remainingTrialDays = trialDaysLeft(org) ?? 0;
+       isTrialLocked = isTrialExpired(org);
     }
   }
 
@@ -129,7 +127,7 @@ export default async function DispatchLayout({
                <div>
                   <h2 className="text-3xl font-black text-slate-900 tracking-tight">Période d'essai terminée</h2>
                   <p className="text-slate-500 max-w-md mx-auto text-[15px] mt-3 leading-relaxed">
-                    Votre accès gratuit de 7 jours est arrivé à son terme. L'accès à votre exploitation et vos données CRM est temporairement bloqué.
+                    Votre accès gratuit de {TRIAL_DURATION_DAYS} jours est arrivé à son terme. L'accès à votre exploitation et vos données CRM est temporairement bloqué.
                   </p>
                </div>
                <div className="w-full h-px bg-slate-100 my-4"></div>

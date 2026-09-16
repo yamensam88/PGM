@@ -3,6 +3,7 @@
 
 import prisma from "@/lib/prisma";
 import { assertStrongPassword } from "@/lib/password";
+import { TRIAL_DURATION_DAYS } from "@/lib/plans";
 import { driverCostFor, computeRunRevenue } from "@/lib/finance";
 import { countWorkingDays } from "@/lib/calendar";
 import { randomBytes } from "crypto";
@@ -35,11 +36,17 @@ export async function registerOrganization(formData: FormData) {
     // Politique de mot de passe (12 car. mini + controle des fuites connues).
     await assertStrongPassword(password, { email, firstName: adminFirstName, lastName: adminLastName, companyName });
 
+    // Date de fin d'essai posee explicitement a l'inscription : un essai sans terme
+    // est un abonnement gratuit a vie. Le repli created_at + 7 j reste en place dans
+    // lib/plans.ts pour les organisations creees avant cette regle.
+    const trialEndsAt = new Date(Date.now() + TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000);
+
     const organization = await prisma.organization.create({
       data: {
         name: companyName,
         subscription_plan: 'starter', // fix R2 : défaut sain (le webhook élèvera le palier après paiement)
-        subscription_status: 'trialing'
+        subscription_status: 'trialing',
+        settings_json: { trial_ends_at: trialEndsAt.toISOString() }
       }
     });
 

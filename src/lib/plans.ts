@@ -66,9 +66,60 @@ const PAID_STATUSES = ["active", "past_due"] as const;
  */
 export const TRIAL_LIMITS = { vehicles: 1, runs: 15 } as const;
 
-/** L'organisation est-elle en periode d'essai ? */
+/** Duree de l'essai gratuit, alignee sur la promesse commerciale et les CGV. */
+export const TRIAL_DURATION_DAYS = 7;
+
+/**
+ * Date de fin d'essai.
+ * Source prioritaire : settings_json.trial_ends_at, pose a l'inscription.
+ * Repli pour les organisations creees avant cette regle : created_at + 7 jours.
+ */
+export function trialEndsAt(org: OrgLike): Date | null {
+  if (!org) return null;
+  const raw = org.settings_json;
+  const settings: any = typeof raw === "string" ? safeParse(raw) : raw || {};
+  if (settings?.trial_ends_at) {
+    const d = new Date(settings.trial_ends_at);
+    if (!isNaN(d.getTime())) return d;
+  }
+  if (org.created_at) {
+    const created = new Date(org.created_at);
+    if (!isNaN(created.getTime())) {
+      return new Date(created.getTime() + TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000);
+    }
+  }
+  return null;
+}
+
+function safeParse(v: string): any {
+  try { return JSON.parse(v); } catch { return {}; }
+}
+
+/** Jours restants d'essai (0 si termine, null si non applicable). */
+export function trialDaysLeft(org: OrgLike): number | null {
+  const end = trialEndsAt(org);
+  if (!end) return null;
+  return Math.max(0, Math.ceil((end.getTime() - Date.now()) / (1000 * 3600 * 24)));
+}
+
+/**
+ * L'essai est-il termine ?
+ * Sans date de fin exploitable, on considere l'essai comme EXPIRE (fail-closed) :
+ * un essai sans terme est un abonnement gratuit a vie.
+ */
+export function isTrialExpired(org: OrgLike): boolean {
+  if (!org) return true;
+  if ((org.subscription_status || "").toLowerCase() !== "trialing") return false;
+  const end = trialEndsAt(org);
+  if (!end) return true;
+  return end.getTime() <= Date.now();
+}
+
+/** L'organisation est-elle en periode d'essai ENCORE VALIDE ? */
 export function isTrialing(org: OrgLike): boolean {
-  return !!org && (org.subscription_status || "").toLowerCase() === "trialing";
+  if (!org) return false;
+  if ((org.subscription_status || "").toLowerCase() !== "trialing") return false;
+  return !isTrialExpired(org);
 }
 
 export const PLAN_LABELS: Record<Plan, string> = {
@@ -109,7 +160,19 @@ export function planAllows(plan: string | null | undefined, feature: Feature): b
   return MATRIX[normalizePlan(plan)].includes(feature);
 }
 
-type OrgLike = { subscription_plan?: string | null; subscription_status?: string | null } | null | undefined;
+/**
+ * Les appelants DOIVENT selectionner created_at et settings_json en plus du plan et du
+ * statut : sans eux, la fin d'essai ne peut pas etre evaluee et l'essai devient illimite.
+ */
+type OrgLike =
+  | {
+      subscription_plan?: string | null;
+      subscription_status?: string | null;
+      settings_json?: any;
+      created_at?: Date | string | null;
+    }
+  | null
+  | undefined;
 
 /**
  * L'organisation peut-elle utiliser la fonctionnalité, en tenant compte de l'essai ?
@@ -123,6 +186,10 @@ export function orgCan(org: OrgLike, feature: Feature): boolean {
     return planAllows(org.subscription_plan, feature);
   }
   if (status === "trialing") {
+    // TROU DE SECURITE CORRIGE : la fin d'essai n'etait verifiee que dans le layout.
+    // Les server actions passaient par orgCan() sans connaitre la date de fin, donc
+    // continuaient de repondre apres expiration : l'ecran etait bloque, pas l'API.
+    if (isTrialExpired(org)) return false;
     return TRIAL_FEATURES.includes(feature);
   }
   // canceled / unpaid / expired / vide → aucun accès (fail-closed).
@@ -137,6 +204,6 @@ export function allowedFeatures(org: OrgLike): Feature[] {
   if ((PAID_STATUSES as readonly string[]).includes(status)) {
     return [...MATRIX[normalizePlan(org.subscription_plan)]];
   }
-  if (status === "trialing") return [...TRIAL_FEATURES];
+  if (status === "trialing") return isTrialExpired(org) ? [] : [...TRIAL_FEATURES];
   return [];
 }
