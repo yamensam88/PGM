@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { calculateLeaveBalance } from "@/lib/leave";
+import { hrSettingsFor } from "@/lib/hr-settings";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -35,7 +36,13 @@ export default async function DriverProfilePage() {
 
   if (!targetDriver) return null;
 
-  const leaveBalance = calculateLeaveBalance(targetDriver);
+  // Meme parametrage que l'ecran RH : le salarie et son employeur doivent voir le
+  // meme solde, calcule avec la meme periode de reference et le meme plafond.
+  const leaveOrg = await prisma.organization.findUnique({
+    where: { id: targetDriver.organization_id },
+    select: { settings_json: true },
+  });
+  const leaveBalance = calculateLeaveBalance(targetDriver, hrSettingsFor(leaveOrg));
   const monthlyBonus = Number(targetDriver.base_bonus_amount || 0);
 
   return (

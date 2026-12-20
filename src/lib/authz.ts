@@ -82,7 +82,8 @@ export async function requireOwner(): Promise<AuthedSession> {
  */
 // fix SA-C1
 export async function getMasterOrgId(): Promise<string | null> {
-  const fromEnv = process.env.MASTER_ORG_ID;
+  // fix SA : on nettoie la valeur d'env (espaces, retours ligne, guillemets collés au copier-coller).
+  const fromEnv = process.env.MASTER_ORG_ID?.trim().replace(/^["']|["']$/g, "");
   if (fromEnv) return fromEnv;
   const oldest = await prisma.organization.findFirst({
     orderBy: { created_at: "asc" },
@@ -96,7 +97,9 @@ export async function requireFeature(feature: Feature): Promise<AuthedSession> {
   const session = await requireSession();
   const org = await prisma.organization.findUnique({
     where: { id: session.user.organization_id },
-    select: { subscription_plan: true, subscription_status: true },
+    // created_at et settings_json sont indispensables : sans eux, orgCan() ne peut pas
+    // savoir que l'essai est termine et l'acces reste ouvert indefiniment.
+    select: { subscription_plan: true, subscription_status: true, created_at: true, settings_json: true },
   });
   if (!orgCan(org, feature)) {
     throw new Error("Cette fonctionnalite n'est pas incluse dans votre offre. Passez a l'offre superieure pour y acceder.");
@@ -112,7 +115,7 @@ export async function requireFeature(feature: Feature): Promise<AuthedSession> {
 export async function assertTrialQuota(orgId: string, kind: "vehicles" | "runs"): Promise<void> {
   const org = await prisma.organization.findUnique({
     where: { id: orgId },
-    select: { subscription_status: true },
+    select: { subscription_status: true, created_at: true, settings_json: true },
   });
   if (!isTrialing(org)) return;
   const limit = TRIAL_LIMITS[kind];

@@ -8,7 +8,13 @@
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
-    "test": "node tests/finance.test.cjs"
+    "test": "node tests/finance.test.cjs && npx tsx tests/period.test.ts && npx tsx tests/ai-privacy.test.ts && npx tsx tests/plans.test.ts && npx tsx tests/social.test.ts && npx tsx tests/password.test.ts",
+    "test:finance": "node tests/finance.test.cjs",
+    "test:period": "npx tsx tests/period.test.ts",
+    "test:privacy": "npx tsx tests/ai-privacy.test.ts",
+    "test:plans": "npx tsx tests/plans.test.ts",
+    "test:social": "npx tsx tests/social.test.ts",
+    "test:password": "npx tsx tests/password.test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

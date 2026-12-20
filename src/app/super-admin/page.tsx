@@ -12,6 +12,7 @@ import { Building2, Users, DollarSign, Activity, ArrowUpRight, CheckCircle2, Arr
 import { getMasterOrgId } from "@/lib/authz"; // fix SA-C1
 import { PLAN_LABELS, normalizePlan, monthlyPriceFor } from "@/lib/plans";
 import ClientsTable, { type SerializedClient } from "@/components/super-admin/ClientsTable";
+import { trialEndsAt, trialDaysLeft, isTrialExpired } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,22 @@ function formatRenewal(settings: Record<string, any>): string | null {
   const d = typeof v === "number" ? new Date(v * 1000) : new Date(v);
   if (isNaN(d.getTime())) return null;
   return format(d, "d MMM yyyy", { locale: fr });
+}
+
+/**
+ * Echeance affichee dans le portefeuille clients.
+ * Les comptes en essai affichaient « — », ce qui laissait croire a un essai sans terme.
+ * On affiche desormais la fin d'essai, et « Essai expire » lorsqu'elle est passee.
+ */
+function formatDeadline(org: any, settings: Record<string, any>): string | null {
+  const renewal = formatRenewal(settings);
+  if (renewal) return renewal;
+  if ((org.subscription_status || "").toLowerCase() !== "trialing") return null;
+  const end = trialEndsAt(org);
+  if (!end) return "Essai sans terme";
+  if (isTrialExpired(org)) return "Essai expire";
+  const left = trialDaysLeft(org) ?? 0;
+  return `Essai — ${format(end, "d MMM yyyy", { locale: fr })} (J-${left})`;
 }
 
 export default async function SuperAdminPage() {
@@ -101,7 +118,7 @@ export default async function SuperAdminPage() {
       drivers: org.drivers.length,
       vehicles: org.vehicles.length,
       users: org.users.length,
-      renewal: formatRenewal(settings),
+      renewal: formatDeadline(org, settings),
       isMaster: org.id === masterOrgId,
     };
   });

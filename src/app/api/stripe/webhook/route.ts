@@ -28,6 +28,9 @@ export async function POST(req: Request) {
     const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings_json: true } });
     if (!org) return;
     const settings: any = (org.settings_json as any) || {};
+    // Un abonnement paye met fin a l'essai : sans cela, trial_ends_at resterait en base
+    // et pourrait re-verrouiller un compte pourtant a jour de paiement.
+    if (patch.status === "active") delete settings.trial_ends_at;
     if (patch.customerId) settings.stripe_customer_id = patch.customerId;
     if (patch.subscriptionId) settings.stripe_subscription_id = patch.subscriptionId;
     if (patch.periodEnd) settings.current_period_end = new Date(patch.periodEnd * 1000).toISOString();

@@ -28,6 +28,7 @@ import { GlobalCalendar } from "@/components/dashboard/GlobalCalendar";
 import { DeclaredStatusManager } from "@/components/dashboard/DeclaredStatusManager";
 import { DriverMetricBox } from "@/components/dashboard/DriverMetricBox";
 import { computeChauffeurHeadcount } from "@/lib/headcount";
+import { resolvePeriod } from "@/lib/period";
 import { countWorkingDays } from "@/lib/calendar";
 import { UnassignedSalariedGuard } from "@/components/dashboard/UnassignedSalariedGuard";
 import { VehicleMetricBox } from "@/components/dashboard/VehicleMetricBox";
@@ -46,32 +47,10 @@ export default async function DispatchRunsPage({ searchParams }: { searchParams:
     redirect("/login");
   }
 
-  // Determine today's date in Paris to align with what the user considers 'Today'
-  const parisFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
-  const parisDateStr = parisFormat.format(new Date()); 
-  
-  let startDate = new Date(`${parisDateStr}T00:00:00.000Z`);
-  let endDate = new Date(`${parisDateStr}T23:59:59.999Z`);
-
-  if (fromParam || toParam) {
-    if (fromParam) startDate = new Date(fromParam);
-    if (toParam) {
-       endDate = new Date(toParam);
-       endDate.setHours(23, 59, 59, 999);
-    }
-  } else if (legacyDateParam) {
-     startDate = new Date(legacyDateParam);
-     startDate.setHours(0,0,0,0);
-     endDate = new Date(legacyDateParam);
-     endDate.setHours(23,59,59,999);
-  } else {
-     const activeFilter = filter || 'daily';
-     if (activeFilter === 'weekly') {
-        startDate.setDate(startDate.getDate() - 6);
-     } else if (activeFilter === 'monthly') {
-        startDate.setDate(startDate.getDate() - 29);
-     }
-  }
+  // Periode : resolution UNIQUE (lib/period), y compris l'ancien parametre ?date=.
+  const period = resolvePeriod({ filter, from: fromParam, to: toParam, date: legacyDateParam });
+  const startDate = period.startDate;
+  const endDate = period.endDate;
 
   const whereClause: any = { 
     organization_id: session.user.organization_id,

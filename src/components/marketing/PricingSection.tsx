@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Check, ArrowRight, Sparkles } from "lucide-react";
+import { EDITEUR } from "@/lib/legal";
 
 type Tier = {
   name: string;
@@ -56,7 +57,9 @@ const tiers: Tier[] = [
     annual: null,
     featured: false,
     cta: "Nous contacter",
-    href: "/register",
+    // Le segment le plus rentable (16+ vehicules, sur devis) pointait vers /register :
+    // aucun moyen de joindre l'editeur. L'adresse est centralisee dans src/lib/legal.ts.
+    href: `mailto:${EDITEUR.email}?subject=${encodeURIComponent("Demande de devis PGM — offre Business")}&body=${encodeURIComponent("Bonjour,\n\nNombre de vehicules :\nNombre de chauffeurs :\nDonneur(s) d'ordre :\nTelephone :\n\nMerci de me recontacter.")}`,
     features: [
       "Tout Pro, plus :",
       "Accompagnement à la mise en route",

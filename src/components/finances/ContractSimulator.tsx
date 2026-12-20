@@ -74,7 +74,7 @@ export function ContractSimulator({ defaults }: { defaults: SimulatorDefaults })
     cGas: defaults.gasoilKm, cUse: defaults.usureKm, cAlea: 3, refac: false,
     fSal: defaults.fSal, fLoy: defaults.fLoy, fVadm: defaults.fVadm, fAss: defaults.fAss,
     fLog: defaults.fLog, fHon: defaults.fHon, fAut: defaults.fAut, parc: defaults.parc || 14,
-    periode: "jour", lever: "colis", cible: 15,
+    periode: "jour", lever: "colis", cible: 15, mode: "complet",
   });
   const set = (k: string, v: any) => setS((p) => ({ ...p, [k]: v }));
 
@@ -86,13 +86,38 @@ export function ContractSimulator({ defaults }: { defaults: SimulatorDefaults })
   const hh = n(s.capH);
 
   const fixtot = n(s.fSal) + n(s.fLoy) + n(s.fVadm) + n(s.fAss) + n(s.fLog) + n(s.fHon) + n(s.fAut);
-  const parc = n(s.parc) || 1;
-  const fgveh = fixtot / jm / parc;
+
+  // BUG CORRIGE : les frais generaux etaient repartis sur le parc ACTUEL (ex. 14 vehicules),
+  // alors que le contrat en mobilise nbVeh DE PLUS. Le contrat absorbait donc jusqu'a plus de
+  // 100 % des frais de structure de l'entreprise, et le point mort sortait trop haut
+  // (2,14 €/colis au lieu de 1,91 € sur les valeurs par defaut) : PGM conseillait de refuser
+  // des contrats rentables. Le denominateur correct est le parc qui existera pendant le contrat.
+  const parcActuel = Math.max(0, n(s.parc));
+  const parcPendantContrat = Math.max(1, parcActuel + nbVeh);
+  const fgveh = fixtot / jm / parcPendantContrat;
+
+  // Deux lectures, celles que fait un transporteur experimente :
+  //  - cout COMPLET : le contrat porte sa quote-part de structure (decision de long terme) ;
+  //  - cout MARGINAL : la structure est deja payee par l'activite actuelle, seule compte
+  //    la question « ce contrat vaut-il mieux que ne rien faire ? » (remplissage, creux).
+  const modeComplet = s.mode !== "marginal";
 
   const colisRel = colis * relpct, colisDir = colis - colisRel, refac = !!s.refac;
   const ca = nbVeh * n(s.pJour) + colisDir * n(s.pColis) + colisRel * n(s.pRel) + tkm * n(s.pKm) + (refac ? nbVeh * n(s.cPeage) : 0);
-  const sous = nbCh * (n(s.cCh) + n(s.cPrime)) + nbVeh * n(s.cVeh) + tkm * (n(s.cGas) + n(s.cUse)) + nbVeh * n(s.cPeage) + nbVeh * fgveh;
-  const cout = sous * (1 + Math.max(0, n(s.cAlea)) / 100);
+
+  const direct = nbCh * (n(s.cCh) + n(s.cPrime)) + nbVeh * n(s.cVeh) + tkm * (n(s.cGas) + n(s.cUse)) + nbVeh * n(s.cPeage);
+  const structure = nbVeh * fgveh;
+  const alea = 1 + Math.max(0, n(s.cAlea)) / 100;
+
+  const coutComplet = (direct + structure) * alea;
+  const coutMarginal = direct * alea;
+  const cout = modeComplet ? coutComplet : coutMarginal;
+
+  const margeComplet = ca - coutComplet;
+  const margeMarginal = ca - coutMarginal;
+  const pctComplet = ca > 0 ? margeComplet / ca : 0;
+  const pctMarginal = ca > 0 ? margeMarginal / ca : 0;
+
   const marge = ca - cout, pct = ca > 0 ? marge / ca : 0;
   const mult = s.periode === "mois" ? jm : 1;
 
@@ -113,7 +138,16 @@ export function ContractSimulator({ defaults }: { defaults: SimulatorDefaults })
   let vClass = "bg-slate-100 text-slate-500", vText = "Renseignez la tarification";
   if (ca > 0 && pct >= 0.15) { vClass = "bg-green-100 text-green-700"; vText = "✓ Rentable — signer"; }
   else if (ca > 0 && pct >= 0.05) { vClass = "bg-amber-100 text-amber-700"; vText = "⚠ Marge faible — à négocier"; }
+  else if (ca > 0 && margeMarginal > 0) { vClass = "bg-amber-100 text-amber-700"; vText = "⚠ Ne couvre pas la structure — à négocier"; }
   else if (ca > 0) { vClass = "bg-red-100 text-red-700"; vText = "✕ Non rentable — refuser"; }
+
+  // Nuance explicite quand les deux lectures ne disent pas la meme chose.
+  const verdictNuance =
+    ca > 0 && margeMarginal > 0 && margeComplet <= 0
+      ? "Ce contrat couvre ses coûts directs mais pas sa part de frais généraux : acceptable pour remplir un creux, pas comme contrat structurant."
+      : ca > 0 && margeMarginal <= 0
+      ? "Ce contrat ne couvre même pas ses coûts directs : le signer coûte plus cher que de ne rien faire."
+      : null;
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-6">
@@ -179,25 +213,42 @@ export function ContractSimulator({ defaults }: { defaults: SimulatorDefaults })
           <Field label="Logiciels €" value={s.fLog} onChange={(v) => set("fLog", v)} step="50" />
           <Field label="Honoraires €" value={s.fHon} onChange={(v) => set("fHon", v)} step="50" />
           <Field label="Autres €" value={s.fAut} onChange={(v) => set("fAut", v)} step="50" />
-          <Field label="Parc total entreprise (véh.)" value={s.parc} onChange={(v) => set("parc", v)} />
+          <div>
+            <Field label="Parc actuel, hors ce contrat (véh.)" value={s.parc} onChange={(v) => set("parc", v)} />
+            <p className="text-[10px] text-slate-400 mt-1 leading-snug">
+              Vos véhicules aujourd&apos;hui. Les {nbVeh} véhicules du contrat sont ajoutés automatiquement.
+            </p>
+          </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
           <Stat label="Total structure / mois" value={eur(fixtot)} />
+          <Stat label="Parc pendant le contrat" value={`${parcPendantContrat} véh.`} />
           <Stat label="Frais généraux alloués / jour / véh" value={eur2(fgveh)} />
         </div>
       </div>
 
       <div>
-        <div className="flex justify-between items-center mb-2">
+        <div className="flex justify-between items-center mb-2 gap-2 flex-wrap">
           <p className={HEAD + " mb-0"}>Résultat</p>
-          <select
-            value={s.periode}
-            onChange={(e) => set("periode", e.target.value)}
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700"
-          >
-            <option value="jour">par jour</option>
-            <option value="mois">par mois</option>
-          </select>
+          <div className="flex items-center gap-2">
+            <select
+              value={s.mode}
+              onChange={(e) => set("mode", e.target.value)}
+              className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700"
+              title="Coût complet : le contrat porte sa part de frais généraux. Coût marginal : la structure est déjà payée par votre activité actuelle."
+            >
+              <option value="complet">Coût complet</option>
+              <option value="marginal">Coût marginal</option>
+            </select>
+            <select
+              value={s.periode}
+              onChange={(e) => set("periode", e.target.value)}
+              className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700"
+            >
+              <option value="jour">par jour</option>
+              <option value="mois">par mois</option>
+            </select>
+          </div>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
           <Stat label="Chiffre d'affaires" value={eur(ca * mult)} />
@@ -211,6 +262,34 @@ export function ContractSimulator({ defaults }: { defaults: SimulatorDefaults })
             Coût de revient / colis : <b className="text-slate-800">{colis > 0 ? eur2(cout / colis) : "—"}</b>
           </span>
         </div>
+
+        {/* Les deux lectures cote a cote : c'est l'arbitrage reel du transporteur. */}
+        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="rounded-lg border border-slate-200 px-3 py-2.5">
+            <p className="text-[11px] text-slate-500 m-0">Coût complet (avec part de structure)</p>
+            <p className={`text-base font-semibold mt-0.5 ${margeComplet >= 0 ? "text-green-600" : "text-red-600"}`}>
+              {eur(margeComplet * mult)} <span className="text-xs font-normal">({(pctComplet * 100).toFixed(1)} %)</span>
+            </p>
+            <p className="text-[10px] text-slate-400 m-0 mt-0.5">
+              Point mort : {colis > 0 ? eur2(coutComplet / colis) : "—"} /colis
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 px-3 py-2.5">
+            <p className="text-[11px] text-slate-500 m-0">Coût marginal (structure déjà payée)</p>
+            <p className={`text-base font-semibold mt-0.5 ${margeMarginal >= 0 ? "text-green-600" : "text-red-600"}`}>
+              {eur(margeMarginal * mult)} <span className="text-xs font-normal">({(pctMarginal * 100).toFixed(1)} %)</span>
+            </p>
+            <p className="text-[10px] text-slate-400 m-0 mt-0.5">
+              Point mort : {colis > 0 ? eur2(coutMarginal / colis) : "—"} /colis
+            </p>
+          </div>
+        </div>
+
+        {verdictNuance ? (
+          <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+            {verdictNuance}
+          </p>
+        ) : null}
       </div>
 
       <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4">

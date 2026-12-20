@@ -16,6 +16,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import Link from "next/link";
+import { DEFAULT_PERIOD_FILTER } from "@/lib/period";
 
 export function DateRangePicker({
   className,
@@ -36,7 +37,9 @@ export function DateRangePicker({
         to: new Date(urlTo),
       };
     }
-    const activeFilter = filter || (!urlFrom ? 'daily' : null);
+    // Meme defaut que le serveur (lib/period) : sinon le libelle affiche une periode
+    // differente de celle reellement calculee.
+    const activeFilter = filter || (!urlFrom ? DEFAULT_PERIOD_FILTER : null);
     if (activeFilter) {
       const today = new Date();
       if (activeFilter === 'daily') {
@@ -86,7 +89,7 @@ export function DateRangePicker({
                 size="sm" 
                 onClick={() => handlePresetClick("daily")}
                 className={cn("px-3 py-1.5 text-sm font-medium rounded-md transition-colors h-8", 
-                    (filter === 'daily' || (!filter && !urlFrom)) ? 'bg-white shadow-sm dark:bg-zinc-700 text-zinc-900 dark:text-slate-900 hover:bg-white' : 'text-slate-500 hover:text-zinc-700 dark:hover:text-slate-600'
+                    (filter === 'daily' || (!filter && !urlFrom && DEFAULT_PERIOD_FILTER === 'daily')) ? 'bg-white shadow-sm dark:bg-zinc-700 text-zinc-900 dark:text-slate-900 hover:bg-white' : 'text-slate-500 hover:text-zinc-700 dark:hover:text-slate-600'
                 )}
             >
                 Aujourd'hui

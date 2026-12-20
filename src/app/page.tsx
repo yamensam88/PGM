@@ -442,23 +442,32 @@ export default function LandingPage() {
                      <span className="text-indigo-400">c&apos;est de la marge qui part en silence.</span>
                   </h2>
                   <p className="text-lg md:text-xl text-zinc-400 max-w-2xl mx-auto mb-10 font-light leading-relaxed">
-                     Configurez votre flotte ce soir, et des demain matin vous saurez exactement ce que chaque tournee vous rapporte — ou vous coute.
+                     Configurez votre flotte ce soir, et dès demain matin vous saurez exactement ce que chaque tournée vous rapporte — ou vous coûte.
                   </p>
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                      <Link href="/register" className="group h-14 px-10 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-lg flex items-center gap-2 transition-all shadow-[0_0_50px_-10px_rgba(99,102,241,0.5)]">
-                        Demarrer mon essai gratuit <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-0.5" />
+                        Démarrer mon essai gratuit <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-0.5" />
                      </Link>
                   </div>
-                  <p className="mt-6 text-xs text-zinc-600 font-mono tracking-wide">Sans engagement • Sans carte bancaire • Vos donnees restent les votres</p>
+                  <p className="mt-6 text-xs text-zinc-600 font-mono tracking-wide">Sans engagement • Sans carte bancaire • Vos données restent les vôtres</p>
                </div>
             </div>
          </section>
 
       </main>
 
-      <footer className="relative z-10 border-t border-white/5 py-12 text-center text-zinc-500 text-sm space-y-2">
-         <p>© {new Date().getFullYear()} PGM Logiciel SaaS B2B. Propulse par l&apos;innovation de l&apos;I.A.</p>
-         <p className="text-xs text-zinc-600 font-medium tracking-wide">Developpe et cree par <span className="text-zinc-400">SR</span></p>
+      <footer className="relative z-10 border-t border-white/5 py-12 text-center text-zinc-500 text-sm space-y-4">
+         {/* Liens juridiques : obligatoires (LCEN art. 6-III pour l'identification de
+             l'editeur, RGPD art. 13 pour l'information des personnes). Leur absence
+             empechait par ailleurs toute vente : sans CGV, il n'y a pas de contrat. */}
+         <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs">
+            <Link href="/mentions-legales" className="hover:text-zinc-300 transition-colors">Mentions légales</Link>
+            <Link href="/confidentialite" className="hover:text-zinc-300 transition-colors">Confidentialité</Link>
+            <Link href="/cgv" className="hover:text-zinc-300 transition-colors">CGV</Link>
+            <Link href="/sous-traitance" className="hover:text-zinc-300 transition-colors">Sous-traitance (RGPD)</Link>
+         </nav>
+         <p>© {new Date().getFullYear()} PGM. Hébergement des données en Union européenne.</p>
+         <p className="text-xs text-zinc-600 font-medium tracking-wide">Développé et créé par <span className="text-zinc-400">SR</span></p>
       </footer>
     </div>
   );

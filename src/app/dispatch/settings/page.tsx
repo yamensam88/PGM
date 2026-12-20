@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Building2, Key, Users } from "lucide-react";
+import { Building2, Key, Scale, Users } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { CreateUserForm } from "@/components/forms/CreateUserForm";
@@ -20,6 +20,9 @@ import { OrganizationProfileForm } from "@/components/settings/OrganizationProfi
 import prisma from "@/lib/prisma";
 import { isSectionBlocked } from "@/lib/access";
 import { LockedFeatureScreen } from "@/components/plans/LockedFeatureScreen";
+import { HrSettingsForm } from "@/components/settings/HrSettingsForm";
+import { hrSettingsFor } from "@/lib/hr-settings";
+import { ChangePasswordForm } from "@/components/settings/ChangePasswordForm";
 
 export const dynamic = 'force-dynamic';
 
@@ -60,10 +63,11 @@ export default async function SettingsPage() {
         </header>
 
         <Tabs defaultValue="general" className="w-full">
-          <TabsList className="grid w-full lg:w-[600px] grid-cols-4 mb-6 bg-zinc-100 dark:bg-white h-11">
+          <TabsList className="grid w-full lg:w-[760px] grid-cols-5 mb-6 bg-zinc-100 dark:bg-white h-11">
             <TabsTrigger value="general" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">Général</TabsTrigger>
             <TabsTrigger value="users" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">Utilisateurs</TabsTrigger>
             <TabsTrigger value="finances" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white text-indigo-600 font-medium">Tarifs & Coûts</TabsTrigger>
+            <TabsTrigger value="social" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">RH &amp; Social</TabsTrigger>
             <TabsTrigger value="security" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">Sécurité</TabsTrigger>
           </TabsList>
           
@@ -148,22 +152,38 @@ export default async function SettingsPage() {
              />
           </TabsContent>
 
+          <TabsContent value="social" className="space-y-4">
+            <Card className="border-zinc-200 shadow-sm dark:border-slate-200 dark:bg-white/50">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Scale className="w-5 h-5 text-indigo-500" /> Paramètres sociaux</CardTitle>
+                <CardDescription>
+                  Base de calcul des retenues pour absence, des congés payés et de la prime d&apos;assiduité.
+                  Ces règles dépendent de votre convention collective et de vos accords : PGM ne peut pas les deviner.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <HrSettingsForm settings={hrSettingsFor(organization)} />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           <TabsContent value="security" className="space-y-4">
             <Card className="border-zinc-200 shadow-sm dark:border-slate-200 dark:bg-white/50">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Key className="w-5 h-5 text-amber-500" /> Mot de passe</CardTitle>
                 <CardDescription>Mettez à jour le mot de passe de votre compte administrateur.</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4 w-full md:max-w-md">
-                <div className="space-y-2">
-                  <Label htmlFor="currentPwd">Mot de passe actuel</Label>
-                  <Input id="currentPwd" type="password" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="newPwd">Nouveau mot de passe</Label>
-                  <Input id="newPwd" type="password" />
-                </div>
-                <Button className="bg-white text-slate-900 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 mt-2">Mettre à jour mot de passe</Button>
+              <CardContent>
+                {/* Ce formulaire n'etait relie a AUCUNE action : deux champs et un bouton
+                    qui ne faisaient rien. Personne ne pouvait donc appliquer la politique
+                    de mot de passe depuis l'application. */}
+                <ChangePasswordForm
+                  context={{
+                    email: session?.user?.email,
+                    firstName: (session?.user as any)?.first_name,
+                    lastName: (session?.user as any)?.last_name,
+                  }}
+                />
               </CardContent>
             </Card>
           </TabsContent>
