@@ -75,6 +75,15 @@ export default function RootLayout({
           {children}
           <Toaster position="bottom-right" richColors theme="system" />
         </AuthProvider>
+        {/*
+          Mesure d'audience et performance Vercel, chargees par leur script natif
+          plutot que par le paquet npm : aucune dependance a installer, aucune cle.
+          Elles ne remontent rien tant que « Web Analytics » et « Speed Insights »
+          ne sont pas activees dans le projet Vercel (deux interrupteurs).
+          Aucune donnee personnelle n'est transmise : pages vues et temps de rendu.
+        */}
+        <script defer src="/_vercel/insights/script.js" />
+        <script defer src="/_vercel/speed-insights/script.js" />
       </body>
     </html>
   );

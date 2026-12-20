@@ -1,0 +1,85 @@
+ETAT DES LIEUX — 2026-12-20T19:51:43.410Z
+==============================================================
+
+1. MIGRATION : 
+Invalid `prisma.$queryRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `42P01`. Message: `relation "_prisma_migrations" does not exist`
+
+2. FICHES CONTRADICTOIRES (CDI + Independant)
+   5 fiche(s)
+
+3. COUT USURE / KM
+   18 vehicule(s) actif(s) a 0 EUR/km sur 18
+
+4. CA : 
+Invalid `prisma.$queryRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `42703`. Message: `column r.revenue does not exist`
+
+5. ORGANISATIONS EN BASE
+   - PGM Europe  [active]
+   - ngba  [suspended]
+   - alba  [suspended]
+   - karine  [suspended]
+   - NGBA TRANSPORT  [trialing]
+   - yk  [trialing]
+   8 chauffeur(s) en @chauffeur.transportos.com
+
+6. REINITIALISATION DE MOT DE PASSE
+   17 compte(s) sur 31 dont l'identifiant n'est pas un e-mail
+
+7. SALAIRES : 
+Invalid `prisma.$queryRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `42703`. Message: `column "monthly_gross_salary" does not exist`
+
+8. ABONNEMENTS
+   pro-monthly / active : 1
+   pro / suspended : 3
+   pro / trialing : 2
+
+9. HISTORIQUE D'ENTRETIEN (pour calculer le cout usure/km)
+   10 ligne(s), 1839.47 EUR, du 2026-03-23 au 2026-07-25
+      mechanics : 6 x, 927.47 EUR
+      repair : 2 x, 865.00 EUR
+      oil_change : 1 x, 47.00 EUR
+      other : 1 x, 0.00 EUR
+   Par vehicule :
+      HB-941-CY : 1 ligne(s), 33.00 EUR, 0 km couverts => non calculable
+      HE-906-AM : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      HB-966-CY : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      GT-078-JE : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      GW-866-YS : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      HB-032RE : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      HK-218-CR : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      HA-208-TE : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      HJ-687-WB : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      HD-204-EB : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      Hk-214-cr : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      GW-873-YS : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      HK-297-CS : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      HK-222-CR : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      HH-355-YF : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      HK-213-CR : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      HF-655-WF : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+      HK-212-CR : 0 ligne(s), 0.00 EUR, 0 km couverts => non calculable
+
+10. DETAIL DES ORGANISATIONS
+   - PGM Europe  [active]  cree le 2026-03-24
+     id 94d2eee0 | TVA FR123456789 | 26 compte(s), 23 chauffeur(s), 37 vehicule(s), 2560 tournee(s)
+   - ngba  [suspended]  cree le 2026-03-27
+     id 99cad4f7 | TVA - | 1 compte(s), 0 chauffeur(s), 0 vehicule(s), 0 tournee(s)
+   - alba  [suspended]  cree le 2026-03-27
+     id 8a5fe2a2 | TVA - | 1 compte(s), 0 chauffeur(s), 0 vehicule(s), 0 tournee(s)
+   - karine  [suspended]  cree le 2026-03-29
+     id 9a897c27 | TVA - | 1 compte(s), 0 chauffeur(s), 0 vehicule(s), 0 tournee(s)
+   - NGBA TRANSPORT  [trialing]  cree le 2026-05-29
+     id 57597c3a | TVA - | 1 compte(s), 0 chauffeur(s), 0 vehicule(s), 0 tournee(s)
+   - yk  [trialing]  cree le 2026-06-02
+     id d8ffb144 | TVA - | 1 compte(s), 0 chauffeur(s), 0 vehicule(s), 0 tournee(s)
+
+==============================================================

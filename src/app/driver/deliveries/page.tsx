@@ -68,6 +68,7 @@ export default async function DriverDeliveriesPage(props: { searchParams: Promis
 
   let rawCurrentRuns = await prisma.dailyRun.findMany({
     where: {
+      organization_id: orgId,
       driver_id: driver.id,
       date: todayUtc
     },

@@ -6,7 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function EditNetSalaryForm({ driverId, initialNetSalary }: { driverId: string, initialNetSalary: string | number }) {
+export function EditNetSalaryForm({
+  driverId,
+  initialNetSalary,
+  initialGrossSalary = "",
+}: {
+  driverId: string;
+  initialNetSalary: string | number;
+  /** Salaire BRUT : la seule base licite pour une retenue d'absence. */
+  initialGrossSalary?: string | number;
+}) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -40,7 +49,25 @@ export function EditNetSalaryForm({ driverId, initialNetSalary }: { driverId: st
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pt-4">
       <div className="space-y-2">
-        <Label htmlFor="netSalary" className="text-[13px] font-medium text-slate-600">Salaire Net Contractuel (€)</Label>
+        <Label htmlFor="grossSalary" className="text-[13px] font-medium text-slate-600">Salaire BRUT mensuel (€)</Label>
+        <p className="text-[11px] text-slate-500">
+          Le montant du bulletin de paie, hors charges patronales. Sans lui, aucune
+          retenue d&apos;absence n&apos;est proposée.
+        </p>
+        <Input
+           id="grossSalary"
+           name="grossSalary"
+           type="number"
+           step="0.01"
+           defaultValue={initialGrossSalary || ""}
+           placeholder="ex: 2 000.00"
+           className="w-full bg-[#f8f9fc] border-slate-200 text-slate-900 focus-visible:ring-emerald-500"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="netSalary" className="text-[13px] font-medium text-slate-600">Salaire net mensuel (€)</Label>
+        <p className="text-[11px] text-slate-500">Affichage uniquement. Vide : estimé à ~75 % du brut.</p>
         <Input 
            id="netSalary" 
            name="netSalary" 

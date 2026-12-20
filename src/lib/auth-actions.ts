@@ -63,7 +63,8 @@ export async function performPasswordReset(formData: FormData) {
 
     if (!token || !password) throw new Error("Paramètres manquants.");
 
-    const user = await prisma.user.findFirst({
+    // isolation-ok : reinitialisation de mot de passe, avant toute session.
+  const user = await prisma.user.findFirst({
       where: {
         reset_token: token,
         reset_token_expires: { gt: new Date() }

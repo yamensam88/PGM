@@ -132,6 +132,7 @@ export async function markAsRead(senderId: string) {
    try {
       await prisma.internalMessage.updateMany({
          where: { 
+            organization_id: session.user.organization_id,
             receiver_id: session.user.id, 
             sender_id: senderId, 
             is_read: false 
@@ -148,7 +149,7 @@ export async function getUnreadCount() {
    if (!session?.user?.id || !session?.user?.organization_id) return { count: 0 };
    try {
       const count = await prisma.internalMessage.count({
-         where: { receiver_id: session.user.id, is_read: false }
+         where: { organization_id: session.user.organization_id, receiver_id: session.user.id, is_read: false }
       });
       return { count };
    } catch {
@@ -163,7 +164,7 @@ export async function getUnreadCountsBySender() {
    try {
       const counts = await prisma.internalMessage.groupBy({
          by: ['sender_id'],
-         where: { receiver_id: session.user.id, is_read: false },
+         where: { organization_id: session.user.organization_id, receiver_id: session.user.id, is_read: false },
          _count: { id: true }
       });
       return { success: true, data: counts };

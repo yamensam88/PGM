@@ -22,6 +22,8 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Email et mot de passe requis.");
         }
 
+        // isolation-ok : la connexion precede l'organisation. L'identifiant est
+        // unique sur toute la base, donc la recherche ne peut pas etre filtree ici.
         const user = await prisma.user.findFirst({
           where: { email: credentials.email },
         });

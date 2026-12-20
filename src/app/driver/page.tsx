@@ -29,7 +29,7 @@ export default async function DriverHome() {
   const todayUtc = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
 
   const currentRuns = await prisma.dailyRun.findMany({
-    where: { driver_id: driver.id, date: todayUtc },
+    where: { organization_id: orgId, driver_id: driver.id, date: todayUtc },
     orderBy: { created_at: "asc" }
   });
 

@@ -21,6 +21,7 @@ function windowStart(): Date {
 /** Nombre d'echecs recents pour ce compte. */
 export async function recentFailureCount(userId: string): Promise<number> {
   try {
+    // isolation-ok : compteur par compte, avant qu'une organisation soit connue.
     return await prisma.sessionLog.count({
       where: { user_id: userId, action: ACTION_LOGIN_FAILED, created_at: { gte: windowStart() } },
     });
@@ -46,6 +47,7 @@ export async function recordFailedAttempt(userId: string, organizationId: string
 
 export async function clearFailedAttempts(userId: string): Promise<void> {
   try {
+    // isolation-ok : purge des echecs d'UN compte, identifie par sa cle primaire.
     await prisma.sessionLog.deleteMany({
       where: { user_id: userId, action: ACTION_LOGIN_FAILED },
     });

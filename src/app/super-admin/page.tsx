@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Building2, Users, DollarSign, Activity, ArrowUpRight, CheckCircle2, ArrowLeft, AlertTriangle, Sparkles } from "lucide-react";
 import { getMasterOrgId } from "@/lib/authz"; // fix SA-C1
 import { PLAN_LABELS, normalizePlan } from "@/lib/plans";
+import { ERROR_EVENT_TYPE } from "@/lib/observability";
 import { monthlyPriceForVehicles, formatEuros } from "@/lib/pricing";
 import ClientsTable, { type SerializedClient } from "@/components/super-admin/ClientsTable";
 import { trialEndsAt, trialDaysLeft, isTrialExpired } from "@/lib/plans";
@@ -105,6 +106,20 @@ export default async function SuperAdminPage() {
     AT_RISK.includes((o.subscription_status || "").toLowerCase())
   ).length;
   const totalDriversSaaS = organizations.reduce((sum, org) => sum + org.drivers.length, 0);
+
+  // Erreurs applicatives des 7 derniers jours (cf. lib/observability.ts).
+  // Sans cet ecran, la journalisation ne servirait a rien : personne ne la lirait.
+  const since = new Date(Date.now() - 7 * 24 * 3600 * 1000);
+  const recentErrors = await prisma.eventsLog.findMany({
+    where: { event_type: ERROR_EVENT_TYPE, event_timestamp: { gte: since } },
+    orderBy: { event_timestamp: "desc" },
+    take: 8,
+    select: { id: true, event_timestamp: true, organization_id: true, metadata_json: true },
+  });
+  const errorCount = await prisma.eventsLog.count({
+    where: { event_type: ERROR_EVENT_TYPE, event_timestamp: { gte: since } },
+  });
+  const orgNameById = new Map(organizations.map((o) => [o.id, o.name]));
 
   // --- Sérialisation pour le composant client (aucune Date/Decimal brute) ---
   const serialized: SerializedClient[] = organizations.map((org) => {
@@ -246,6 +261,50 @@ export default async function SuperAdminPage() {
         <div>
           <h2 className="text-lg font-semibold mb-4 text-zinc-200">Portefeuille clients</h2>
           <ClientsTable clients={serialized} />
+        </div>
+
+        {/* Erreurs applicatives — 7 derniers jours */}
+        <div>
+          <Card className="bg-zinc-900 border-zinc-800 shadow-none">
+            <CardContent className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-widest">
+                  Erreurs applicatives — 7 derniers jours
+                </h3>
+                <div className={`text-2xl font-black tracking-tight ${errorCount > 0 ? "text-amber-400" : "text-emerald-400"}`}>
+                  {errorCount}
+                </div>
+              </div>
+              {recentErrors.length === 0 ? (
+                <p className="text-xs text-zinc-500 font-medium">
+                  Aucune erreur enregistrée. Les erreurs de rendu et les échecs d&apos;action
+                  serveur apparaissent ici dès qu&apos;ils surviennent chez un client.
+                </p>
+              ) : (
+                <ul className="divide-y divide-zinc-800">
+                  {recentErrors.map((e) => {
+                    const meta: any = e.metadata_json || {};
+                    return (
+                      <li key={e.id} className="py-2.5 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
+                        <span className="text-[11px] font-mono text-zinc-500 whitespace-nowrap shrink-0">
+                          {new Date(e.event_timestamp).toLocaleString("fr-FR", {
+                            day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+                          })}
+                        </span>
+                        <span className="text-sm text-zinc-200 min-w-0 flex-1 break-words">
+                          {String(meta.message || "Erreur sans message")}
+                        </span>
+                        <span className="text-[11px] font-mono text-zinc-500 whitespace-nowrap shrink-0">
+                          {orgNameById.get(e.organization_id) || "?"}
+                          {meta.route ? " · " + String(meta.route) : ""}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
       </div>

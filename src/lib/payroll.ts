@@ -61,7 +61,7 @@ function round2(n: number): number {
 /**
  * Calcule la retenue pour absence.
  *
- * @param driver          la fiche salarie (monthly_net_salary attendu)
+ * @param driver          la fiche salarie (monthly_gross_salary attendu : le BRUT)
  * @param absenceDays     jours d'absence sur la periode
  * @param settings        parametres sociaux de l'organisation
  * @param isSalarie       false pour un independant : aucune retenue possible
@@ -100,7 +100,7 @@ export function computeAbsenceDeduction(params: {
     return {
       ...base,
       blockedReason:
-        "Salaire mensuel de référence non renseigné sur la fiche. Sans lui, aucune retenue proportionnelle ne peut être justifiée.",
+        "Salaire mensuel BRUT non renseigné sur la fiche. Une retenue se calcule sur le brut, jamais sur le net : sans lui, aucun montant ne peut être justifié en paie.",
     };
   }
 

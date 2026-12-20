@@ -96,6 +96,51 @@ const say = (s = "") => { out.push(s); console.log(s); };
     r.forEach((x) => say(`   ${x.subscription_plan || "(vide)"} / ${x.subscription_status || "(vide)"} : ${n(x.c)}`));
   } catch (e) { say("\n8. ABONNEMENTS : " + e.message); }
 
+
+  // 9. Historique d'entretien : le cout usure/km est-il CALCULABLE ?
+  try {
+    const tot = await q(`SELECT COUNT(*)::int AS lignes, COALESCE(SUM(cost),0)::float AS cout,
+                                MIN(service_date)::text AS debut, MAX(service_date)::text AS fin
+                         FROM maintenance_logs`);
+    say("\n9. HISTORIQUE D'ENTRETIEN (pour calculer le cout usure/km)");
+    say(`   ${n(tot[0].lignes)} ligne(s), ${n(tot[0].cout).toFixed(2)} EUR, du ${tot[0].debut || "?"} au ${tot[0].fin || "?"}`);
+    if (n(tot[0].lignes) > 0) {
+      const parType = await q(`SELECT maintenance_type, COUNT(*)::int AS c, COALESCE(SUM(cost),0)::float AS cout
+                               FROM maintenance_logs GROUP BY 1 ORDER BY 3 DESC`);
+      parType.forEach((t) => say(`      ${t.maintenance_type} : ${n(t.c)} x, ${n(t.cout).toFixed(2)} EUR`));
+      const parVeh = await q(`SELECT v.plate_number AS plaque,
+          COALESCE(SUM(m.cost),0)::float AS cout,
+          (MAX(m.km_at_service) - MIN(m.km_at_service))::int AS km_couverts,
+          COUNT(m.id)::int AS lignes
+        FROM vehicles v LEFT JOIN maintenance_logs m ON m.vehicle_id = v.id
+        WHERE v.status = 'active' GROUP BY 1 ORDER BY 2 DESC`);
+      say("   Par vehicule :");
+      parVeh.forEach((v) => {
+        const km = n(v.km_couverts);
+        const eurkm = km > 0 ? (n(v.cout) / km) : null;
+        say(`      ${v.plaque || "?"} : ${n(v.lignes)} ligne(s), ${n(v.cout).toFixed(2)} EUR, ${km} km couverts` +
+            (eurkm !== null ? ` => ${eurkm.toFixed(3)} EUR/km` : " => non calculable"));
+      });
+    } else {
+      say("   AUCUNE donnee : le cout usure/km ne peut pas etre calcule, il doit etre saisi.");
+    }
+  } catch (e) { say("\n9. ENTRETIEN : " + e.message); }
+
+  // 10. Detail des comptes et organisations de demonstration
+  try {
+    say("\n10. DETAIL DES ORGANISATIONS");
+    const r = await q(`SELECT o.id, o.name, o.tax_id, o.subscription_status, o.created_at::text AS cree,
+        (SELECT COUNT(*)::int FROM users u WHERE u.organization_id = o.id) AS comptes,
+        (SELECT COUNT(*)::int FROM drivers d WHERE d.organization_id = o.id) AS chauffeurs,
+        (SELECT COUNT(*)::int FROM vehicles v WHERE v.organization_id = o.id) AS vehicules,
+        (SELECT COUNT(*)::int FROM daily_runs r2 WHERE r2.organization_id = o.id) AS tournees
+      FROM organizations o ORDER BY o.created_at`);
+    r.forEach((o) => {
+      say(`   - ${o.name}  [${o.subscription_status || "sans statut"}]  cree le ${(o.cree || "").slice(0,10)}`);
+      say(`     id ${String(o.id).slice(0,8)} | TVA ${o.tax_id || "-"} | ${n(o.comptes)} compte(s), ${n(o.chauffeurs)} chauffeur(s), ${n(o.vehicules)} vehicule(s), ${n(o.tournees)} tournee(s)`);
+    });
+  } catch (e) { say("\n10. ORGS : " + e.message); }
+
   say("\n" + "=".repeat(62));
   await prisma.$disconnect();
   fs.writeFileSync("etat-des-lieux.txt", out.join("\n"), "utf8");

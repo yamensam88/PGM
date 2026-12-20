@@ -25,7 +25,7 @@ export default async function DriverIncidentsPage() {
   const now = new Date();
   const todayUtc = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   const currentRun = await prisma.dailyRun.findFirst({
-    where: { driver_id: driver.id, date: todayUtc },
+    where: { organization_id: orgId, driver_id: driver.id, date: todayUtc },
     orderBy: { created_at: "desc" }
   });
 

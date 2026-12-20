@@ -290,7 +290,13 @@ export async function createEmployee(formData: FormData) {
 
     const dailyCost = dailyCostStr ? Number(dailyCostStr) : 150;
     const globalMonthlyCost = monthlyCostStr ? Number(monthlyCostStr) : null;
+
     const monthlyNetSalary = monthlyNetSalaryStr ? Number(monthlyNetSalaryStr) : null;
+    const grossSalaryStr = formData.get("monthlyGrossSalary") as string | null;
+    const monthlyGrossSalary = grossSalaryStr && grossSalaryStr.trim() !== "" ? Number(grossSalaryStr) : null;
+    if (monthlyGrossSalary !== null && (isNaN(monthlyGrossSalary) || monthlyGrossSalary < 0)) {
+      throw new Error("Salaire brut invalide.");
+    }
 
     const hireDate = new Date(hireDateStr);
 
@@ -364,6 +370,7 @@ export async function createEmployee(formData: FormData) {
         daily_base_cost: dailyCost,
         hourly_cost: globalMonthlyCost,
         monthly_net_salary: monthlyNetSalary,
+        monthly_gross_salary: monthlyGrossSalary,
         paid_leave_balance: paidLeaveBalanceStr ? Number(paidLeaveBalanceStr) : 0,
         paid_leave_reference_date: paidLeaveReferenceDateStr ? new Date(paidLeaveReferenceDateStr) : null,
         justified_absences: justifiedAbsencesStr ? Number(justifiedAbsencesStr) : 0,
@@ -733,9 +740,19 @@ export async function updateDriverNetSalary(formData: FormData) {
        throw new Error("Salaire net invalide.");
     }
 
+    // Le BRUT est la base de toute retenue d'absence ; le net ne sert qu'a l'affichage.
+    const grossSalaryStr = formData.get("grossSalary") as string | null;
+    const grossSalary = grossSalaryStr && grossSalaryStr.trim() !== "" ? Number(grossSalaryStr) : null;
+    if (grossSalary !== null && (isNaN(grossSalary) || grossSalary < 0)) {
+       throw new Error("Salaire brut invalide.");
+    }
+    if (grossSalary !== null && netSalary !== null && netSalary > grossSalary) {
+       throw new Error("Le salaire net ne peut pas dépasser le salaire brut.");
+    }
+
     await prisma.driver.update({
        where: { id: driverId, organization_id: orgId },
-       data: { monthly_net_salary: netSalary } as any
+       data: { monthly_net_salary: netSalary, monthly_gross_salary: grossSalary } as any
     });
 
     revalidatePath("/dispatch/hr");
@@ -1006,6 +1023,7 @@ export async function finishRun(formData: FormData) {
        
        const previousRunsThisMonth = await prisma.dailyRun.findMany({
          where: {
+           organization_id: orgId,
            vehicle_id: run.vehicle_id,
            date: { gte: startOfMonth, lte: endOfMonth },
            id: { not: runId },
@@ -1523,6 +1541,7 @@ export async function createRun(formData: FormData) {
                 
                 const priorRunsThisMonth = await prisma.dailyRun.findMany({
                     where: {
+                        organization_id: orgId,
                         vehicle_id: vehicle_id,
                         date: { gte: monthStart, lte: monthEnd },
                         status: 'completed'
@@ -2205,6 +2224,7 @@ export async function saveUnifiedDelivery(formData: FormData) {
             
             const priorRunsThisMonth = await prisma.dailyRun.findMany({
                 where: {
+                    organization_id: orgId,
                     vehicle_id: vehicleId,
                     date: { gte: monthStart, lte: monthEnd },
                     id: { not: id },
@@ -2232,7 +2252,7 @@ export async function saveUnifiedDelivery(formData: FormData) {
         }
 
         if (!receiptUrl) {
-           const existingFuelLog = await prisma.fuelLog.findFirst({ where: { run_id: id } });
+           const existingFuelLog = await prisma.fuelLog.findFirst({ where: { organization_id: orgId, run_id: id } });
            if (existingFuelLog) receiptUrl = existingFuelLog.receipt_url;
         }
       }
@@ -2272,9 +2292,10 @@ export async function saveUnifiedDelivery(formData: FormData) {
 
       const operations = [];
 
-      operations.push(prisma.fuelLog.deleteMany({ where: { run_id: savedRun.id } }));
+      operations.push(prisma.fuelLog.deleteMany({ where: { organization_id: orgId, run_id: savedRun.id } }));
       operations.push(prisma.financialEntry.deleteMany({ 
           where: { 
+             organization_id: orgId,
              run_id: savedRun.id, 
              category: { in: ['fuel_cost', 'delivery_revenue', 'driver_cost', 'vehicle_wear_cost'] } 
           } 
@@ -2703,6 +2724,7 @@ export async function recordDriverAbsence(formData: FormData) {
     // Checking for collisions
     const overlap = await prisma.hrEvent.findFirst({
       where: {
+        organization_id: orgId,
         driver_id: driver_id,
         event_type: { in: ['sick_leave', 'vacation', 'absence', 'presence'] },
         OR: [
@@ -2841,6 +2863,7 @@ export async function updateDriverAbsence(formData: FormData) {
 
     const overlap = await prisma.hrEvent.findFirst({
       where: {
+        organization_id: orgId,
         id: { not: event_id },
         driver_id: driver_id,
         event_type: { in: ['sick_leave', 'vacation', 'absence', 'presence'] },
@@ -3315,7 +3338,7 @@ export async function deleteClient(formData: FormData) {
     if (!client_id) throw new Error("ID du client requis.");
 
     // Optionally check if runs exist
-    const runsCount = await prisma.dailyRun.count({ where: { client_id } });
+    const runsCount = await prisma.dailyRun.count({ where: { organization_id: orgId, client_id } });
     if (runsCount > 0) {
       throw new Error("Impossible de supprimer ce client car des tournées lui sont associées.");
     }
@@ -3368,7 +3391,7 @@ export async function deleteZone(formData: FormData) {
     const zone_id = formData.get("zone_id") as string;
     if (!zone_id) throw new Error("ID de la zone requis.");
 
-    const runsCount = await prisma.dailyRun.count({ where: { zone_id } });
+    const runsCount = await prisma.dailyRun.count({ where: { organization_id: orgId, zone_id } });
     if (runsCount > 0) {
       throw new Error("Impossible de supprimer cette zone car des tournées lui sont associées.");
     }
@@ -3515,6 +3538,7 @@ export async function updateRun(formData: FormData) {
            
            const priorRunsThisMonth = await prisma.dailyRun.findMany({
                where: {
+                   organization_id: orgId,
                    vehicle_id: activeVehicleId,
                    date: { gte: monthStart, lte: monthEnd },
                    id: { not: runId }
@@ -3558,7 +3582,7 @@ export async function updateRun(formData: FormData) {
              cost_fuel = final_fuel_liters * actual_fuel_price;
              dataToUpdate.cost_fuel = cost_fuel;
 
-             const existingFuelLog = await prisma.fuelLog.findFirst({ where: { run_id: runId } });
+             const existingFuelLog = await prisma.fuelLog.findFirst({ where: { organization_id: orgId, run_id: runId } });
              
              const fuelLogData = {
                liters: final_fuel_liters, 
@@ -3590,7 +3614,7 @@ export async function updateRun(formData: FormData) {
              // If liters is explicitly set to 0, we can clear the fuel log and costs
              cost_fuel = 0;
              dataToUpdate.cost_fuel = 0;
-             operations.push(prisma.fuelLog.deleteMany({ where: { run_id: runId } }));
+             operations.push(prisma.fuelLog.deleteMany({ where: { organization_id: orgId, run_id: runId } }));
           }
        }
 
@@ -3605,6 +3629,7 @@ export async function updateRun(formData: FormData) {
        // Synchronize Ledger Entries
        operations.push(prisma.financialEntry.deleteMany({
           where: { 
+             organization_id: orgId,
              run_id: runId, 
              category: { in: ['delivery_revenue', 'driver_cost', 'vehicle_wear_cost', 'fuel_cost'] } 
           }
@@ -3854,7 +3879,7 @@ export async function deleteRateCard(formData: FormData) {
     const id = formData.get("id") as string;
     if (!id) throw new Error("ID requis.");
 
-    const runsCount = await prisma.dailyRun.count({ where: { rate_card_id: id } });
+    const runsCount = await prisma.dailyRun.count({ where: { organization_id: orgId, rate_card_id: id } });
     if (runsCount > 0) {
       throw new Error("Impossible de supprimer cette grille car des tournées l'utilisent.");
     }
