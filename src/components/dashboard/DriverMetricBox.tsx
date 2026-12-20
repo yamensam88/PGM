@@ -9,6 +9,8 @@ interface DriverMetricBoxProps {
   label: string;
   title: string;
   drivers: any[];
+  /** Taille du chiffre. Par defaut text-3xl (ancien comportement). */
+  sizeClass?: string;
 }
 
 export function DriverMetricBox({ 
@@ -17,12 +19,13 @@ export function DriverMetricBox({
   count, 
   label, 
   title, 
-  drivers 
+  drivers,
+  sizeClass = "text-3xl"
 }: DriverMetricBoxProps) {
   return (
     <Dialog>
       <DialogTrigger className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 p-2 -m-2 rounded-lg transition-colors flex flex-col items-center justify-center h-full w-full">
-        <div className={`text-3xl font-extrabold ${valueClass}`}>{count}</div>
+        <div className={`${sizeClass} font-extrabold ${valueClass}`}>{count}</div>
         <div className={`text-[10px] font-bold uppercase tracking-widest mt-1 ${labelClass}`}>{label}</div>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">

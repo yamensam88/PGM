@@ -31,7 +31,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { CreateDriverForm } from "@/components/forms/CreateDriverForm";
-import { MoreHorizontal, Edit, UserX, Activity } from "lucide-react";
+import { MoreHorizontal, Edit, UserX, Activity, Users, Plus } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { PageShell } from "@/components/layout/PageShell";
 
 export const dynamic = 'force-dynamic';
 
@@ -51,28 +53,28 @@ export default async function DispatchDriversPage() {
   });
 
   return (
-    <div className="space-y-6 text-zinc-900 dark:text-zinc-50">
-        <header className="flex justify-between items-end border-b border-zinc-200 dark:border-slate-200 pb-4">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight">Flotte: Chauffeurs</h1>
-            <p className="text-slate-500 mt-1">Gérez votre personnel roulant et leurs coûts</p>
-          </div>
-          
-          <Dialog>
-            <DialogTrigger className="bg-indigo-600 text-slate-900 hover:bg-indigo-700 font-medium shadow-sm transition-colors inline-flex h-10 items-center justify-center rounded-md px-4 py-2">
-                + Nouveau Chauffeur
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
-              <DialogHeader>
-                <DialogTitle>Ajouter un chauffeur</DialogTitle>
-                <DialogDescription>
-                  Créez un profil pour un nouveau chauffeur. Un accès utilisateur sera automatiquement généré.
-                </DialogDescription>
-              </DialogHeader>
-              <CreateDriverForm />
-            </DialogContent>
-          </Dialog>
-        </header>
+    <PageShell>
+        <PageHeader
+          icon={<Users />}
+          title="Flotte : Chauffeurs"
+          description="Gérez votre personnel roulant et leurs coûts."
+          actions={
+            <Dialog>
+              <DialogTrigger className="bg-indigo-600 text-white hover:bg-indigo-700 font-semibold shadow-sm transition-colors inline-flex h-9 items-center justify-center rounded-lg px-4 py-2 text-sm gap-2">
+                <Plus className="h-4 w-4" /> Nouveau chauffeur
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                  <DialogTitle>Ajouter un chauffeur</DialogTitle>
+                  <DialogDescription>
+                    Créez un profil pour un nouveau chauffeur. Un accès utilisateur sera automatiquement généré.
+                  </DialogDescription>
+                </DialogHeader>
+                <CreateDriverForm />
+              </DialogContent>
+            </Dialog>
+          }
+        />
 
         <div className="bg-white dark:bg-white rounded-xl shadow-sm border border-zinc-200 dark:border-slate-200 overflow-hidden">
           <div className="overflow-x-auto w-full">
@@ -124,6 +126,6 @@ export default async function DispatchDriversPage() {
             )}
           </div>
         </div>
-    </div>
+    </PageShell>
   );
 }

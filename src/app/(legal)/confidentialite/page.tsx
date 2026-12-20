@@ -2,104 +2,104 @@ import type { Metadata } from "next";
 import { EDITEUR, CONTACT_DONNEES, SOUS_TRAITANTS, HEBERGEUR_DONNEES } from "@/lib/legal";
 
 export const metadata: Metadata = {
-  title: "Politique de confidentialite | PGM",
-  description: "Comment PGM traite les donnees personnelles de ses clients et de leurs salaries.",
+  title: "Politique de confidentialité | PGM",
+  description: "Comment PGM traite les données personnelles de ses clients et de leurs salariés.",
 };
 
 export default function ConfidentialitePage() {
   return (
     <>
-      <h1>Politique de confidentialite</h1>
+      <h1>Politique de confidentialité</h1>
       <p className="lede">
-        Information delivree en application des articles 13 et 14 du Reglement (UE) 2016/679
-        (RGPD). Ce document decrit ce que PGM fait des donnees qui lui sont confiees.
+        Information délivrée en application des articles 13 et 14 du Règlement (UE) 2016/679
+        (RGPD). Ce document décrit ce que PGM fait des données qui lui sont confiées.
       </p>
 
-      <h2>1. Deux roles distincts</h2>
+      <h2>1. Deux rôles distincts</h2>
       <p>
-        PGM est <strong>responsable de traitement</strong> pour les donnees de ses propres
-        clients : identite du dirigeant, coordonnees, donnees de facturation, journaux de
+        PGM est <strong>responsable de traitement</strong> pour les données de ses propres
+        clients : identité du dirigeant, coordonnées, données de facturation, journaux de
         connexion.
       </p>
       <p>
         PGM est <strong>sous-traitant</strong> au sens de l&apos;article 28 du RGPD pour toutes
-        les donnees qu&apos;une entreprise cliente saisit dans son espace, en particulier les
-        donnees de ses salaries. L&apos;entreprise cliente en reste responsable de traitement :
-        c&apos;est elle qui definit les finalites, informe ses salaries et repond a leurs
+        les données qu&apos;une entreprise cliente saisit dans son espace, en particulier les
+        données de ses salariés. L&apos;entreprise cliente en reste responsable de traitement :
+        c&apos;est elle qui definit les finalités, informe ses salariés et repond a leurs
         demandes. Les conditions de cette sous-traitance figurent dans le{" "}
         <a href="/sous-traitance">contrat de sous-traitance</a>.
       </p>
 
-      <h2>2. Donnees traitees</h2>
+      <h2>2. Données traitées</h2>
       <div className="scroll">
         <table>
           <thead>
             <tr>
-              <th>Categorie</th>
-              <th>Donnees</th>
-              <th>Base legale</th>
+              <th>Catégorie</th>
+              <th>Données</th>
+              <th>Base légale</th>
               <th>Conservation</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td>Compte client</td>
-              <td>Nom, prenom, identifiant, e-mail, entreprise, mot de passe (chiffre)</td>
-              <td>Execution du contrat</td>
-              <td>Duree du contrat + 3 ans</td>
+              <td>Nom, prénom, identifiant, e-mail, entreprise, mot de passe (chiffre)</td>
+              <td>Exécution du contrat</td>
+              <td>Durée du contrat + 3 ans</td>
             </tr>
             <tr>
               <td>Facturation</td>
               <td>Raison sociale, SIRET, adresse, historique d&apos;abonnement</td>
-              <td>Obligation legale (art. L123-22 c. com.)</td>
+              <td>Obligation légale (art. L123-22 c. com.)</td>
               <td>10 ans</td>
             </tr>
             <tr>
               <td>Journaux de connexion</td>
-              <td>Date et heure de connexion, tentatives echouees</td>
-              <td>Interet legitime — securite du service</td>
+              <td>Date et heure de connexion, tentatives échouées</td>
+              <td>Intérêt légitime — sécurité du service</td>
               <td>12 mois</td>
             </tr>
             <tr>
-              <td>Donnees d&apos;exploitation</td>
-              <td>Tournees, colis, kilometres, couts, grilles tarifaires</td>
-              <td>Execution du contrat (pour le compte du client)</td>
-              <td>Duree du contrat</td>
+              <td>Données d&apos;exploitation</td>
+              <td>Tournées, colis, kilomètres, coûts, grilles tarifaires</td>
+              <td>Exécution du contrat (pour le compte du client)</td>
+              <td>Durée du contrat</td>
             </tr>
             <tr>
-              <td>Donnees de salaries</td>
-              <td>Identite, contrat, presences, absences, conges, elements de remuneration</td>
-              <td>Definie par l&apos;entreprise cliente, responsable de traitement</td>
-              <td>Duree du contrat, puis suppression ou restitution</td>
+              <td>Données de salariés</td>
+              <td>Identité, contrat, présences, absences, congés, éléments de rémunération</td>
+              <td>Définie par l&apos;entreprise cliente, responsable de traitement</td>
+              <td>Durée du contrat, puis suppression ou restitution</td>
             </tr>
             <tr>
-              <td>Donnees de sante</td>
+              <td>Données de santé</td>
               <td>
-                Jours d&apos;arret maladie declares, <strong>sans aucune donnee medicale</strong> :
-                ni diagnostic, ni pathologie, ni document medical
+                Jours d&apos;arrêt maladie déclarés, <strong>sans aucune donnée médicale</strong> :
+                ni diagnostic, ni pathologie, ni document médical
               </td>
               <td>
                 Art. 9.2.b RGPD — obligations de l&apos;employeur en droit du travail et de la
-                securite sociale
+                sécurité sociale
               </td>
-              <td>Duree du contrat, puis suppression ou restitution</td>
+              <td>Durée du contrat, puis suppression ou restitution</td>
             </tr>
           </tbody>
         </table>
       </div>
       <p>
-        PGM ne collecte aucune donnee de geolocalisation individuelle des salaries, n&apos;exerce
-        aucune surveillance en temps reel des personnes, et ne procede a aucune prise de decision
-        entierement automatisee produisant des effets juridiques a l&apos;egard d&apos;une
-        personne. Les indicateurs par chauffeur sont des indicateurs d&apos;activite destines au
-        pilotage economique ; toute decision individuelle releve de l&apos;employeur.
+        PGM ne collecte aucune donnée de géolocalisation individuelle des salariés, n&apos;exerce
+        aucune surveillance en temps réel des personnes, et ne procède à aucune prise de décision
+        entièrement automatisée produisant des effets juridiques à l&apos;égard d&apos;une
+        personne. Les indicateurs par chauffeur sont des indicateurs d&apos;activité destinés au
+        pilotage économique ; toute décision individuelle relevé de l&apos;employeur.
       </p>
 
-      <h2>3. Ou sont hebergees les donnees</h2>
+      <h2>3. Où sont hébergées les données</h2>
       <p>
-        La base de donnees est hebergee chez {HEBERGEUR_DONNEES.nom}, en {HEBERGEUR_DONNEES.region}.
-        Les donnees d&apos;exploitation et de ressources humaines ne quittent pas l&apos;Union
-        europeenne.
+        La base de données est hebergee chez {HEBERGEUR_DONNEES.nom}, en {HEBERGEUR_DONNEES.region}.
+        Les données d&apos;exploitation et de ressources humaines ne quittent pas l&apos;Union
+        européenne.
       </p>
 
       <h2>4. Sous-traitants</h2>
@@ -108,8 +108,8 @@ export default function ConfidentialitePage() {
           <thead>
             <tr>
               <th>Sous-traitant</th>
-              <th>Role</th>
-              <th>Donnees concernees</th>
+              <th>Rôle</th>
+              <th>Données concernées</th>
               <th>Localisation et garanties</th>
             </tr>
           </thead>
@@ -130,63 +130,63 @@ export default function ConfidentialitePage() {
         </table>
       </div>
 
-      <h3>Fonctionnalites d&apos;analyse assistee par IA</h3>
+      <h3>Fonctionnalités d&apos;analyse assistée par IA</h3>
       <p>
         Les rapports d&apos;analyse sont rediges a l&apos;aide d&apos;un modele de langage tiers.
-        Avant tout envoi, les identites — noms, prenoms, adresses e-mail, numeros de telephone,
+        Avant tout envoi, les identites — noms, prenoms, adresses e-mail, numeros de téléphone,
         identifiants techniques — sont remplacees par des jetons anonymes (&laquo; Chauffeur 1
         &raquo;, &laquo; Client 2 &raquo;), puis retablies a reception dans l&apos;interface.{" "}
-        <strong>Aucune donnee personnelle n&apos;est transmise au fournisseur du modele</strong> ;
-        seuls des indicateurs chiffres le sont. Les donnees transmises ne sont pas utilisees pour
-        entrainer le modele.
+        <strong>Aucune donnée personnelle n&apos;est transmise au fournisseur du modèle</strong> ;
+        seuls des indicateurs chiffres le sont. Les données transmises ne sont pas utilisées pour
+        entraîner le modèle.
       </p>
 
-      <h2>5. Securite</h2>
+      <h2>5. Sécurité</h2>
       <ul>
-        <li>Chiffrement des echanges (HTTPS) et des donnees au repos.</li>
-        <li>Mots de passe stockes sous forme de hachage (bcrypt), jamais en clair.</li>
+        <li>Chiffrement des échanges (HTTPS) et des données au repos.</li>
+        <li>Mots de passe stockés sous forme de hachage (bcrypt), jamais en clair.</li>
         <li>
-          Longueur minimale de douze caracteres et refus des mots de passe figurant dans une fuite
+          Longueur minimale de douze caractères et refus des mots de passe figurant dans une fuite
           connue.
         </li>
-        <li>Blocage temporaire du compte apres cinq tentatives de connexion infructueuses.</li>
-        <li>Expiration automatique de la session apres douze heures.</li>
-        <li>Cloisonnement strict des espaces clients : chaque entreprise ne voit que ses donnees.</li>
-        <li>Journalisation des connexions et des tentatives echouees.</li>
+        <li>Blocage temporaire du compte après cinq tentatives de connexion infructueuses.</li>
+        <li>Expiration automatique de la session après douze heures.</li>
+        <li>Cloisonnement strict des espaces clients : chaque entreprise ne voit que ses données.</li>
+        <li>Journalisation des connexions et des tentatives échouées.</li>
       </ul>
 
       <h2>6. Cookies et mesure d&apos;audience</h2>
       <p>
-        PGM depose uniquement les cookies strictement necessaires au fonctionnement du service :
+        PGM déposé uniquement les cookies strictement nécessaires au fonctionnement du service :
         un cookie de session d&apos;authentification et un cookie de protection contre la
-        falsification de requetes. Ces cookies sont exempts de consentement (art. 82 de la loi
-        Informatique et Libertes). PGM n&apos;utilise aucun cookie publicitaire ni aucun traceur
+        falsification de requêtes. Ces cookies sont exempts de consentement (art. 82 de la loi
+        Informatique et Libertés). PGM n&apos;utilisé aucun cookie publicitaire ni aucun traceur
         tiers.
       </p>
 
       <h2>7. Vos droits</h2>
       <p>
-        Vous disposez des droits d&apos;acces, de rectification, d&apos;effacement, de limitation,
-        d&apos;opposition et de portabilite. Adressez votre demande a {CONTACT_DONNEES} ; une
-        reponse vous sera apportee dans un delai d&apos;un mois.
+        Vous disposez des droits d&apos;accès, de rectification, d&apos;effacement, de limitation,
+        d&apos;opposition et de portabilité. Adressez votre demande a {CONTACT_DONNEES} ; une
+        reponse vous sera apportee dans un délai d&apos;un mois.
       </p>
       <p>
-        <strong>Salaries d&apos;une entreprise cliente :</strong> adressez votre demande a votre
-        employeur, qui est responsable du traitement. Si vous nous ecrivez directement, nous
-        transmettrons votre demande a votre employeur et vous en informerons.
+        <strong>Salariés d&apos;une entreprise cliente :</strong> adressez votre demande à votre
+        employeur, qui est responsable du traitement. Si vous nous écrivez directement, nous
+        transmettrons votre demande à votre employeur et vous en informerons.
       </p>
       <p>
-        Vous pouvez introduire une reclamation aupres de la Commission nationale de
-        l&apos;informatique et des libertes (CNIL), 3 place de Fontenoy, TSA 80715, 75334 Paris
+        Vous pouvez introduire une réclamation auprès de la Commission nationale de
+        l&apos;informatique et des libertés (CNIL), 3 place de Fontenoy, TSA 80715, 75334 Paris
         Cedex 07 — www.cnil.fr.
       </p>
 
-      <h2>8. Violation de donnees</h2>
+      <h2>8. Violation de données</h2>
       <p>
-        En cas de violation de donnees a caractere personnel, PGM notifie l&apos;entreprise
-        cliente concernee sans delai injustifie et au plus tard dans les 48 heures suivant la
-        prise de connaissance de l&apos;incident, avec les elements necessaires a la notification
-        prevue aux articles 33 et 34 du RGPD.
+        En cas de violation de données à caractère personnel, PGM notifie l&apos;entreprise
+        cliente concernée sans délai injustifié et au plus tard dans les 48 heures suivant la
+        prise de connaissance de l&apos;incident, avec les éléments nécessaires à la notification
+        prévue aux articles 33 et 34 du RGPD.
       </p>
 
       <h2>9. Contact</h2>

@@ -9,6 +9,7 @@ interface VehicleMetricBoxProps {
   label: string;
   title: string;
   vehicles: any[];
+  sizeClass?: string;
 }
 
 export function VehicleMetricBox({ 
@@ -17,12 +18,13 @@ export function VehicleMetricBox({
   count, 
   label, 
   title, 
-  vehicles 
+  vehicles,
+  sizeClass = "text-xl 2xl:text-2xl"
 }: VehicleMetricBoxProps) {
   return (
     <Dialog>
       <DialogTrigger className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 p-2 -m-2 rounded-lg transition-colors flex flex-col items-center justify-center h-full w-full">
-        <div className={`text-xl 2xl:text-2xl font-extrabold ${valueClass}`}>{count}</div>
+        <div className={`${sizeClass} font-extrabold ${valueClass}`}>{count}</div>
         <div className={`text-[9px] font-bold uppercase tracking-wider mt-1 ${labelClass}`}>{label}</div>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">

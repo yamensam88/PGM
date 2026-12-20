@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { RunsTable } from "@/components/dashboard/RunsTable";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Plus, MoreHorizontal, Edit, Wrench, Trash2, AlertTriangle, History, Fuel } from "lucide-react";
+import { Plus, MoreHorizontal, Edit, Wrench, Trash2, AlertTriangle, History, Fuel, Truck } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -28,6 +28,10 @@ import { GlobalCalendar } from "@/components/dashboard/GlobalCalendar";
 import { DeclaredStatusManager } from "@/components/dashboard/DeclaredStatusManager";
 import { DriverMetricBox } from "@/components/dashboard/DriverMetricBox";
 import { computeChauffeurHeadcount } from "@/lib/headcount";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { PageShell } from "@/components/layout/PageShell";
+import { HeadcountCard } from "@/components/dashboard/HeadcountCard";
+import { FleetCard } from "@/components/dashboard/FleetCard";
 import { resolvePeriod } from "@/lib/period";
 import { countWorkingDays } from "@/lib/calendar";
 import { UnassignedSalariedGuard } from "@/components/dashboard/UnassignedSalariedGuard";
@@ -303,14 +307,14 @@ export default async function DispatchRunsPage({ searchParams }: { searchParams:
   });
 
   return (
-    <div className="space-y-6 text-zinc-900 dark:text-zinc-50">
-        <header className="flex flex-col md:flex-row justify-between items-start md:items-end border-b border-zinc-200 dark:border-slate-200 pb-4 gap-4">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight">Exploitation: Tournées</h1>
-            <p className="text-slate-500 mt-1">Supervision temps réel : productivité, avisage et classement des chauffeurs.</p>
-          </div>
-          <div className="flex flex-col items-start md:items-end gap-3 w-full md:w-auto">
-            <div className="flex flex-wrap items-center gap-2 w-full">
+    <PageShell>
+        <PageHeader
+          icon={<Truck />}
+          title="Exploitation : Tournées"
+          description="Supervision temps réel : productivité, avisage et classement des chauffeurs."
+          badge={`${runs.length} tournées sur la période`}
+          actions={
+            <>
               <DateRangePicker />
               
               <Dialog>
@@ -383,9 +387,9 @@ export default async function DispatchRunsPage({ searchParams }: { searchParams:
                   />
                 </DialogContent>
               </Dialog>
-            </div>
-          </div>
-        </header>
+            </>
+          }
+        />
 
         {/* --- KPIs d'Exploitation (Phase 4) --- */}
         {(() => {
@@ -427,97 +431,28 @@ export default async function DispatchRunsPage({ searchParams }: { searchParams:
                <UnassignedSalariedGuard drivers={unassignedSalariedNoStatusExpl} dateISO={guardDayISOExpl} dateLabel={guardDayLabelExpl} />
                {/* Effectifs & KPIs Top Bar */}
                <div className="flex flex-wrap gap-4 mb-8">
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-zinc-200 dark:border-slate-800 p-4 flex-1 min-w-[340px]">
-                     <h3 className="text-xs font-bold text-slate-500 tracking-widest mb-3 uppercase">Effectifs Chauffeurs</h3>
-                     <div className="flex justify-between items-center text-center">
-                       <div className="flex-1">
-                         <DriverMetricBox 
-                           valueClass="text-slate-900 dark:text-white" 
-                           labelClass="text-slate-400" 
-                           count={actifsChauffeurs} 
-                           label={actifsChauffeurs > 1 ? 'Actifs' : 'Actif'} 
-                           title="Chauffeurs Actifs" 
-                           drivers={actifsChauffeursList} 
-                         />
-                       </div>
-                       <div className="flex-1 border-l border-zinc-200 dark:border-slate-700">
-                         <DriverMetricBox 
-                           valueClass="text-emerald-500" 
-                           labelClass="text-emerald-400" 
-                           count={presentsChauffeurs} 
-                           label={presentsChauffeurs > 1 ? 'Présents' : 'Présent'} 
-                           title="Chauffeurs Présents" 
-                           drivers={presentsChauffeursList} 
-                         />
-                       </div>
-                       <div className="flex-1 border-l border-zinc-200 dark:border-slate-700">
-                         <DriverMetricBox 
-                           valueClass="text-[#0A1A2F] dark:text-slate-300" 
-                           labelClass="text-[#0A1A2F]/60 dark:text-slate-500" 
-                           count={absentsChauffeurs} 
-                           label={absentsChauffeurs > 1 ? 'Absents' : 'Absent'} 
-                           title="Chauffeurs Absents" 
-                           drivers={absentsChauffeursList} 
-                         />
-                       </div>
-                       <div className="flex-1 border-l border-zinc-200 dark:border-slate-700">
-                         <DriverMetricBox 
-                           valueClass="text-teal-500" 
-                           labelClass="text-teal-400" 
-                           count={congesChauffeurs} 
-                           label={congesChauffeurs > 1 ? 'Congés' : 'Congé'} 
-                           title="Chauffeurs en Congés" 
-                           drivers={congesChauffeursList} 
-                         />
-                       </div>
-                       <div className="flex-1 border-l border-zinc-200 dark:border-slate-700">
-                         <DriverMetricBox 
-                           valueClass="text-indigo-500" 
-                           labelClass="text-indigo-400" 
-                           count={idleChauffeurs} 
-                           label="Non Affectés" 
-                           title="Chauffeurs Non Affectés" 
-                           drivers={idleChauffeursList} 
-                         />
-                       </div>
-                     </div>
-                  </div>
-
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-zinc-200 dark:border-slate-800 p-4 flex-1 min-w-[340px]">
-                     <h3 className="text-xs font-bold text-slate-500 tracking-widest mb-3 uppercase">ÉTAT DU PARC</h3>
-                     <div className="flex justify-between items-center text-center">
-                       <div className="flex-1">
-                         <VehicleMetricBox 
-                           valueClass="text-emerald-500" 
-                           labelClass="text-emerald-400" 
-                           count={actifsVehicules} 
-                           label={actifsVehicules > 1 ? 'Actifs' : 'Actif'} 
-                           title="Véhicules Actifs" 
-                           vehicles={actifsVehiculesList} 
-                         />
-                       </div>
-                       <div className="flex-1 border-l border-zinc-200 dark:border-slate-700">
-                         <VehicleMetricBox 
-                           valueClass="text-amber-500" 
-                           labelClass="text-amber-400" 
-                           count={maintenanceVehicules} 
-                           label="En Maint." 
-                           title="Véhicules en Maintenance" 
-                           vehicles={maintenanceVehiculesList} 
-                         />
-                       </div>
-                       <div className="flex-1 border-l border-zinc-200 dark:border-slate-700">
-                         <VehicleMetricBox 
-                           valueClass="text-slate-500 dark:text-slate-400" 
-                           labelClass="text-slate-500" 
-                           count={inactifsVehicules} 
-                           label={inactifsVehicules > 1 ? 'Inactifs' : 'Inactif'} 
-                           title="Véhicules Inactifs" 
-                           vehicles={inactifsVehiculesList} 
-                         />
-                       </div>
-                     </div>
-                  </div>
+                  <HeadcountCard
+                    className="flex-1 min-w-[340px]"
+                    actifs={actifsChauffeurs}
+                    presents={presentsChauffeurs}
+                    absents={absentsChauffeurs}
+                    conges={congesChauffeurs}
+                    nonAffectes={idleChauffeurs}
+                    actifsList={actifsChauffeursList}
+                    presentsList={presentsChauffeursList}
+                    absentsList={absentsChauffeursList}
+                    congesList={congesChauffeursList}
+                    nonAffectesList={idleChauffeursList}
+                  />
+                  <FleetCard
+                    className="flex-1 min-w-[340px]"
+                    actifs={actifsVehicules}
+                    maintenance={maintenanceVehicules}
+                    inactifs={inactifsVehicules}
+                    actifsList={actifsVehiculesList}
+                    maintenanceList={maintenanceVehiculesList}
+                    inactifsList={inactifsVehiculesList}
+                  />
 
                  <Dialog>
                    <DialogTrigger className="text-left flex-1 min-w-[180px]">
@@ -815,6 +750,6 @@ export default async function DispatchRunsPage({ searchParams }: { searchParams:
             </div>
           </TabsContent>
         </Tabs>
-    </div>
+    </PageShell>
   );
 }

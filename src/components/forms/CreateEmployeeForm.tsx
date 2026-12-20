@@ -287,7 +287,7 @@ export function CreateEmployeeForm() {
       )}
 
       <div className="pt-2">
-        <Button disabled={isPending} type="submit" className="w-full h-11 bg-indigo-600 hover:bg-indigo-700 text-slate-900 font-medium shadow-sm shadow-indigo-900/20">
+        <Button disabled={isPending} type="submit" className="w-full h-11 bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-sm shadow-indigo-900/20">
           {isPending ? "Création en cours..." : "Enregistrer le salarié"}
         </Button>
       </div>

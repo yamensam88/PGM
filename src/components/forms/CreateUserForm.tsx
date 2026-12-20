@@ -125,7 +125,7 @@ export function CreateUserForm() {
         </div>
       </div>
 
-      <Button type="submit" disabled={isPending} className="w-full bg-indigo-600 hover:bg-indigo-700 text-slate-900">
+      <Button type="submit" disabled={isPending} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white">
         {isPending ? "Création en cours..." : "Créer l'utilisateur"}
       </Button>
     </form>

@@ -7,7 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Building2, Key, Scale, Users } from "lucide-react";
+import { Building2, Key, Scale, Users, Settings } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { PageShell } from "@/components/layout/PageShell";
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { CreateUserForm } from "@/components/forms/CreateUserForm";
@@ -56,11 +58,12 @@ export default async function SettingsPage() {
   });
 
   return (
-    <div className="space-y-6 text-zinc-900 dark:text-zinc-50 max-w-5xl">
-        <header className="border-b border-zinc-200 dark:border-slate-200 pb-4">
-          <h1 className="text-3xl font-extrabold tracking-tight">Paramètres</h1>
-          <p className="text-slate-500 mt-1">Gérez la configuration de votre organisation de transport.</p>
-        </header>
+    <PageShell width="narrow">
+        <PageHeader
+          icon={<Settings />}
+          title="Paramètres"
+          description="Gérez la configuration de votre organisation de transport."
+        />
 
         <Tabs defaultValue="general" className="w-full">
           <TabsList className="grid w-full lg:w-[760px] grid-cols-5 mb-6 bg-zinc-100 dark:bg-white h-11">
@@ -188,6 +191,6 @@ export default async function SettingsPage() {
             </Card>
           </TabsContent>
         </Tabs>
-    </div>
+    </PageShell>
   );
 }

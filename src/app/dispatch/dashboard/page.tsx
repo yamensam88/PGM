@@ -10,6 +10,10 @@ import { AnalyticsChart } from "@/components/dashboard/AnalyticsChart";
 import { countWorkingDays } from "@/lib/calendar";
 import { computeRunRevenue } from "@/lib/finance";
 import { computeChauffeurHeadcount } from "@/lib/headcount";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { PageShell } from "@/components/layout/PageShell";
+import { HeadcountCard } from "@/components/dashboard/HeadcountCard";
+import { FleetCard } from "@/components/dashboard/FleetCard";
 import { resolvePeriod, parisToday } from "@/lib/period";
 import { allocateFuelPerKm, detectCostModelGaps } from "@/lib/fuel";
 import { CostModelGuard } from "@/components/dashboard/CostModelGuard";
@@ -831,130 +835,43 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/50 text-slate-800 p-6 md:p-8 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900">
-      <div className="max-w-[1600px] mx-auto space-y-8 pb-12">
-        {/* Header Section */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-x-6 gap-y-4 pb-4">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-3">
-               <TrendingUp className="w-7 h-7 text-indigo-500" />
-               Direction
-            </h1>
-            <p className="text-slate-500 mt-2 text-sm font-medium max-w-xl leading-relaxed">
-              Opérations temps réel, performances financières et Insights IA dynamiques.
-            </p>
-          </div>
-          <div className="flex flex-col items-end gap-3">
-            <div className="px-4 py-1.5 rounded-full bg-indigo-50 text-indigo-600 text-[11px] font-bold border border-indigo-100/50 uppercase tracking-widest shadow-sm">
-              {allRuns.length} Tournées sur la Période
-            </div>
-            <DateRangePicker />
-          </div>
-        </div>
+    <PageShell>
+        <PageHeader
+          icon={<TrendingUp />}
+          title="Direction"
+          description="Opérations temps réel, performances financières et Insights IA dynamiques."
+          badge={`${allRuns.length} tournées sur la période`}
+          actions={<DateRangePicker />}
+        />
 
         <UnassignedSalariedGuard drivers={unassignedSalariedNoStatus} dateISO={guardDayISO} dateLabel={guardDayLabel} />
 
         <CostModelGuard gaps={costModel.gaps} settingsHref="/dispatch/runs" />
 
-        {/* Effectifs Top Bar (Shared with Exploitation) */}
+        {/* Effectifs + parc : composants partages avec Exploitation et RH */}
         <div className="flex flex-col md:flex-row gap-4 mb-6">
-          <div className="bg-white border border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] ring-1 ring-slate-900/5 rounded-2xl p-5 hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-300 flex-1 flex flex-col justify-between">
-            <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 whitespace-nowrap">Effectifs Chauffeurs</h3>
-            <div className="flex justify-between items-center pb-2">
-              <div className="text-center flex-1">
-                 <DriverMetricBox 
-                   valueClass="text-xl 2xl:text-2xl text-slate-800" 
-                   labelClass="text-slate-400" 
-                   count={totalActiveDrivers} 
-                   label={totalActiveDrivers > 1 ? 'Actifs' : 'Actif'} 
-                   title="Chauffeurs Actifs" 
-                   drivers={actifsChauffeursList} 
-                 />
-              </div>
-              <div className="w-px bg-slate-200/50 my-1 mx-1 2xl:mx-2"></div>
-              <div className="text-center flex-1">
-                 <DriverMetricBox 
-                   valueClass="text-xl 2xl:text-2xl text-emerald-500" 
-                   labelClass="text-emerald-500/70" 
-                   count={presentDrivers} 
-                   label={presentDrivers > 1 ? 'Présents' : 'Présent'} 
-                   title="Chauffeurs Présents" 
-                   drivers={presentsChauffeursList} 
-                 />
-              </div>
-              <div className="w-px bg-slate-200/50 my-1 mx-1 2xl:mx-2"></div>
-              <div className="text-center flex-1">
-                 <DriverMetricBox 
-                   valueClass="text-xl 2xl:text-2xl text-[#0A1A2F]" 
-                   labelClass="text-[#0A1A2F]/60" 
-                   count={absentDrivers} 
-                   label={absentDrivers > 1 ? 'Absents' : 'Absent'} 
-                   title="Chauffeurs Absents" 
-                   drivers={absentsChauffeursList} 
-                 />
-              </div>
-              <div className="w-px bg-slate-200/50 my-1 mx-1 2xl:mx-2"></div>
-              <div className="text-center flex-1">
-                 <DriverMetricBox 
-                   valueClass="text-xl 2xl:text-2xl text-teal-500" 
-                   labelClass="text-teal-400" 
-                   count={congesDrivers} 
-                   label={congesDrivers > 1 ? 'Congés' : 'Congé'} 
-                   title="Chauffeurs en Congés" 
-                   drivers={congesChauffeursList} 
-                 />
-              </div>
-              <div className="w-px bg-slate-200/50 my-1 mx-1 2xl:mx-2"></div>
-              <div className="text-center flex-1">
-                 <DriverMetricBox 
-                   valueClass="text-xl 2xl:text-2xl text-indigo-500" 
-                   labelClass="text-indigo-500/80" 
-                   count={idleDriversList.length} 
-                   label="Sur Banc" 
-                   title="Chauffeurs Sur Banc (Non affectés)" 
-                   drivers={idleDriversList} 
-                 />
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white border border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] ring-1 ring-slate-900/5 rounded-2xl p-5 hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-300 md:w-[350px] flex flex-col justify-between">
-            <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 whitespace-nowrap">État du Parc</h3>
-            <div className="flex justify-between items-center pb-2">
-              <div className="text-center flex-1">
-                 <VehicleMetricBox 
-                   valueClass="text-emerald-500" 
-                   labelClass="text-emerald-500/70" 
-                   count={totalActiveVehiclesCount} 
-                   label={totalActiveVehiclesCount > 1 ? 'Actifs' : 'Actif'} 
-                   title="Véhicules Actifs" 
-                   vehicles={activeVehicles} 
-                 />
-              </div>
-              <div className="w-px bg-slate-200/50 my-1 mx-2"></div>
-              <div className="text-center flex-1">
-                 <VehicleMetricBox 
-                   valueClass="text-amber-500" 
-                   labelClass="text-amber-500/70" 
-                   count={totalMaintenanceVehiclesCount} 
-                   label="Maint." 
-                   title="Véhicules en Maintenance" 
-                   vehicles={maintenanceVehiclesList} 
-                 />
-              </div>
-              <div className="w-px bg-slate-200/50 my-1 mx-2"></div>
-              <div className="text-center flex-1 flex flex-col items-center">
-                 <VehicleMetricBox 
-                   valueClass="text-slate-400" 
-                   labelClass="text-slate-400/80" 
-                   count={totalInactiveVehiclesCount} 
-                   label={totalInactiveVehiclesCount > 1 ? 'Inactifs' : 'Inactif'} 
-                   title="Véhicules Inactifs" 
-                   vehicles={inactiveVehiclesList} 
-                 />
-              </div>
-            </div>
-          </div>
+          <HeadcountCard
+            className="flex-1"
+            actifs={totalActiveDrivers}
+            presents={presentDrivers}
+            absents={absentDrivers}
+            conges={congesDrivers}
+            nonAffectes={idleDriversList.length}
+            actifsList={actifsChauffeursList}
+            presentsList={presentsChauffeursList}
+            absentsList={absentsChauffeursList}
+            congesList={congesChauffeursList}
+            nonAffectesList={idleDriversList}
+          />
+          <FleetCard
+            className="md:w-[350px]"
+            actifs={totalActiveVehiclesCount}
+            maintenance={totalMaintenanceVehiclesCount}
+            inactifs={totalInactiveVehiclesCount}
+            actifsList={activeVehicles}
+            maintenanceList={maintenanceVehiclesList}
+            inactifsList={inactiveVehiclesList}
+          />
         </div>
 
         {/* Financial KPIs Row */}
@@ -1221,8 +1138,7 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
           </div>
         </div>
 
-      </div>
-    </div>
+    </PageShell>
   );
 }
 

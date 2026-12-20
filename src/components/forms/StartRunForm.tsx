@@ -115,7 +115,7 @@ export function StartRunForm({
         </div>
       )}
 
-      <Button type="submit" className="w-full bg-indigo-600 hover:bg-indigo-700 text-slate-900 rounded-xl h-14 text-lg shadow-lg shadow-indigo-500/20" disabled={isPending}>
+      <Button type="submit" className="w-full bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl h-14 text-lg shadow-lg shadow-indigo-500/20" disabled={isPending}>
         {isPending ? "Démarrage en cours..." : <><Navigation className="mr-2 w-6 h-6" /> Confirmer & Démarrer</>}
       </Button>
       

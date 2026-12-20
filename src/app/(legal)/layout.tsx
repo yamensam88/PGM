@@ -9,7 +9,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
         <div className="mx-auto max-w-3xl px-5 py-5 flex items-center justify-between gap-4">
           <Link href="/" className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900 transition-colors">
             <ArrowLeft className="w-4 h-4" />
-            Retour a l&apos;accueil
+            Retour à l&apos;accueil
           </Link>
           <span className="font-semibold tracking-tight">PGM</span>
         </div>
@@ -19,14 +19,14 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
         <article className="legal-prose">{children}</article>
 
         <nav className="mt-16 pt-6 border-t border-slate-200 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <Link href="/mentions-legales" className="text-slate-500 hover:text-slate-900">Mentions legales</Link>
-          <Link href="/confidentialite" className="text-slate-500 hover:text-slate-900">Politique de confidentialite</Link>
-          <Link href="/cgv" className="text-slate-500 hover:text-slate-900">Conditions generales</Link>
+          <Link href="/mentions-legales" className="text-slate-500 hover:text-slate-900">Mentions légales</Link>
+          <Link href="/confidentialite" className="text-slate-500 hover:text-slate-900">Politique de confidentialité</Link>
+          <Link href="/cgv" className="text-slate-500 hover:text-slate-900">Conditions générales</Link>
           <Link href="/sous-traitance" className="text-slate-500 hover:text-slate-900">Contrat de sous-traitance (RGPD)</Link>
         </nav>
 
         <p className="mt-6 text-xs text-slate-400">
-          Derniere mise a jour : {new Date(LEGAL_LAST_UPDATED).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
+          Dernière mise a jour : {new Date(LEGAL_LAST_UPDATED).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
         </p>
       </main>
 

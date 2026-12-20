@@ -242,7 +242,7 @@ export function CreateRunForm({
          <Button type="button" variant="outline" className="mr-4" onClick={() => router.back()}>
            Annuler
          </Button>
-         <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-slate-900" disabled={isPending}>
+         <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white" disabled={isPending}>
            {isPending ? "Création..." : "Planifier la tournée"}
          </Button>
       </div>

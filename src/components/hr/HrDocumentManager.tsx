@@ -95,7 +95,7 @@ export function HrDocumentManager({ driver }: { driver: Driver }) {
                <p className="text-sm text-slate-500">{driver.first_name} {driver.last_name}</p>
             </div>
             {!showForm && (
-                <Button onClick={() => setShowForm(true)} className="bg-indigo-600 hover:bg-indigo-700 text-slate-900 gap-2 h-9 text-sm">
+                <Button onClick={() => setShowForm(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2 h-9 text-sm">
                    <UploadCloud className="w-4 h-4" /> Ajouter
                 </Button>
             )}

@@ -135,7 +135,7 @@ export function CreateVehicleForm({ onSuccess }: CreateVehicleFormProps) {
       )}
 
       <div className="flex justify-end gap-3 mt-4">
-        <Button type="submit" disabled={isPending} className="bg-indigo-600 text-slate-900 hover:bg-indigo-700">
+        <Button type="submit" disabled={isPending} className="bg-indigo-600 text-white hover:bg-indigo-700">
           {isPending ? "Enregistrement..." : "Enregistrer"}
         </Button>
       </div>

@@ -8,6 +8,9 @@ import { RetroactiveSimulationForm } from "@/components/finances/RetroactiveSimu
 import { RetroToolsTabs } from "@/components/finances/RetroToolsTabs";
 import type { SimulatorDefaults } from "@/components/finances/ContractSimulator";
 import { orgCan } from "@/lib/plans";
+import { Calculator } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { PageShell } from "@/components/layout/PageShell";
 
 const WD = 25.33;
 const num = (v: any): number => {
@@ -71,37 +74,27 @@ export default async function RetroactivePage() {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto bg-slate-50 relative pb-24 h-screen">
-      <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-[0.03] pointer-events-none mix-blend-multiply"></div>
-
-      <div className="max-w-6xl mx-auto px-4 md:px-8 py-8 relative">
-        <div className="flex justify-between items-end mb-8 relative">
-          <div className="absolute -top-4 -left-4 w-20 h-20 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none"></div>
-          <div className="relative">
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-3">
-              Simulateur &amp; Reprise
-            </h1>
-            <p className="text-sm font-medium text-slate-500 mt-2 flex items-center gap-2">
-              Simulez la rentabilite d&apos;un contrat avant de signer, ou appliquez retroactivement de nouvelles conditions a vos tournees passees.
-            </p>
-          </div>
-        </div>
+    <PageShell>
+        <PageHeader
+          icon={<Calculator />}
+          title="Simulateur & Reprise"
+          description="Simulez la rentabilité d'un contrat avant de signer, ou appliquez rétroactivement de nouvelles conditions à vos tournées passées."
+        />
 
         <RetroToolsTabs defaults={defaults} canRetro={canRetro}>
           <div className="grid grid-cols-1 gap-6">
             <div className="col-span-1 border border-indigo-100 bg-indigo-50/50 p-6 rounded-2xl">
-              <h2 className="text-sm font-bold text-indigo-800 mb-2 uppercase tracking-widest">Comment ca marche ?</h2>
+              <h2 className="text-sm font-bold text-indigo-800 mb-2 uppercase tracking-widest">Comment ça marche ?</h2>
               <p className="text-sm text-indigo-700 leading-relaxed">
-                Cet outil recupere vos tarifs <strong>actuels</strong> (loyer mensuel d&apos;un vehicule, salaire de base d&apos;un chauffeur, etc.) et les applique aux tournees cloturees durant la periode selectionnee.
+                Cet outil récupère vos tarifs <strong>actuels</strong> (loyer mensuel d&apos;un véhicule, salaire de base d&apos;un chauffeur, etc.) et les applique aux tournées clôturées durant la période sélectionnée.
                 <br />
                 <br />
-                Utilisez d&apos;abord la <strong className="font-semibold">Simulation</strong> pour verifier l&apos;impact avant l&apos;application definitive.
+                Utilisez d&apos;abord la <strong className="font-semibold">Simulation</strong> pour vérifier l&apos;impact avant l&apos;application définitive.
               </p>
             </div>
             <RetroactiveSimulationForm />
           </div>
         </RetroToolsTabs>
-      </div>
-    </div>
+    </PageShell>
   );
 }

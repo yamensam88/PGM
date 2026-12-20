@@ -26,6 +26,9 @@ import { BonusActions } from "@/components/hr/BonusActions";
 import { GlobalCalendar } from "@/components/dashboard/GlobalCalendar";
 import { DriverMetricBox } from "@/components/dashboard/DriverMetricBox";
 import { computeChauffeurHeadcount } from "@/lib/headcount";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { PageShell } from "@/components/layout/PageShell";
+import { HeadcountCard } from "@/components/dashboard/HeadcountCard";
 import { resolvePeriod, parisToday } from "@/lib/period";
 import { hrSettingsFor } from "@/lib/hr-settings";
 import { contractLabel, isSalarie as isSalarieWorker } from "@/lib/worker";
@@ -171,37 +174,30 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
   }) || []);
 
   return (
-    <div className="min-h-screen bg-[#f8f9fc] text-slate-800 p-6 md:p-8 font-sans antialiased">
-      <div className="max-w-[1600px] mx-auto space-y-8 pb-12">
-        <header className="flex flex-col md:flex-row justify-between items-start md:items-end gap-x-6 gap-y-4 pb-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900 flex items-center gap-3">
-              <Users className="w-8 h-8 text-indigo-500" /> Ressources Humaines
-            </h1>
-            <p className="text-slate-500 mt-1.5 text-[15px]">
-              Gérez les contrats, plannings, absences et fiches de paies de votre effectif de manière centralisée.
-            </p>
-          </div>
-
-          <div className="flex flex-col items-end gap-3 z-10 w-full md:w-auto">
-            <div className="flex items-center gap-3">
-               <DateRangePicker />
-               <Dialog>
-                 <DialogTrigger render={<Button className="bg-indigo-600 hover:bg-indigo-700 text-slate-900 shadow-sm flex items-center gap-2" />}>
-                   <Plus className="w-4 h-4" /> Ajouter un salarié
-                 </DialogTrigger>
-                 <DialogContent className="sm:max-w-xl p-0 overflow-y-auto max-h-[85vh] bg-white border-slate-200 text-slate-800">
-                   <div className="px-6 py-4 border-b border-slate-200">
-                      <h2 className="text-xl font-bold flex items-center justify-between text-slate-900">Nouveau Salarié</h2>
-                   </div>
-                   <div className="px-6 pb-6 pt-4 bg-[#f8f9fc]">
-                      <CreateEmployeeForm />
-                   </div>
-                 </DialogContent>
-               </Dialog>
-            </div>
-          </div>
-        </header>
+    <PageShell>
+        <PageHeader
+          icon={<Users />}
+          title="Ressources Humaines"
+          description="Gérez les contrats, plannings, absences et fiches de paies de votre effectif de manière centralisée."
+          actions={
+            <>
+              <DateRangePicker />
+              <Dialog>
+                <DialogTrigger render={<Button className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm flex items-center gap-2" />}>
+                  <Plus className="w-4 h-4" /> Ajouter un salarié
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-xl p-0 overflow-y-auto max-h-[85vh] bg-white border-slate-200 text-slate-800">
+                  <div className="px-6 py-4 border-b border-slate-200">
+                    <h2 className="text-xl font-bold flex items-center justify-between text-slate-900">Nouveau Salarié</h2>
+                  </div>
+                  <div className="px-6 pb-6 pt-4 bg-[#f8f9fc]">
+                    <CreateEmployeeForm />
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </>
+          }
+        />
 
         {/* KPIs Section (Premium Dark View) */}
         {(() => {
@@ -220,79 +216,32 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
           const nonAffectesSet = hc.nonAffectesSet;
 
           return (
-            <div>
-              <div className="bg-white border border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] ring-1 ring-slate-900/5 rounded-2xl p-5 hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-300 w-full lg:w-fit flex flex-col justify-between">
-                <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 whitespace-nowrap">Effectifs chauffeurs · période</h3>
-                <div className="flex justify-between items-center pb-2">
-                  <div className="text-center flex-1 px-4">
-                     <DriverMetricBox 
-                       valueClass="text-2xl 2xl:text-3xl text-slate-800" 
-                       labelClass="text-slate-400" 
-                       count={actifsChauffeurs} 
-                       label={actifsChauffeurs > 1 ? 'Actifs' : 'Actif'} 
-                       title="Effectif Actif" 
-                       drivers={hc.activeList as any} 
-                     />
-                  </div>
-                  <div className="w-px h-12 bg-slate-200/50 my-1 mx-2"></div>
-                  <div className="text-center flex-1 px-4">
-                     <DriverMetricBox 
-                       valueClass="text-2xl 2xl:text-3xl text-emerald-500" 
-                       labelClass="text-emerald-500/70" 
-                       count={presentsChauffeurs} 
-                       label={presentsChauffeurs > 1 ? 'Présents' : 'Présent'} 
-                       title="Personnels Présents" 
-                       drivers={drivers.filter(d => presentsChauffeursSet.has(d.id))} 
-                     />
-                  </div>
-                  <div className="w-px h-12 bg-slate-200/50 my-1 mx-2"></div>
-                  <div className="text-center flex-1 px-4">
-                     <DriverMetricBox 
-                       valueClass="text-2xl 2xl:text-3xl text-[#0A1A2F]" 
-                       labelClass="text-[#0A1A2F]/60" 
-                       count={absentsChauffeurs} 
-                       label={absentsChauffeurs > 1 ? 'Absents' : 'Absent'} 
-                       title="Personnels Absents" 
-                       drivers={drivers.filter(d => absentsChauffeursSet.has(d.id))} 
-                     />
-                  </div>
-                  <div className="w-px h-12 bg-slate-200/50 my-1 mx-2"></div>
-                  <div className="text-center flex-1 px-4">
-                     <DriverMetricBox 
-                       valueClass="text-2xl 2xl:text-3xl text-teal-500" 
-                       labelClass="text-teal-400" 
-                       count={congesChauffeurs} 
-                       label={congesChauffeurs > 1 ? 'Congés' : 'Congé'} 
-                       title="Personnels en Congés" 
-                       drivers={drivers.filter(d => congesChauffeursSet.has(d.id))} 
-                     />
-                  </div>
-                  <div className="w-px h-12 bg-slate-200/50 my-1 mx-2"></div>
-                  <div className="text-center flex-1 px-4">
-                     <DriverMetricBox 
-                       valueClass="text-2xl 2xl:text-3xl text-indigo-500" 
-                       labelClass="text-indigo-500/80" 
-                       count={nonAffectesChauffeurs} 
-                       label="Non Affectés" 
-                       title="Personnels Non Affectés" 
-                       drivers={drivers.filter(d => nonAffectesSet.has(d.id))} 
-                     />
-                  </div>
-                </div>
-              </div>
-            </div>
+            <HeadcountCard
+              label="Effectifs chauffeurs · période"
+              className="w-full lg:w-fit"
+              actifs={actifsChauffeurs}
+              presents={presentsChauffeurs}
+              absents={absentsChauffeurs}
+              conges={congesChauffeurs}
+              nonAffectes={nonAffectesChauffeurs}
+              actifsList={hc.activeList as any}
+              presentsList={drivers.filter(d => presentsChauffeursSet.has(d.id))}
+              absentsList={drivers.filter(d => absentsChauffeursSet.has(d.id))}
+              congesList={drivers.filter(d => congesChauffeursSet.has(d.id))}
+              nonAffectesList={drivers.filter(d => nonAffectesSet.has(d.id))}
+            />
           );
         })()}
 
         <Tabs defaultValue="directory" className="space-y-6 pt-4">
            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <TabsList className="bg-white border border-slate-200 p-1 rounded-lg w-full overflow-x-auto justify-start no-scrollbar hide-scrollbar">
-                <TabsTrigger value="directory" className="text-xs shrink-0 data-[state=active]:bg-[#27272a] data-[state=active]:text-slate-900 data-[state=active]:shadow-sm rounded-md transition-all">Suivi Présence & Effectif</TabsTrigger>
-                <TabsTrigger value="admin" className="text-xs shrink-0 data-[state=active]:bg-[#27272a] data-[state=active]:text-slate-900 data-[state=active]:shadow-sm rounded-md transition-all">Administratif & Paie</TabsTrigger>
-                <TabsTrigger value="absences" className="text-xs shrink-0 data-[state=active]:bg-[#27272a] data-[state=active]:text-slate-900 data-[state=active]:shadow-sm rounded-md transition-all">Congés & Incidents</TabsTrigger>
-                <TabsTrigger value="planning" className="text-xs shrink-0 data-[state=active]:bg-[#27272a] data-[state=active]:text-slate-900 data-[state=active]:shadow-sm rounded-md transition-all">Planning Chauffeurs</TabsTrigger>
-                <TabsTrigger value="primes" className="text-xs shrink-0 data-[state=active]:bg-[#27272a] data-[state=active]:text-slate-900 data-[state=active]:shadow-sm rounded-md transition-all">Droit Prime</TabsTrigger>
-                <TabsTrigger value="archives" className="text-xs shrink-0 data-[state=active]:bg-[#27272a] data-[state=active]:text-slate-900 data-[state=active]:shadow-sm rounded-md transition-all">Anciens Salariés</TabsTrigger>
+                <TabsTrigger value="directory" className="text-xs shrink-0 data-[state=active]:bg-[#27272a] data-[state=active]:text-white data-[state=active]:shadow-sm rounded-md transition-all">Suivi Présence & Effectif</TabsTrigger>
+                <TabsTrigger value="admin" className="text-xs shrink-0 data-[state=active]:bg-[#27272a] data-[state=active]:text-white data-[state=active]:shadow-sm rounded-md transition-all">Administratif & Paie</TabsTrigger>
+                <TabsTrigger value="absences" className="text-xs shrink-0 data-[state=active]:bg-[#27272a] data-[state=active]:text-white data-[state=active]:shadow-sm rounded-md transition-all">Congés & Incidents</TabsTrigger>
+                <TabsTrigger value="planning" className="text-xs shrink-0 data-[state=active]:bg-[#27272a] data-[state=active]:text-white data-[state=active]:shadow-sm rounded-md transition-all">Planning Chauffeurs</TabsTrigger>
+                <TabsTrigger value="primes" className="text-xs shrink-0 data-[state=active]:bg-[#27272a] data-[state=active]:text-white data-[state=active]:shadow-sm rounded-md transition-all">Droit Prime</TabsTrigger>
+                <TabsTrigger value="archives" className="text-xs shrink-0 data-[state=active]:bg-[#27272a] data-[state=active]:text-white data-[state=active]:shadow-sm rounded-md transition-all">Anciens Salariés</TabsTrigger>
               </TabsList>
            </div>
 
@@ -893,7 +842,6 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
               </Card>
            </TabsContent>
         </Tabs>
-      </div>
-    </div>
+    </PageShell>
   );
 }

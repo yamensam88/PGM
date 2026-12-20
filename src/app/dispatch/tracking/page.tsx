@@ -6,6 +6,8 @@ import { isSectionBlocked } from "@/lib/access";
 import { LockedFeatureScreen } from "@/components/plans/LockedFeatureScreen";
 import { resolvePortalAlert, clearPortalAlerts } from "@/lib/actions";
 import { AlertTriangle, PackageX, Radio, CheckCircle2, Clock } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { PageShell } from "@/components/layout/PageShell";
 import { AutoRefresh } from "@/components/tracking/AutoRefresh";
 
 export const dynamic = "force-dynamic";
@@ -43,14 +45,13 @@ export default async function TrackingPage() {
       : { ring: "border-slate-200 bg-white", chip: "bg-slate-100 text-slate-600", icon: <Radio className="w-4 h-4 text-slate-400" />, label: "Info" };
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <header className="mb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-3">
-          <Radio className="w-7 h-7 text-indigo-500" /> Suivi Livraisons
-        </h1>
-        <p className="text-sm text-slate-500 mt-2">
-          Alertes en temps réel des portails Colis Privé &amp; GoFo : colis avisé, non livré, échec ou non attribué.
-        </p>
+    <PageShell width="narrow">
+      <div>
+        <PageHeader
+          icon={<Radio />}
+          title="Suivi Livraisons"
+          description="Alertes en temps réel des portails Colis Privé & GoFo : colis avisé, non livré, échec ou non attribué."
+        />
         <div className="mt-2 flex items-center justify-between gap-4 flex-wrap">
           <AutoRefresh seconds={60} />
           {alerts.length > 0 && (
@@ -61,7 +62,7 @@ export default async function TrackingPage() {
             </form>
           )}
         </div>
-      </header>
+      </div>
 
       <div className="grid grid-cols-3 gap-4 mb-6">
         <div className="bg-white border border-slate-200 rounded-2xl p-4">
@@ -131,6 +132,6 @@ export default async function TrackingPage() {
           </div>
         </details>
       )}
-    </div>
+    </PageShell>
   );
 }

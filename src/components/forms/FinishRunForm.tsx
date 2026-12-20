@@ -122,7 +122,7 @@ export function FinishRunForm({ runId, initialKmStart }: FinishRunFormProps) {
              name="fuel_receipt" 
              type="file" 
              accept="image/*,.pdf" 
-             className="text-slate-500 bg-white border-slate-300 file:bg-indigo-600 file:text-slate-900 file:border-0 file:rounded-md file:px-4 file:py-1 file:mr-4 hover:file:bg-indigo-700 cursor-pointer" 
+             className="text-slate-500 bg-white border-slate-300 file:bg-indigo-600 file:text-white file:border-0 file:rounded-md file:px-4 file:py-1 file:mr-4 hover:file:bg-indigo-700 cursor-pointer" 
           />
         </div>
       </div>
@@ -148,7 +148,7 @@ export function FinishRunForm({ runId, initialKmStart }: FinishRunFormProps) {
         </div>
       )}
 
-      <Button type="submit" className="w-full bg-indigo-600 hover:bg-indigo-700 text-slate-900" disabled={isPending}>
+      <Button type="submit" className="w-full bg-indigo-600 hover:bg-indigo-700 text-white" disabled={isPending}>
         {isPending ? "Validation en cours..." : "Terminer et Valider"}
       </Button>
     </form>
