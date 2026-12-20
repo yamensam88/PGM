@@ -150,10 +150,24 @@ export function PricingSection() {
                   <dd className="tabular-nums text-zinc-300">{formatEuros(line.subtotal)}</dd>
                 </div>
               ))}
-              <div className="flex justify-between gap-4 border-t border-white/10 pt-2 font-semibold text-white">
+              <div
+                className={`flex justify-between gap-4 border-t border-white/10 pt-2 ${annual ? "text-zinc-400" : "font-semibold text-white"}`}
+              >
                 <dt>Total mensuel HT</dt>
                 <dd className="tabular-nums">{formatEuros(monthly)}</dd>
               </div>
+              {annual && (
+                <>
+                  <div className="flex justify-between gap-4 text-indigo-300/80">
+                    <dt>Remise annuelle</dt>
+                    <dd className="tabular-nums">−20 %</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 border-t border-white/10 pt-2 font-semibold text-white">
+                    <dt>Facturé, par mois</dt>
+                    <dd className="tabular-nums">{formatEuros(displayed)}</dd>
+                  </div>
+                </>
+              )}
             </dl>
 
             <p className="mt-4 text-xs text-indigo-300/80">

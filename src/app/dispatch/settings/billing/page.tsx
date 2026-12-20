@@ -193,13 +193,33 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
                       </td>
                     </tr>
                   ))}
-                  <tr className="bg-slate-50/80">
-                    <td className="px-5 py-3 font-bold text-slate-900">Total mensuel HT</td>
+                  <tr className={isAnnual ? "" : "bg-slate-50/80"}>
+                    <td className={`px-5 py-3 ${isAnnual ? "text-slate-700" : "font-bold text-slate-900"}`}>
+                      Total mensuel HT
+                    </td>
                     <td />
-                    <td className="px-5 py-3 text-right font-black text-slate-900 whitespace-nowrap">
+                    <td
+                      className={`px-5 py-3 text-right whitespace-nowrap ${isAnnual ? "text-slate-700" : "font-black text-slate-900"}`}
+                    >
                       {formatEuros(monthly)}
                     </td>
                   </tr>
+                  {isAnnual && (
+                    <>
+                      <tr className="border-t border-slate-100">
+                        <td className="px-5 py-3 text-indigo-600">Remise annuelle</td>
+                        <td />
+                        <td className="px-5 py-3 text-right text-indigo-600 whitespace-nowrap">−20 %</td>
+                      </tr>
+                      <tr className="bg-slate-50/80">
+                        <td className="px-5 py-3 font-bold text-slate-900">Facturé, par mois</td>
+                        <td />
+                        <td className="px-5 py-3 text-right font-black text-slate-900 whitespace-nowrap">
+                          {formatEuros(displayMonthly)}
+                        </td>
+                      </tr>
+                    </>
+                  )}
                 </tbody>
               </table>
             </div>
