@@ -1,14 +1,16 @@
 /**
- * plans.ts — Matrice des offres PGM et contrôle d'accès par fonctionnalité.
+ * plans.ts — Acces aux fonctionnalites PGM.
  *
- * Tarification (alignée sur la landing, par nombre de véhicules) :
- *   - Starter  (99 €/mois)  : 1 à 5 véhicules
- *   - Pro      (249 €/mois) : 6 à 15 véhicules
- *   - Business (sur devis)  : 16 véhicules et plus (sans limite)
+ * Depuis le passage a la tarification au vehicule (cf. lib/pricing.ts), il n'y a
+ * plus qu'UNE offre : toutes les fonctions sont incluses, seul le nombre de
+ * vehicules fait varier le prix. Ce fichier ne porte donc plus de matrice de
+ * fonctionnalites par palier ; il ne porte plus que la logique d'ESSAI.
  *
- * Règle d'essai : pendant la période d'essai (subscription_status === "trialing"),
- * l'utilisateur a accès uniquement à la Direction et à l'Exploitation & Flotte (découverte).
- * À la fin de l'essai, l'accès est restreint au palier payé (ou débloqué selon l'offre choisie).
+ * Les valeurs "starter" / "pro" / "business" subsistent uniquement parce
+ * qu'elles sont deja stockees en base (organization.subscription_plan) et dans
+ * les metadonnees Stripe des abonnements existants. Elles donnent toutes acces
+ * a la meme chose. Le prix, lui, ne se lit plus ici : il se calcule a partir de
+ * la flotte dans lib/pricing.ts.
  */
 
 export type Plan = "starter" | "pro" | "business";
@@ -25,33 +27,34 @@ export type Feature =
   | "support_priority" // Support prioritaire
   | "tracking"; // (interne) Suivi temps reel des livraisons — reserve au compte maitre, non vendu
 
+/** Toutes les fonctions vendues (le suivi livraisons reste interne, non vendu). */
+export const ALL_FEATURES: Feature[] = [
+  "dashboard",
+  "runs",
+  "simulator",
+  "retroactive",
+  "margin_diagnostic",
+  "recommendations",
+  "hr",
+  "multi_user",
+  "support_priority",
+];
+
+/**
+ * Une seule offre : les trois valeurs heritees donnent acces au meme perimetre.
+ * Conserve sous forme de table pour que les anciennes valeurs en base restent
+ * valides sans migration.
+ */
 const MATRIX: Record<Plan, Feature[]> = {
-  starter: ["dashboard", "runs", "simulator"],
-  pro: [
-    "dashboard",
-    "runs",
-    "simulator",
-    "retroactive",
-    "margin_diagnostic",
-    "recommendations",
-    "hr",
-    "multi_user",
-  ],
-  business: [
-    "dashboard",
-    "runs",
-    "simulator",
-    "retroactive",
-    "margin_diagnostic",
-    "recommendations",
-    "hr",
-    "multi_user",
-    "support_priority",
-  ],
+  starter: ALL_FEATURES,
+  pro: ALL_FEATURES,
+  business: ALL_FEATURES,
 };
 
-// Essai gratuit : acces limite a la Direction (tableau de bord) et a l'Exploitation & Flotte.
-const TRIAL_FEATURES: Feature[] = ["dashboard", "runs"];
+// Essai gratuit : TOUT est visible pendant l'essai, le garde-fou est le VOLUME
+// (TRIAL_LIMITS ci-dessous), pas la fonctionnalite. Avec une offre unique, cacher
+// le simulateur pendant l'essai reviendrait a cacher le produit a qui doit l'acheter.
+const TRIAL_FEATURES: Feature[] = ALL_FEATURES;
 
 /**
  * fix P0-02 : statuts considérés comme payants/donnant accès au palier.
@@ -123,22 +126,17 @@ export function isTrialing(org: OrgLike): boolean {
 }
 
 export const PLAN_LABELS: Record<Plan, string> = {
-  starter: "Starter",
-  pro: "Pro",
-  business: "Business",
+  starter: "PGM",
+  pro: "PGM",
+  business: "PGM",
 };
 
 /**
- * Prix mensuels réels (€), alignés sur la landing et plans.ts.
- * Business = 0 = "sur devis" : non compté dans le MRR (cf. monthlyPriceFor / super-admin).
+ * Le prix ne depend plus du palier mais de la flotte.
+ * Reexporte depuis lib/pricing.ts pour que les appelants historiques
+ * (super-admin, facturation) aient un point d'entree unique.
  */
-export const PLAN_PRICES: Record<Plan, number> = { starter: 99, pro: 249, business: 0 };
-
-/** Prix mensuel réel pour un plan (normalisé). Business → 0 (sur devis). */
-export function monthlyPriceFor(plan?: string | null): number {
-  return PLAN_PRICES[normalizePlan(plan)];
-}
-
+export { monthlyPriceForVehicles, annualPriceForVehicles, priceBreakdown } from "./pricing";
 
 /**
  * Normalise une valeur de plan en provenance de la base.
@@ -149,10 +147,11 @@ export function monthlyPriceFor(plan?: string | null): number {
  */
 export function normalizePlan(plan?: string | null): Plan {
   const v = (plan || "").toLowerCase();
+  // Valeur courante depuis le passage au vehicule : "fleet-monthly" / "fleet-annual".
+  // Les trois valeurs ci-dessous sont historiques et donnent acces au meme perimetre.
   if (v === "business" || v.startsWith("business-")) return "business";
   if (v === "pro" || v.startsWith("pro-")) return "pro";
-  if (v === "starter" || v.startsWith("starter-")) return "starter";
-  return "starter"; // fix P0-01 : fail-closed sur le palier le plus restrictif
+  return "starter";
 }
 
 /** Le palier donné inclut-il la fonctionnalité (hors logique d'essai) ? */

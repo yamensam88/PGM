@@ -17,6 +17,8 @@ import {
   trialEndsAt,
   normalizePlan,
   TRIAL_DURATION_DAYS,
+  ALL_FEATURES,
+  TRIAL_LIMITS,
 } from "../src/lib/plans";
 
 let passed = 0;
@@ -55,10 +57,18 @@ check("Jours restants coherents pour un essai en cours", (trialDaysLeft(essaiEnC
 check("Jours restants = 0 pour un essai expire", trialDaysLeft(essaiExpire) === 0);
 
 // --- Comptes payants et impayes, inchanges ---
-check("Compte Pro paye : acces au module RH", orgCan(payePro, "hr") === true);
-check("Compte Pro paye : pas de support prioritaire (offre Business)", orgCan(payePro, "support_priority") === false);
+check("Compte paye : acces au module RH", orgCan(payePro, "hr") === true);
+// Offre unique au vehicule : plus aucune fonction n'est reservee a un palier.
+check(
+  "Compte paye : TOUTES les fonctions sont incluses",
+  ALL_FEATURES.every((f) => orgCan(payePro, f)),
+  ALL_FEATURES.filter((f) => !orgCan(payePro, f)).join(", ")
+);
 check("Compte resilie : aucun acces (fail-closed)", orgCan(impaye, "dashboard") === false);
-check("Un essai valide n'ouvre pas les fonctions payantes", orgCan(essaiEnCours, "hr") === false);
+// L'essai montre tout : le garde-fou est le VOLUME (TRIAL_LIMITS), pas la fonction.
+check("Essai valide : tout est visible, simulateur et RH compris", orgCan(essaiEnCours, "hr") === true && orgCan(essaiEnCours, "simulator") === true);
+check("Essai valide : le plafond de volume reste en place", TRIAL_LIMITS.vehicles === 1 && TRIAL_LIMITS.runs === 15);
+check("Essai EXPIRE : rien n'est accessible, meme les fonctions de base", ALL_FEATURES.every((f) => orgCan(essaiExpire, f) === false));
 
 // --- Normalisation des plans venant du webhook Stripe ---
 check("normalizePlan('pro-annual') = pro", normalizePlan("pro-annual") === "pro");

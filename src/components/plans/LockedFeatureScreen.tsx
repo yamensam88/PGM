@@ -3,11 +3,12 @@ import { Lock, ArrowRight } from "lucide-react";
 
 /**
  * Écran affiché lorsqu'une interface n'est pas accessible avec l'accès courant
- * (période d'essai limitée à Direction + Exploitation, ou fonctionnalité hors palier).
+ * (essai terminé ou abonnement inactif). Il n'y a plus de palier : l'offre unique
+ * inclut toutes les fonctions, seul le nombre de véhicules fait varier le prix.
  */
 export function LockedFeatureScreen({
   title = "Disponible après souscription",
-  message = "Cette interface n'est pas incluse dans votre accès actuel. Choisissez une offre pour la débloquer.",
+  message = "Votre abonnement n'est pas actif. Toutes les fonctions sont incluses dès la souscription : le prix dépend seulement du nombre de véhicules.",
 }: {
   title?: string;
   message?: string;
@@ -25,7 +26,7 @@ export function LockedFeatureScreen({
         href="/dispatch/settings/billing"
         className="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3.5 rounded-xl font-bold transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 inline-flex justify-center items-center gap-2 mt-4 text-[15px]"
       >
-        Voir les offres <ArrowRight className="w-5 h-5" />
+        Voir mon abonnement <ArrowRight className="w-5 h-5" />
       </Link>
     </div>
   );

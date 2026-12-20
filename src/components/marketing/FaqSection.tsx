@@ -15,7 +15,15 @@ const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Et si ça ne me convient pas ?",
-    a: "L'essai se lance sans carte bancaire et sans engagement. Vous changez d'offre ou résiliez quand vous voulez, en quelques clics.",
+    a: "L'essai se lance sans carte bancaire et sans engagement. Vous résiliez quand vous voulez, en quelques clics, et vous exportez vos données.",
+  },
+  {
+    q: "Que se passe-t-il si ma flotte change ?",
+    a: "La facture suit, au prorata. Vous payez vos véhicules actifs, et chaque véhicule supplémentaire coûte moins cher que le précédent : 29 € jusqu'au 5e, 22 € du 6e au 15e, 16 € ensuite. Un véhicule de plus ne change jamais le prix des véhicules déjà facturés.",
+  },
+  {
+    q: "Y a-t-il une version limitée, avec des options en plus ?",
+    a: "Non. Il n'y a qu'une offre et tout est inclus : simulateur d'appel d'offres, diagnostic de marge, module RH, reprise de l'historique, multi-utilisateurs. Seul le nombre de véhicules fait varier le prix.",
   },
   {
     q: "Est-ce que ça remplace mon comptable ?",

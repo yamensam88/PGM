@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { getMasterOrgId } from "@/lib/authz"; // fix SA-C1
 import { toggleSaaSClientStatus } from "@/lib/actions";
-import { PLAN_LABELS, normalizePlan, monthlyPriceFor } from "@/lib/plans";
+import { PLAN_LABELS, normalizePlan } from "@/lib/plans";
+import { monthlyPriceForVehicles } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 
@@ -120,7 +121,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ o
 
   const settings = readSettings(org.settings_json);
   const plan = normalizePlan(org.subscription_plan);
-  const price = monthlyPriceFor(org.subscription_plan);
+  const price = monthlyPriceForVehicles(org.vehicles.length);
   const status = (org.subscription_status || "").toLowerCase();
   const isMaster = org.id === masterOrgId;
   const isSuspended = status === "suspended";
@@ -205,7 +206,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ o
                 <span className="text-zinc-100 font-semibold">
                   {PLAN_LABELS[plan]}
                   <span className="text-zinc-500 font-normal ml-2">
-                    {plan === "business" ? "Sur devis" : `${price} €/mois`}
+                    {`${price.toLocaleString("fr-FR")} €/mois`}
                   </span>
                 </span>
               </div>

@@ -156,13 +156,13 @@ export async function updateBillingInterval(formData: FormData) {
     if (!orgId) throw new Error("Non autorisé.");
 
     const plan = formData.get("plan") as string;
-    if (plan !== "pro-monthly" && plan !== "pro-annual") {
-       throw new Error("Plan invalide.");
+    if (plan !== "fleet-monthly" && plan !== "fleet-annual") {
+       throw new Error("Périodicité invalide.");
     }
 
-    // Déduit l'intervalle demandé à partir du suffixe du plan, sans toucher au palier en base.
-    const interval = plan === "pro-annual" ? "annual" : "monthly";
-    const checkout = await createCheckoutSession("pro", interval);
+    // Offre unique facturée au véhicule : seule la périodicité est choisie ici.
+    const interval = plan === "fleet-annual" ? "annual" : "monthly";
+    const checkout = await createCheckoutSession(interval);
     if (!checkout.ok || !checkout.url) {
       return { success: false, error: checkout.error || "Impossible d'ouvrir le paiement Stripe." };
     }
@@ -4125,24 +4125,37 @@ export async function generateDecisionNarrative(payload: string) {
 }
 
 /**
- * Stripe — Crée une session de paiement (abonnement). Renvoie l'URL Checkout (la redirection
- * est faite côté client pour fiabilité). Réservé à la Direction.
+ * Stripe — Cree une session de paiement (abonnement), facturee AU VEHICULE.
+ *
+ * La quantite envoyee a Stripe est le nombre de vehicules ACTIFS de
+ * l'organisation ; le price Stripe porte les memes tranches degressives que
+ * lib/pricing.ts (29 / 22 / 16 EUR). Il n'y a plus de palier a choisir.
+ * Reserve a la Direction.
  */
-export async function createCheckoutSession(tier: string, interval: string): Promise<{ ok: boolean; url?: string; error?: string }> {
+export async function createCheckoutSession(interval: string): Promise<{ ok: boolean; url?: string; error?: string }> {
   try {
     const session = await requireDirection();
     const orgId = session.user.organization_id;
-    const t = (tier || "").toLowerCase();
     const iv = interval === "annual" ? "annual" : "monthly";
-    if (t !== "starter" && t !== "pro") return { ok: false, error: "Palier invalide." };
 
-    const { stripe, priceIdFor, appBaseUrl, stripeKeyDebug } = await import("@/lib/stripe");
-    if (!stripe) return { ok: false, error: "Stripe non configuré (STRIPE_SECRET_KEY manquante)." };
+    const { stripe, fleetPriceId, appBaseUrl, stripeKeyDebug } = await import("@/lib/stripe");
+    if (!stripe) return { ok: false, error: "Stripe non configure (STRIPE_SECRET_KEY manquante)." };
     const _kd = stripeKeyDebug();
-    const priceId = priceIdFor(t, iv as "monthly" | "annual");
-    if (!priceId) return { ok: false, error: `Tarif introuvable pour ${t}/${iv} : Price ID manquant côté serveur.` };
+    const priceId = fleetPriceId(iv as "monthly" | "annual");
+    if (!priceId) {
+      return {
+        ok: false,
+        error: `Tarif introuvable : la variable STRIPE_PRICE_FLEET_${iv === "annual" ? "ANNUAL" : "MONTHLY"} n'est pas definie sur le serveur.`,
+      };
+    }
 
-    const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings_json: true } });
+    const [org, vehicleCount] = await Promise.all([
+      prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings_json: true } }),
+      prisma.vehicle.count({ where: { organization_id: orgId, status: "active" } }),
+    ]);
+    const { billedVehicles } = await import("@/lib/pricing");
+    const quantity = billedVehicles(vehicleCount);
+
     const settings: any = (org?.settings_json as any) || {};
     let customerId: string | undefined = settings.stripe_customer_id;
     if (!customerId) {
@@ -4151,24 +4164,76 @@ export async function createCheckoutSession(tier: string, interval: string): Pro
       settings.stripe_customer_id = customerId;
       await prisma.organization.update({ where: { id: orgId }, data: { settings_json: settings } });
     }
+
     const checkout = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: customerId,
-      line_items: [{ price: priceId as string, quantity: 1 }],
+      line_items: [{ price: priceId as string, quantity }],
       client_reference_id: orgId,
-      metadata: { orgId, tier: t, interval: iv },
+      metadata: { orgId, interval: iv, vehicles: String(quantity) },
       allow_promotion_codes: true,
       success_url: `${appBaseUrl()}/dispatch/settings/billing?stripe=success`,
       cancel_url: `${appBaseUrl()}/dispatch/settings/billing?stripe=cancel`,
     });
-    if (!checkout.url) return { ok: false, error: "Stripe n'a pas renvoyé d'URL de paiement." };
+    if (!checkout.url) return { ok: false, error: "Stripe n'a pas renvoye d'URL de paiement." };
     return { ok: true, url: checkout.url };
   } catch (e: any) {
     console.error("createCheckoutSession error:", e, "type=", e?.type, "code=", e?.code, "detail=", e?.detail, "cause=", e?.cause);
     const detail = e?.detail?.message || e?.cause?.message || (e?.cause ? String(e.cause) : "") || e?.code || "";
     let dbg = "";
-    try { const k = (await import("@/lib/stripe")).stripeKeyDebug(); dbg = ` — clé reçue: ${k.len} car., ${k.prefix}…${k.suffix} (mode ${k.mode})`; } catch {}
-    return { ok: false, error: (e?.message || "Erreur Stripe inconnue.") + (detail ? ` — détail: ${String(detail).slice(0, 160)}` : "") + dbg };
+    try { const k = (await import("@/lib/stripe")).stripeKeyDebug(); dbg = ` — cle recue: ${k.len} car., ${k.prefix}…${k.suffix} (mode ${k.mode})`; } catch {}
+    return { ok: false, error: (e?.message || "Erreur Stripe inconnue.") + (detail ? ` — detail: ${String(detail).slice(0, 160)}` : "") + dbg };
+  }
+}
+
+/**
+ * Stripe — Aligne la quantite facturee sur la flotte reelle.
+ *
+ * Avec une facturation au vehicule, l'abonnement doit suivre les entrees et
+ * sorties de vehicules. Sans cela, un client qui double sa flotte continue de
+ * payer l'ancien montant, et un client qui la reduit paie trop.
+ * La difference est proratisee par Stripe sur la periode en cours.
+ * Reserve a la Direction.
+ */
+export async function syncSubscriptionQuantity(): Promise<{ ok: boolean; quantity?: number; error?: string }> {
+  try {
+    const session = await requireDirection();
+    const orgId = session.user.organization_id;
+    const { stripe } = await import("@/lib/stripe");
+    if (!stripe) return { ok: false, error: "Stripe non configure." };
+
+    const [org, vehicleCount] = await Promise.all([
+      prisma.organization.findUnique({ where: { id: orgId }, select: { settings_json: true } }),
+      prisma.vehicle.count({ where: { organization_id: orgId, status: "active" } }),
+    ]);
+    const settings: any = (org?.settings_json as any) || {};
+    const customerId = settings.stripe_customer_id;
+    if (!customerId) return { ok: false, error: "Aucun abonnement Stripe associe." };
+
+    const { billedVehicles } = await import("@/lib/pricing");
+    const quantity = billedVehicles(vehicleCount);
+
+    const subs = await stripe.subscriptions.list({ customer: customerId, status: "active", limit: 1 });
+    const sub = subs.data[0];
+    if (!sub) return { ok: false, error: "Aucun abonnement actif a mettre a jour." };
+    const item = sub.items.data[0];
+    if (!item) return { ok: false, error: "Abonnement sans ligne de facturation." };
+    if (item.quantity === quantity) return { ok: true, quantity };
+
+    await stripe.subscriptions.update(sub.id, {
+      items: [{ id: item.id, quantity }],
+      proration_behavior: "create_prorations",
+    });
+
+    settings.billed_vehicles = quantity;
+    settings.billed_vehicles_at = new Date().toISOString();
+    await prisma.organization.update({ where: { id: orgId }, data: { settings_json: settings } });
+
+    revalidatePath("/dispatch/settings/billing");
+    return { ok: true, quantity };
+  } catch (e: any) {
+    console.error("syncSubscriptionQuantity error:", e);
+    return { ok: false, error: e?.message || "Erreur Stripe inconnue." };
   }
 }
 

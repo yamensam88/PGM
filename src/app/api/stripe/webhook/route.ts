@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `Signature invalide: ${e.message}` }, { status: 400 });
   }
 
-  async function applyToOrg(orgId: string, patch: { status?: string; plan?: string; customerId?: string; subscriptionId?: string; periodEnd?: number | null }) {
+  async function applyToOrg(orgId: string, patch: { status?: string; plan?: string; customerId?: string; subscriptionId?: string; periodEnd?: number | null; billedVehicles?: number | null }) {
     const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings_json: true } });
     if (!org) return;
     const settings: any = (org.settings_json as any) || {};
@@ -34,6 +34,12 @@ export async function POST(req: Request) {
     if (patch.customerId) settings.stripe_customer_id = patch.customerId;
     if (patch.subscriptionId) settings.stripe_subscription_id = patch.subscriptionId;
     if (patch.periodEnd) settings.current_period_end = new Date(patch.periodEnd * 1000).toISOString();
+    // Facturation au vehicule : on memorise la quantite reellement facturee par
+    // Stripe, pour pouvoir la comparer a la flotte reelle sur la page de facturation.
+    if (patch.billedVehicles != null) {
+      settings.billed_vehicles = patch.billedVehicles;
+      settings.billed_vehicles_at = new Date().toISOString();
+    }
     await prisma.organization.update({
       where: { id: orgId },
       data: {
@@ -58,13 +64,29 @@ export async function POST(req: Request) {
     if (event.type === "checkout.session.completed") {
       const orgId = obj.client_reference_id || obj.metadata?.orgId;
       const interval = obj.metadata?.interval === "annual" ? "annual" : "monthly";
-      const tier = obj.metadata?.tier || "pro";
-      if (orgId) await applyToOrg(orgId, { status: "active", plan: `${tier}-${interval}`, customerId: obj.customer, subscriptionId: obj.subscription });
+      // Offre unique facturee au vehicule : le "plan" ne porte plus que la periodicite.
+      const billed = Number(obj.metadata?.vehicles);
+      if (orgId) {
+        await applyToOrg(orgId, {
+          status: "active",
+          plan: `fleet-${interval}`,
+          customerId: obj.customer,
+          subscriptionId: obj.subscription,
+          billedVehicles: Number.isFinite(billed) && billed > 0 ? billed : null,
+        });
+      }
     } else if (event.type.startsWith("customer.subscription.")) {
       const orgId = await orgIdFromCustomer(obj.customer);
       if (orgId) {
         const status = event.type === "customer.subscription.deleted" ? "canceled" : mapStatus(obj.status);
-        await applyToOrg(orgId, { status, customerId: obj.customer, subscriptionId: obj.id, periodEnd: obj.current_period_end });
+        const qty = Number(obj.items?.data?.[0]?.quantity);
+        await applyToOrg(orgId, {
+          status,
+          customerId: obj.customer,
+          subscriptionId: obj.id,
+          periodEnd: obj.current_period_end,
+          billedVehicles: Number.isFinite(qty) && qty > 0 ? qty : null,
+        });
       }
     } else if (event.type === "invoice.payment_failed") {
       const orgId = await orgIdFromCustomer(obj.customer);

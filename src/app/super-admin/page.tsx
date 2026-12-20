@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Building2, Users, DollarSign, Activity, ArrowUpRight, CheckCircle2, ArrowLeft, AlertTriangle, Sparkles } from "lucide-react";
 import { getMasterOrgId } from "@/lib/authz"; // fix SA-C1
-import { PLAN_LABELS, normalizePlan, monthlyPriceFor } from "@/lib/plans";
+import { PLAN_LABELS, normalizePlan } from "@/lib/plans";
+import { monthlyPriceForVehicles, formatEuros } from "@/lib/pricing";
 import ClientsTable, { type SerializedClient } from "@/components/super-admin/ClientsTable";
 import { trialEndsAt, trialDaysLeft, isTrialExpired } from "@/lib/plans";
 
@@ -86,10 +87,12 @@ export default async function SuperAdminPage() {
   // --- KPIs réels (org maîtresse exclue des compteurs business) ---
   const clientOrgs = organizations.filter((o) => o.id !== masterOrgId);
 
+  // MRR : depuis le passage a la tarification au vehicule, le prix d'une
+  // organisation se deduit de sa flotte active, plus de son palier.
   const mrrTotal = clientOrgs.reduce((sum, org) => {
     const status = (org.subscription_status || "").toLowerCase();
     if (!PAID.includes(status)) return sum;
-    return sum + monthlyPriceFor(org.subscription_plan); // business = 0 (sur devis)
+    return sum + monthlyPriceForVehicles(org.vehicles.length);
   }, 0);
 
   const payingCount = clientOrgs.filter((o) =>
@@ -107,13 +110,13 @@ export default async function SuperAdminPage() {
   const serialized: SerializedClient[] = organizations.map((org) => {
     const settings = readSettings(org.settings_json);
     const plan = normalizePlan(org.subscription_plan);
-    const price = monthlyPriceFor(org.subscription_plan);
+    const price = monthlyPriceForVehicles(org.vehicles.length);
     return {
       id: org.id,
       shortId: org.id.split("-")[0],
       name: org.name,
       planLabel: PLAN_LABELS[plan],
-      priceLabel: plan === "business" ? "Sur devis" : `${price} €/mois`,
+      priceLabel: `${formatEuros(price)}/mois`,
       status: org.subscription_status || "",
       drivers: org.drivers.length,
       vehicles: org.vehicles.length,
@@ -162,7 +165,7 @@ export default async function SuperAdminPage() {
               </div>
               <div className="text-4xl font-black text-emerald-400 tracking-tight">{mrrTotal.toLocaleString("fr-FR")} €</div>
               <p className="text-xs text-zinc-500 mt-2 font-medium flex items-center gap-1">
-                <ArrowUpRight className="w-3 h-3 text-emerald-500" /> Starter 99 € + Pro 249 € (Business sur devis, hors MRR)
+                <ArrowUpRight className="w-3 h-3 text-emerald-500" /> Calculé au véhicule (29 / 22 / 16 € par tranche)
               </p>
             </CardContent>
           </Card>

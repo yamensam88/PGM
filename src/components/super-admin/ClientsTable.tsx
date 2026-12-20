@@ -17,7 +17,7 @@ export type SerializedClient = {
   shortId: string;
   name: string;
   planLabel: string;
-  priceLabel: string; // "99 €/mois" ou "Sur devis"
+  priceLabel: string; // ex. "255 €/mois", calcule a partir de la flotte
   status: string; // brut (active, trialing, past_due, canceled, expired, suspended…)
   drivers: number;
   vehicles: number;

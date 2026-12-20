@@ -1,31 +1,45 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { createCheckoutSession, createPortalSession } from "@/lib/actions";
+import { createCheckoutSession, createPortalSession, syncSubscriptionQuantity } from "@/lib/actions";
 
+/**
+ * Bouton de paiement.
+ *  - par defaut : ouvre le Checkout Stripe (quantite = vehicules actifs) ;
+ *  - portal : ouvre le portail client (carte, factures, resiliation) ;
+ *  - sync : aligne la quantite facturee sur la flotte reelle.
+ *
+ * Il n'y a plus de palier a passer : l'offre est unique, le prix suit la flotte.
+ */
 export function CheckoutButton({
-  tier,
   interval,
   label,
   className,
   portal,
+  sync,
 }: {
-  tier?: string;
   interval?: "monthly" | "annual";
   label: string;
   className?: string;
   portal?: boolean;
+  sync?: boolean;
 }) {
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
 
   const go = () => {
     if (pending) return;
     setErr(null);
+    setDone(null);
     start(async () => {
-      const res = portal
-        ? await createPortalSession()
-        : await createCheckoutSession(tier || "", interval || "monthly");
+      if (sync) {
+        const res = await syncSubscriptionQuantity();
+        if (res?.ok) setDone(`Abonnement aligné sur ${res.quantity} véhicule${(res.quantity ?? 0) > 1 ? "s" : ""}.`);
+        else setErr(res?.error || "Mise à jour impossible.");
+        return;
+      }
+      const res = portal ? await createPortalSession() : await createCheckoutSession(interval || "monthly");
       if (res?.ok && res.url) {
         window.location.href = res.url;
       } else {
@@ -40,6 +54,7 @@ export function CheckoutButton({
         {pending ? "…" : label}
       </button>
       {err && <span className="block text-[11px] font-medium text-rose-600 mt-1">{err}</span>}
+      {done && <span className="block text-[11px] font-medium text-emerald-600 mt-1">{done}</span>}
     </>
   );
 }

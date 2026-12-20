@@ -32,20 +32,38 @@ export default function CgvPage() {
         conservées trente (30) jours, puis supprimées.
       </p>
 
-      <h2>3. Offres et prix</h2>
+      <h2>3. Offre et prix</h2>
       <p>
-        Les offres et leurs prix sont ceux affichés sur le site au jour de la souscription. Les
-        prix sont exprimés en euros hors taxes ; la TVA au taux en vigueur s&apos;y ajoute.
+        PGM est proposé sous la forme d&apos;une offre unique, incluant l&apos;ensemble des
+        fonctions du service. Les prix sont exprimés en euros hors taxes ; la TVA au taux en
+        vigueur s&apos;y ajoute. Ils sont ceux affichés sur le site au jour de la souscription.
       </p>
       <p>
-        L&apos;offre applicable dépend du nombre de véhicules actifs déclarés par le Client.{" "}
+        L&apos;abonnement est facturé <strong>par véhicule actif</strong>, selon un barème
+        dégressif par tranche :
+      </p>
+      <ul>
+        <li>du 1<sup>er</sup> au 5<sup>e</sup> véhicule : 29 € par véhicule et par mois ;</li>
+        <li>du 6<sup>e</sup> au 15<sup>e</sup> véhicule : 22 € par véhicule et par mois ;</li>
+        <li>à partir du 16<sup>e</sup> véhicule : 16 € par véhicule et par mois.</li>
+      </ul>
+      <p>
         <strong>
-          Le franchissement d&apos;un palier n&apos;entraîne aucun changement automatique
-          d&apos;offre ni d&apos;augmentation automatique du prix.
+          Le barème s&apos;applique par tranche : l&apos;ajout d&apos;un véhicule ne modifie
+          jamais le prix des véhicules déjà facturés.
         </strong>{" "}
-        PGM en informe le Client, qui choisit de passer à l&apos;offre supérieure ou de résilier.
-        Toute modification tarifaire est notifiée au moins trente (30) jours à l&apos;avance ; le
-        Client peut alors résilier sans frais avant sa prise d&apos;effet.
+        Le nombre de véhicules facturés est celui des véhicules déclarés actifs dans l&apos;espace
+        du Client. Toute variation de ce nombre est répercutée sur la facturation, au prorata de
+        la période en cours. Un véhicule au minimum est facturé.
+      </p>
+      <p>
+        En cas de souscription annuelle, le montant correspond à dix mois de l&apos;abonnement
+        mensuel, soit une remise de 20 %.
+      </p>
+      <p>
+        Toute modification du barème est notifiée au moins trente (30) jours à l&apos;avance ; le
+        Client peut alors résilier sans frais avant sa prise d&apos;effet. La variation du nombre
+        de véhicules du Client ne constitue pas une modification tarifaire.
       </p>
 
       <h2>4. Paiement</h2>
@@ -115,8 +133,8 @@ export default function CgvPage() {
         PGM met en œuvre les moyens raisonnables pour assurer la disponibilité du service, hors
         opérations de maintenance planifiée annoncées à l&apos;avance et hors indisponibilités
         imputables à un tiers, au réseau internet ou à un cas de force majeure. Aucun engagement
-        de niveau de service chiffré n&apos;est souscrit sur les offres Starter et Pro ; un tel
-        engagement peut être convenu par contrat distinct sur l&apos;offre Business.
+        de niveau de service chiffré n&apos;est souscrit au titre de l&apos;abonnement ; un tel
+        engagement peut être convenu par contrat distinct.
       </p>
 
       <h2>9. Responsabilité</h2>

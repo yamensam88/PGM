@@ -55,7 +55,7 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
 
   // 1. Fetch organization settings for global fuel price and fixed costs
   const org = await prisma.organization.findUnique({ where: { id: orgId } });
-  const canDiagnostic = orgCan(org, "margin_diagnostic"); // Waterfall + reco : offre Pro+
+  const canDiagnostic = orgCan(org, "margin_diagnostic"); // Waterfall + reco : inclus, bloque si abonnement inactif
   const orgSettings = org?.settings_json as { fuel_price_per_liter?: number; monthly_total_fixed_costs?: number } | null;
   const realCosts: any = ((org?.settings_json as any) && (org?.settings_json as any).real_costs) || null;
   const currentFuelPrice = (priceMode === "real" && realCosts && realCosts.fuel_price_per_liter != null) ? Number(realCosts.fuel_price_per_liter) : (orgSettings?.fuel_price_per_liter || 1.80);
@@ -977,7 +977,7 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
           </Card>
         </div>
 
-        {/* Decomposition de marge + recommandation chiffree (offre Pro+) */}
+        {/* Decomposition de marge + recommandation chiffree */}
         {canDiagnostic && (
           <div className="grid lg:grid-cols-2 gap-6 mb-8">
             <MarginWaterfall revenue={totalRevenue} items={marginWaterfallItems} net={totalMargin} />

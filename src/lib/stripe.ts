@@ -13,7 +13,6 @@ export const stripe = STRIPE_KEY
     })
   : null;
 
-/** Mappe (palier, périodicité) -> Price ID Stripe, défini en variables d'environnement. */
 export function stripeKeyDebug(): { len: number; prefix: string; suffix: string; mode: string } {
   return {
     len: STRIPE_KEY.length,
@@ -23,15 +22,24 @@ export function stripeKeyDebug(): { len: number; prefix: string; suffix: string;
   };
 }
 
-export function priceIdFor(tier: string, interval: "monthly" | "annual"): string | null {
-  const clean = (v?: string) => (v || "").replace(/\s+/g, "") || undefined;
-  const map: Record<string, string | undefined> = {
-    "starter:monthly": clean(process.env.STRIPE_PRICE_STARTER_MONTHLY),
-    "starter:annual": clean(process.env.STRIPE_PRICE_STARTER_ANNUAL),
-    "pro:monthly": clean(process.env.STRIPE_PRICE_PRO_MONTHLY),
-    "pro:annual": clean(process.env.STRIPE_PRICE_PRO_ANNUAL),
-  };
-  return map[`${tier}:${interval}`] || null;
+/**
+ * Price ID Stripe de l'offre unique, facturee AU VEHICULE.
+ *
+ * Cote Stripe, ce price doit etre cree en mode « tarification par paliers »
+ * (graduated), avec exactement les memes tranches que lib/pricing.ts :
+ *   1 a 5 vehicules   -> 29 EUR
+ *   6 a 15 vehicules  -> 22 EUR
+ *   16 et au-dela     -> 16 EUR
+ * La quantite envoyee au Checkout est le nombre de vehicules actifs.
+ *
+ * Les anciennes variables STRIPE_PRICE_STARTER_* / STRIPE_PRICE_PRO_* ne sont
+ * plus lues : les paliers n'existent plus.
+ */
+export function fleetPriceId(interval: "monthly" | "annual"): string | null {
+  const clean = (v?: string) => (v || "").replace(/\s+/g, "") || null;
+  return interval === "annual"
+    ? clean(process.env.STRIPE_PRICE_FLEET_ANNUAL)
+    : clean(process.env.STRIPE_PRICE_FLEET_MONTHLY);
 }
 
 export function appBaseUrl(): string {

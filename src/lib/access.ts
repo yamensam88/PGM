@@ -9,7 +9,8 @@ import { orgCan, type Feature } from "@/lib/plans";
  * Renvoie true si la section doit être bloquée :
  *  - pendant l'essai : SEULES la Direction et l'Exploitation sont accessibles ; toute page
  *    qui appelle ce garde est donc bloquée ;
- *  - sinon : bloquée si la fonctionnalité requise n'est pas incluse dans le palier payé.
+ *  - sinon : bloquée tant que l'abonnement n'est pas actif (toutes les fonctions
+ *    sont incluses dans l'offre unique facturée au véhicule).
  *
  * Les pages Direction (dashboard) et Exploitation (runs) n'appellent PAS ce garde.
  */

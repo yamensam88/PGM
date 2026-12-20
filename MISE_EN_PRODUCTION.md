@@ -33,9 +33,35 @@ RGPD), mais il n'a pas été rédigé par un juriste et n'engage que vous.
 Toute la plomberie existe (`src/lib/stripe.ts`, `/api/stripe/webhook`, bouton Checkout,
 portail client). Il ne manque que les clés. Dans Stripe :
 
-1. Créez 4 tarifs récurrents : Starter mensuel 99 €, Starter annuel 948 €,
-   Pro mensuel 249 €, Pro annuel 2 388 € (HT).
-2. Créez un endpoint webhook vers `https://VOTRE-DOMAINE/api/stripe/webhook`, abonné à :
+**Depuis le passage à la tarification au véhicule, il n'y a plus que 2 tarifs à créer,
+et ils doivent être en mode « paliers » (graduated), pas en prix fixe.**
+
+1. Créez **un produit** : « PGM — abonnement ».
+2. Créez-lui **2 tarifs récurrents**, tous deux en *Tarification par paliers →
+   Progressive (graduated)*, unité = véhicule, devise EUR, HT :
+
+   **Tarif mensuel** (`STRIPE_PRICE_FLEET_MONTHLY`), période : mensuelle
+
+   | De | À | Prix par unité |
+   |---:|---:|---:|
+   | 1 | 5 | 29,00 € |
+   | 6 | 15 | 22,00 € |
+   | 16 | ∞ | 16,00 € |
+
+   **Tarif annuel** (`STRIPE_PRICE_FLEET_ANNUAL`), période : annuelle,
+   mêmes paliers × 10 (deux mois offerts) :
+
+   | De | À | Prix par unité |
+   |---:|---:|---:|
+   | 1 | 5 | 290,00 € |
+   | 6 | 15 | 220,00 € |
+   | 16 | ∞ | 160,00 € |
+
+   ⚠️ Ces montants doivent correspondre **exactement** à `src/lib/pricing.ts`.
+   Si vous changez le barème dans Stripe sans le changer dans le code (ou l'inverse),
+   le prix affiché au client ne sera pas celui qui lui est prélevé.
+
+3. Créez un endpoint webhook vers `https://VOTRE-DOMAINE/api/stripe/webhook`, abonné à :
    `checkout.session.completed`, `customer.subscription.updated`,
    `customer.subscription.deleted`, `invoice.payment_failed`.
 
@@ -44,12 +70,13 @@ Puis renseignez ces variables d'environnement sur Vercel :
 ```
 STRIPE_SECRET_KEY=sk_live_...
 STRIPE_WEBHOOK_SECRET=whsec_...
-STRIPE_PRICE_STARTER_MONTHLY=price_...
-STRIPE_PRICE_STARTER_ANNUAL=price_...
-STRIPE_PRICE_PRO_MONTHLY=price_...
-STRIPE_PRICE_PRO_ANNUAL=price_...
+STRIPE_PRICE_FLEET_MONTHLY=price_...
+STRIPE_PRICE_FLEET_ANNUAL=price_...
 NEXT_PUBLIC_APP_URL=https://votre-domaine.fr
 ```
+
+Les anciennes variables `STRIPE_PRICE_STARTER_*` et `STRIPE_PRICE_PRO_*` ne sont plus lues :
+vous pouvez les supprimer de Vercel.
 
 Testez d'abord en mode test avec la carte `4242 4242 4242 4242`, et vérifiez qu'après paiement
 le statut de l'organisation passe bien à `active` dans le Super Admin.
