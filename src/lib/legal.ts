@@ -1,38 +1,31 @@
 /**
  * legal.ts — Identite de l'editeur et liste des sous-traitants.
  *
- * ⚠️ A COMPLETER AVANT MISE EN LIGNE. Les valeurs marquees TODO sont des espaces reserves :
- * elles doivent etre remplacees par les informations reelles de la societe qui edite PGM.
- * Publier des mentions legales incompletes ou inexactes est une infraction a la LCEN
- * (art. 6-III) — ne pas en publier du tout en est une aussi.
+ * Valeurs verifiees le 20/12/2026 au Registre National des Entreprises
+ * (annuaire-entreprises.data.gouv.fr, sources INSEE / INPI) : SIREN 912 471 752,
+ * NGBA (enseigne ADVICE), SAS au capital de 50 000 EUR, siege a Uxegney (88390),
+ * en activite, code NAF 49.41B.
  *
- * Les informations NON marquees TODO ont ete verifiees dans la configuration du projet
- * et sont exactes en l'etat (hebergeur, base de donnees, sous-traitants).
+ * Toute modification ici se repercute sur /mentions-legales, /cgv, /confidentialite
+ * et /sous-traitance. Les sous-traitants listes plus bas refletent la configuration
+ * reelle du projet : toute nouvelle integration doit y etre ajoutee.
  */
 
-export const LEGAL_LAST_UPDATED = "2026-09-16";
+export const LEGAL_LAST_UPDATED = "2026-12-20";
 
 export const EDITEUR = {
-  /** TODO — denomination sociale exacte figurant au Kbis. */
-  denomination: "TODO — raison sociale (ex. PGM SAS)",
-  /** TODO — SAS, SASU, SARL, EI... */
-  formeJuridique: "TODO — forme juridique",
-  /** TODO — montant du capital social. Non applicable pour une entreprise individuelle. */
-  capitalSocial: "TODO — capital social",
-  /** TODO — numero SIREN a 9 chiffres. */
-  siren: "TODO — SIREN",
-  /** TODO — ville du greffe + numero RCS. */
-  rcs: "TODO — RCS (ville + numero)",
-  /** TODO — numero de TVA intracommunautaire reel. La page facturation affichait FR123456789, qui est fictif. */
-  tvaIntracom: "TODO — n° TVA intracommunautaire",
-  /** TODO — adresse complete du siege social. */
-  adresse: "TODO — adresse du siege social",
-  /** TODO — nom du representant legal (directeur de la publication). */
-  directeurPublication: "TODO — nom du directeur de la publication",
-  /** TODO — adresse e-mail de contact reellement relevee, sur un domaine que vous controlez. */
-  email: "TODO — contact@votre-domaine.fr",
-  /** TODO — telephone (facultatif mais fortement conseille pour vendre en B2B). */
-  telephone: "TODO — telephone",
+  /** Denomination sociale au RNE. Enseigne commerciale : ADVICE. SIRET du siege : 912 471 752 00051. */
+  denomination: "NGBA",
+  formeJuridique: "SAS, société par actions simplifiée",
+  capitalSocial: "50 000 €",
+  siren: "912 471 752",
+  /** Greffe du siege social (Uxegney, Vosges). Verifier le libelle exact sur l'extrait Kbis. */
+  rcs: "RCS Épinal 912 471 752",
+  tvaIntracom: "FR93 912 471 752",
+  adresse: "6 chemin de la Godelle, 88390 Uxegney, France",
+  directeurPublication: "Sami Radhouani",
+  email: "ngba.advice@gmail.com",
+  telephone: "",
 } as const;
 
 /** Verifie dans la configuration du projet (vercel.json, en-tetes de reponse). */
@@ -100,5 +93,5 @@ export const SOUS_TRAITANTS: SousTraitant[] = [
   },
 ];
 
-/** Adresse de contact pour l'exercice des droits RGPD. TODO si differente du contact general. */
-export const CONTACT_DONNEES = "TODO — donnees@votre-domaine.fr";
+/** Adresse de contact pour l'exercice des droits RGPD. */
+export const CONTACT_DONNEES = "ngba.advice@gmail.com";
