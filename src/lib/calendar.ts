@@ -99,3 +99,19 @@ export function countWorkingDays(startDate: Date, endDate: Date, excludeSundays:
   // but strictly speaking, spanning a single Sunday returns 0 working days.
   return count;
 }
+
+/**
+ * Nombre moyen de jours ouvrables par mois sur une annee civile (lundi-samedi,
+ * hors jours feries). Vaut ~25,33 — la constante utilisee partout pour lisser un
+ * cout mensuel en cout journalier.
+ *
+ * Extrait ici parce que le formulaire de CREATION d'un salarie le recalculait dans
+ * son coin : celui de MODIFICATION demandait un cout journalier brut, sans rappeler
+ * qu'il derivait d'un mensuel. Deux unites pour un meme champ, et le risque qu'un
+ * montant mensuel soit saisi a la place du journalier — un facteur 25.
+ */
+export function averageWorkingDaysPerMonth(year: number = new Date().getFullYear()): number {
+  const start = new Date(year, 0, 1);
+  const end = new Date(year, 11, 31);
+  return countWorkingDays(start, end) / 12;
+}

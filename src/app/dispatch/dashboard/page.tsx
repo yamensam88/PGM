@@ -11,6 +11,8 @@ import { countWorkingDays } from "@/lib/calendar";
 import { computeRunRevenue } from "@/lib/finance";
 import { computeChauffeurHeadcount } from "@/lib/headcount";
 import { resolvePeriod, parisToday } from "@/lib/period";
+import { allocateFuelPerKm, detectCostModelGaps } from "@/lib/fuel";
+import { CostModelGuard } from "@/components/dashboard/CostModelGuard";
 import { UnassignedSalariedGuard } from "@/components/dashboard/UnassignedSalariedGuard";
 import { DecisionReport } from "@/components/dashboard/DecisionReport";
 import { orgCan } from "@/lib/plans";
@@ -103,6 +105,12 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
     include: { driver: true }
   });
 
+  // Carburant : enregistre au PLEIN, donc impute a la tournee du passage a la pompe.
+  // Exact sur un total de periode, faux sur une tournee isolee — et ce sont justement
+  // les classements par tournee / chauffeur / zone que le produit met en avant.
+  // On le repartit au prorata des kilometres. Le TOTAL reste rigoureusement identique.
+  const fuelAllocation = allocateFuelPerKm(rawRuns as any);
+
   // Map to track the first run of a given day for a vehicle
   const vehicleDailyAppearance: Record<string, boolean> = {};
 
@@ -115,10 +123,16 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
       : displayedRevenue;
     const fleetCost = run.cost_vehicle ? Number(run.cost_vehicle) : 0;
     const driverCost = run.cost_driver ? Number(run.cost_driver) : 0;
-    const fuelCost = run.cost_fuel ? Number(run.cost_fuel) : 0;
+    const rawFuelCost = run.cost_fuel ? Number(run.cost_fuel) : 0;
+    // Carburant lisse au kilometre (voir lib/fuel.ts). Repli sur la valeur d'origine
+    // si la repartition n'a pas pu etre faite (aucun kilometre renseigne).
+    const fuelCost = fuelAllocation.applied ? (fuelAllocation.byRun.get(run.id) ?? rawFuelCost) : rawFuelCost;
+    const storedMargin = run.margin_net != null ? Number(run.margin_net) : null;
     const calculatedMargin = priceMode === "real"
       ? (revenue - fleetCost - driverCost - fuelCost)
-      : (run.margin_net ? Number(run.margin_net) : (revenue - fleetCost - driverCost - fuelCost));
+      // On ne recalcule PAS la marge stockee : on y substitue seulement la part carburant,
+      // pour ne rien modifier d'autre a l'historique.
+      : (storedMargin != null ? storedMargin + rawFuelCost - fuelCost : (revenue - fleetCost - driverCost - fuelCost));
 
     const runDateStr = run.date.toISOString().split('T')[0];
 
@@ -433,6 +447,13 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   ).size;
 
   const totalActiveVehiclesCount = activeVehicles.length;
+  // Postes de cout absents du calcul : on les chiffre au lieu de les laisser disparaitre.
+  const costModel = detectCostModelGaps({
+    vehicles: activeVehicles as any,
+    totalKm: fuelAllocation.totalKm,
+    totalFuel: fuelAllocation.total,
+  });
+
   const maintenanceVehiclesList = await prisma.vehicle.findMany({ where: { organization_id: orgId, status: 'maintenance' } });
   const totalMaintenanceVehiclesCount = maintenanceVehiclesList.length;
   const inactiveVehiclesList = await prisma.vehicle.findMany({ where: { organization_id: orgId, status: 'inactive' } });
@@ -832,6 +853,8 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
         </div>
 
         <UnassignedSalariedGuard drivers={unassignedSalariedNoStatus} dateISO={guardDayISO} dateLabel={guardDayLabel} />
+
+        <CostModelGuard gaps={costModel.gaps} settingsHref="/dispatch/runs" />
 
         {/* Effectifs Top Bar (Shared with Exploitation) */}
         <div className="flex flex-col md:flex-row gap-4 mb-6">

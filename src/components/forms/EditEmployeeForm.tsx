@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition, useState } from "react";
+import { averageWorkingDaysPerMonth } from "@/lib/calendar";
 import { updateEmployee } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,19 @@ export function EditEmployeeForm({ employee, onSuccess }: { employee: any, onSuc
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string>(employee.status || "active");
   const [payMode, setPayMode] = useState<string>((employee as any).pay_mode || "daily");
+  const [workerType, setWorkerType] = useState<string>((employee as any).worker_type || "salarie");
+
+  // Meme unite qu'a la creation : on saisit un COUT MENSUEL, le journalier en est deduit.
+  // Auparavant cet ecran demandait directement un cout journalier, pre-rempli avec la
+  // valeur derivee et accompagne d'un exemple a 150 EUR : saisir 3 500 (le mensuel) y
+  // multipliait le cout du chauffeur par 25 sans le moindre avertissement.
+  const avgDaysPerMonth = averageWorkingDaysPerMonth();
+  const initialDaily = Number((employee as any).daily_base_cost || 0);
+  const [monthlyCost, setMonthlyCost] = useState<string>(
+    initialDaily > 0 ? (initialDaily * avgDaysPerMonth).toFixed(2) : ""
+  );
+  const calculatedDailyCost =
+    monthlyCost && !isNaN(Number(monthlyCost)) ? (Number(monthlyCost) / avgDaysPerMonth).toFixed(2) : "0.00";
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -99,7 +113,7 @@ export function EditEmployeeForm({ employee, onSuccess }: { employee: any, onSuc
 
       <div className="space-y-2">
         <Label htmlFor="workerType" className="text-[13px] font-medium text-slate-600">Statut du chauffeur *</Label>
-        <Select name="workerType" defaultValue={(employee as any).worker_type || "salarie"} required>
+        <Select name="workerType" value={workerType} onValueChange={(v) => setWorkerType(v || "salarie")} required>
            <SelectTrigger className="w-full bg-white border-slate-200 text-slate-700 focus-visible:ring-zinc-600">
               <SelectValue placeholder="Statut" />
            </SelectTrigger>
@@ -122,9 +136,25 @@ export function EditEmployeeForm({ employee, onSuccess }: { employee: any, onSuc
            </SelectContent>
         </Select>
       </div>
-      {payMode === "daily" && (
+      {payMode === "daily" && workerType === "salarie" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="monthlyCost" className="text-[13px] font-medium text-indigo-600">Coût global / mois complet (€) *</Label>
+            <p className="text-[11px] text-slate-500">Coût total pour l&apos;entreprise, charges comprises.</p>
+            <Input id="monthlyCost" name="monthlyCost" type="number" step="0.01" value={monthlyCost} onChange={(e) => setMonthlyCost(e.target.value)} required className="w-full bg-white border-slate-200 text-slate-700 focus-visible:ring-indigo-600" placeholder="ex: 3500.00" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="dailyCost" className="text-[13px] font-medium text-slate-600">Coût journalier déduit ({avgDaysPerMonth.toFixed(1)} jrs/mois)</Label>
+            <p className="text-[11px] text-slate-500">Valeur appliquée à la rentabilité par tournée.</p>
+            <Input id="dailyCost" name="dailyCost" type="number" step="0.01" readOnly value={calculatedDailyCost} className="w-full bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed font-semibold" />
+          </div>
+        </div>
+      )}
+
+      {payMode === "daily" && workerType === "independant" && (
         <div className="space-y-2">
-          <Label htmlFor="dailyCost" className="text-[13px] font-medium text-indigo-600">Coût journalier / forfait (€) *</Label>
+          <Label htmlFor="dailyCost" className="text-[13px] font-medium text-indigo-600">Montant du forfait journalier (€) *</Label>
+          <p className="text-[11px] text-slate-500">Payé au jour de présence. Aucune charge, aucun coût à l&apos;arrêt.</p>
           <Input id="dailyCost" name="dailyCost" type="number" step="0.01" defaultValue={(employee as any).daily_base_cost || ''} required className="w-full bg-white border-slate-200 text-slate-700 focus-visible:ring-indigo-600" placeholder="ex: 150.00" />
         </div>
       )}

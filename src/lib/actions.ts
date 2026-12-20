@@ -417,6 +417,15 @@ export async function updateEmployee(formData: FormData) {
     const payMode = (formData.get("payMode") as string) || "daily";
     const costPerPackage = formData.get("costPerPackage") ? parseFloat(formData.get("costPerPackage") as string) : 0;
     const dailyCostEdit = formData.get("dailyCost") ? parseFloat(formData.get("dailyCost") as string) : null;
+    // Garde-fou : un cout JOURNALIER a quatre chiffres est, en pratique, un montant
+    // MENSUEL saisi dans le mauvais champ — ce qui multiplie par ~25 la masse salariale
+    // et fait basculer toute la marge. Le formulaire deduit desormais le journalier du
+    // mensuel ; ce controle protege les autres appelants.
+    if (dailyCostEdit !== null && dailyCostEdit > 1000) {
+      throw new Error(
+        `Coût journalier de ${dailyCostEdit} € : c'est vraisemblablement un montant mensuel. Saisissez le coût global mensuel, le journalier en sera déduit.`
+      );
+    }
     const hireDateStr = formData.get("hireDate") as string;
     
     const paidLeaveBalanceStr = formData.get("paidLeaveBalance") as string;
@@ -3440,6 +3449,8 @@ export async function updateRun(formData: FormData) {
     };
 
     let operations: any[] = [];
+    // Declare hors du bloc : il est relu au moment du retour de l'action.
+    let ecartSaisie = 0;
 
     if (final_status === 'completed') {
        // --- FINANCIAL RECALCULATION FOR ADMIN EDITS ---
@@ -3459,8 +3470,23 @@ export async function updateRun(formData: FormData) {
        const activeVehicle = formVehicleId && formVehicleId !== run.vehicle_id ? await prisma.vehicle.findFirst({ where: { id: formVehicleId, organization_id: orgId } }) : run.vehicle;
        if ((formDriverId && !activeDriver) || (formVehicleId && !activeVehicle)) throw new Error("Chauffeur ou véhicule introuvable dans votre société.");
 
-       const direct_delivered = Math.max(0, final_packages_loaded - final_packages_advised_direct - final_packages_returned);
+       // BUG CORRIGE : cette action recalculait le CA a partir de
+       //   chargés - avisés_directs - retours
+       // alors qu'elle ENREGISTRAIT packages_delivered = la valeur saisie par
+       // l'utilisateur. Des que l'un bougeait sans l'autre, la ligne stockee et son CA
+       // ne correspondaient plus. Le diagnostic du 20/12/2026 a retrouve 40 tournees
+       // dans ce cas (avril 2026, -313,50 EUR de CA sous-estime).
+       //
+       // Le CA part desormais du MEME nombre que celui qui sera enregistre, et la
+       // convention est celle de la cloture : packages_delivered = livres DIRECTS.
+       const direct_delivered = Math.max(0, final_packages_delivered);
        const relay_delivered = Math.max(0, final_packages_relay - final_packages_advised_relay);
+
+       // Garde-fou de coherence : sur les donnees reelles, livres + avises + retours = charges.
+       // On ne bloque pas la saisie (un cas particulier est toujours possible), on la signale.
+       ecartSaisie = final_packages_loaded > 0
+         ? final_packages_loaded - (direct_delivered + final_packages_advised_direct + final_packages_returned)
+         : 0;
 
        const revenue_calculated = computeRunRevenue({ rate_card: { base_daily_flat: base_flat, unit_price_stop: price_stop, unit_price_package: price_parcel, bonus_relay_point: bonus_relay }, packages_delivered: direct_delivered, packages_relay: relay_delivered, packages_advised_relay: 0, stops_completed: final_collected });
 
@@ -3658,7 +3684,16 @@ export async function updateRun(formData: FormData) {
     revalidatePath("/dispatch/dashboard");
     revalidatePath("/dispatch/runs");
     revalidatePath("/dispatch/hr");
-    
+
+    // Signale, sans bloquer, une saisie qui ne respecte pas l'invariant constate sur
+    // les donnees reelles : livres + avises + retours = charges.
+    if (final_status === 'completed' && ecartSaisie !== 0) {
+      return {
+        success: true,
+        warning: `Vérifiez la saisie : ${final_packages_loaded} colis chargés, mais ${final_packages_delivered} livrés + ${final_packages_advised_direct} avisés + ${final_packages_returned} retours = ${final_packages_delivered + final_packages_advised_direct + final_packages_returned}. Écart de ${Math.abs(ecartSaisie)} colis.`,
+      };
+    }
+
     return { success: true };
   } catch (error: any) {
     console.error("Erreur updateRun:", error);

@@ -1,0 +1,118 @@
+==============================================================================
+  DIAGNOSTIC DES CHIFFRES PGM — LECTURE SEULE, AUCUNE MODIFICATION
+  20/12/2026 18:49:52
+==============================================================================
+
+6 espace(s) client en base.
+
+------------------------------------------------------------------------------
+  1. CHIFFRE D'AFFAIRES : stocke vs recalcule
+------------------------------------------------------------------------------
+2551 tournee(s) cloturee(s) analysee(s).
+
+  40 tournee(s) avec un CA incoherent.
+  Ecart cumule : -313,50 € (CA SOUS-ESTIME)
+
+  Les 20 plus gros ecarts :
+  DATE        TOURNEE               STOCKE     ATTENDU       ECART
+  21/04/2026  05b12853            215,70 €    251,70 €    -36,00 €
+  15/04/2026  856eb62f            206,40 €    233,40 €    -27,00 €
+  14/04/2026  ed9aed63            147,30 €    171,30 €    -24,00 €
+  18/04/2026  30a4d91c            193,80 €    210,30 €    -16,50 €
+  16/04/2026  55d3c576            213,30 €    229,80 €    -16,50 €
+  17/04/2026  514d5541            163,50 €    178,50 €    -15,00 €
+  15/04/2026  4cf7a9d3            173,70 €    187,20 €    -13,50 €
+  20/04/2026  181c64f0            170,40 €    182,40 €    -12,00 €
+  15/04/2026  cb134399            195,60 €    206,10 €    -10,50 €
+  16/04/2026  701a4b49            177,60 €    186,60 €     -9,00 €
+  17/04/2026  5b85952e            156,30 €    165,30 €     -9,00 €
+  17/04/2026  b8425b32            193,80 €    202,80 €     -9,00 €
+  16/04/2026  6aa4b4e4            178,80 €    187,80 €     -9,00 €
+  14/04/2026  89851482            189,30 €    198,30 €     -9,00 €
+  22/04/2026  1926e97c            184,50 €    192,00 €     -7,50 €
+  21/04/2026  978f60aa            183,00 €    190,50 €     -7,50 €
+  18/04/2026  b5b98b51            181,50 €    189,00 €     -7,50 €
+  17/04/2026  7e21efed            199,50 €    207,00 €     -7,50 €
+  16/04/2026  07006f12            180,00 €    187,50 €     -7,50 €
+  06/05/2026  d5be9311            176,70 €    182,70 €     -6,00 €
+
+  Cause probable : la tournee a ete MODIFIEE apres sa cloture. Le formulaire
+  d'edition recalcule le CA avec une formule differente de celle de la cloture,
+  et enregistre un nombre de colis qui ne correspond pas a celui qu'il a utilise.
+
+------------------------------------------------------------------------------
+  2. COUT CHAUFFEUR : montant mensuel saisi dans le champ journalier ?
+------------------------------------------------------------------------------
+18 chauffeur(s) actif(s).
+
+  OK — aucun cout journalier au-dessus de 500 €.
+
+------------------------------------------------------------------------------
+  3. CARBURANT : compte deux fois, ou pas du tout ?
+------------------------------------------------------------------------------
+18 vehicule(s) actif(s).
+
+  OK — aucun cout kilometrique au-dessus de 0,15 €/km.
+
+  1502 tournee(s) avec des kilometres mais AUCUN carburant saisi
+  (315 923 km au total). A 0,23 €/km, cela represente
+  environ 72 662,29 € de carburant absent des couts — donc de marge surestimee.
+
+------------------------------------------------------------------------------
+  4. SAISIES IMPOSSIBLES
+------------------------------------------------------------------------------
+
+  503 tournee(s) livrent PLUS de colis qu'elles n'en ont charges :
+      - 19/12/2026 e72a74b9 : charges 48, livres 46 + relais 7
+      - 17/12/2026 52cc6818 : charges 132, livres 127 + relais 27
+      - 16/12/2026 9b6628d6 : charges 52, livres 45 + relais 17
+      - 16/12/2026 47cdd073 : charges 123, livres 119 + relais 24
+      - 15/12/2026 193ee1f9 : charges 135, livres 131 + relais 27
+      - 14/12/2026 e6f56fc7 : charges 100, livres 99 + relais 12
+      - 14/12/2026 7163ff70 : charges 145, livres 139 + relais 10
+      - 12/12/2026 e7ab590e : charges 156, livres 149 + relais 11
+      - 12/12/2026 36a96225 : charges 124, livres 121 + relais 16
+      - 12/12/2026 ff53c0eb : charges 142, livres 134 + relais 9
+      Signe que les relais sont comptes en plus des directs au lieu d'en faire partie.
+
+------------------------------------------------------------------------------
+  5. FAITS BRUTS
+------------------------------------------------------------------------------
+
+  Tournees ou livres > charges (sans compter les relais) : 19
+  Tournees ou livres + relais > charges                  : 503
+  -> si le 1er est ~0 et le 2e eleve, alors 'packages_relay' n'est PAS
+     un sous-ensemble de 'packages_loaded' : les deux flux sont distincts,
+     et il n'y a aucune incoherence de saisie.
+
+  Echantillon de 8 tournees recentes :
+  DATE          CHARGES   LIVRES   RELAIS   AVISES  RETOURS         CA
+  19/12/2026         54       54        0        0        0    81,00 €
+  19/12/2026        100       94        6        6        0   142,80 €
+  19/12/2026        188      186        0        2        0   279,00 €
+  19/12/2026        211      210        0        1        0   315,00 €
+  19/12/2026        127      115        5       12        0   174,00 €
+  19/12/2026        145      130        0       15        0   195,00 €
+  19/12/2026        108       91        3       17        0   137,40 €
+  19/12/2026         96       77       11       19        0   118,80 €
+
+  Tournees avec un cout carburant saisi : 842 / 2551
+  Total carburant enregistre sur les tournees : 72 001,79 €
+  Pleins enregistres (fuel_logs) : 845 — 31 992 L — 72 259,91 €
+
+  Cout kilometrique interne des vehicules actifs :
+      0.000 €/km  ->  18 vehicule(s)
+  -> a 0,000 €/km, ni le carburant ni l'usure ne sont comptes au kilometre.
+
+==============================================================================
+  SYNTHESE
+==============================================================================
+  CA incoherent ................ 40 tournee(s), -313,50 € d'ecart cumule
+  Cout journalier aberrant ..... 0 chauffeur(s)
+  Cout chauffeur a zero ........ 0 chauffeur(s)
+  Carburant possiblement double  0 vehicule(s)
+  Carburant manquant ........... 1502 tournee(s)
+  Saisies impossibles .......... 503 tournee(s)
+
+  Aucune donnee n'a ete modifiee.
+==============================================================================
