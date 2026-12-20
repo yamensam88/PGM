@@ -25,7 +25,7 @@ export default function ConfidentialitePage() {
         PGM est <strong>sous-traitant</strong> au sens de l&apos;article 28 du RGPD pour toutes
         les données qu&apos;une entreprise cliente saisit dans son espace, en particulier les
         données de ses salariés. L&apos;entreprise cliente en reste responsable de traitement :
-        c&apos;est elle qui definit les finalités, informe ses salariés et repond a leurs
+        c&apos;est elle qui définit les finalités, informe ses salariés et répond à leurs
         demandes. Les conditions de cette sous-traitance figurent dans le{" "}
         <a href="/sous-traitance">contrat de sous-traitance</a>.
       </p>
@@ -44,7 +44,7 @@ export default function ConfidentialitePage() {
           <tbody>
             <tr>
               <td>Compte client</td>
-              <td>Nom, prénom, identifiant, e-mail, entreprise, mot de passe (chiffre)</td>
+              <td>Nom, prénom, identifiant, e-mail, entreprise, mot de passe (chiffré)</td>
               <td>Exécution du contrat</td>
               <td>Durée du contrat + 3 ans</td>
             </tr>
@@ -92,12 +92,12 @@ export default function ConfidentialitePage() {
         aucune surveillance en temps réel des personnes, et ne procède à aucune prise de décision
         entièrement automatisée produisant des effets juridiques à l&apos;égard d&apos;une
         personne. Les indicateurs par chauffeur sont des indicateurs d&apos;activité destinés au
-        pilotage économique ; toute décision individuelle relevé de l&apos;employeur.
+        pilotage économique ; toute décision individuelle relève de l&apos;employeur.
       </p>
 
       <h2>3. Où sont hébergées les données</h2>
       <p>
-        La base de données est hebergee chez {HEBERGEUR_DONNEES.nom}, en {HEBERGEUR_DONNEES.region}.
+        La base de données est hébergée chez {HEBERGEUR_DONNEES.nom}, en {HEBERGEUR_DONNEES.region}.
         Les données d&apos;exploitation et de ressources humaines ne quittent pas l&apos;Union
         européenne.
       </p>
@@ -132,12 +132,12 @@ export default function ConfidentialitePage() {
 
       <h3>Fonctionnalités d&apos;analyse assistée par IA</h3>
       <p>
-        Les rapports d&apos;analyse sont rediges a l&apos;aide d&apos;un modele de langage tiers.
-        Avant tout envoi, les identites — noms, prenoms, adresses e-mail, numeros de téléphone,
-        identifiants techniques — sont remplacees par des jetons anonymes (&laquo; Chauffeur 1
-        &raquo;, &laquo; Client 2 &raquo;), puis retablies a reception dans l&apos;interface.{" "}
+        Les rapports d&apos;analyse sont rédigés à l&apos;aide d&apos;un modèle de langage tiers.
+        Avant tout envoi, les identités — noms, prénoms, adresses e-mail, numéros de téléphone,
+        identifiants techniques — sont remplacées par des jetons anonymes (&laquo; Chauffeur 1
+        &raquo;, &laquo; Client 2 &raquo;), puis rétablies à réception dans l&apos;interface.{" "}
         <strong>Aucune donnée personnelle n&apos;est transmise au fournisseur du modèle</strong> ;
-        seuls des indicateurs chiffres le sont. Les données transmises ne sont pas utilisées pour
+        seuls des indicateurs chiffrés le sont. Les données transmises ne sont pas utilisées pour
         entraîner le modèle.
       </p>
 
@@ -157,18 +157,18 @@ export default function ConfidentialitePage() {
 
       <h2>6. Cookies et mesure d&apos;audience</h2>
       <p>
-        PGM déposé uniquement les cookies strictement nécessaires au fonctionnement du service :
+        PGM dépose uniquement les cookies strictement nécessaires au fonctionnement du service :
         un cookie de session d&apos;authentification et un cookie de protection contre la
         falsification de requêtes. Ces cookies sont exempts de consentement (art. 82 de la loi
-        Informatique et Libertés). PGM n&apos;utilisé aucun cookie publicitaire ni aucun traceur
+        Informatique et Libertés). PGM n&apos;utilise aucun cookie publicitaire ni aucun traceur
         tiers.
       </p>
 
       <h2>7. Vos droits</h2>
       <p>
         Vous disposez des droits d&apos;accès, de rectification, d&apos;effacement, de limitation,
-        d&apos;opposition et de portabilité. Adressez votre demande a {CONTACT_DONNEES} ; une
-        reponse vous sera apportee dans un délai d&apos;un mois.
+        d&apos;opposition et de portabilité. Adressez votre demande à {CONTACT_DONNEES} ; une
+        réponse vous sera apportée dans un délai d&apos;un mois.
       </p>
       <p>
         <strong>Salariés d&apos;une entreprise cliente :</strong> adressez votre demande à votre

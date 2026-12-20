@@ -62,7 +62,7 @@ export default function MentionsLegalesPage() {
       </p>
       <p>
         Les données saisies par un client dans son espace demeurent la propriété pleine et
-        entière de ce client. L&apos;éditeur ne s&apos;en réservé aucun droit d&apos;exploitation
+        entière de ce client. L&apos;éditeur ne s&apos;en réserve aucun droit d&apos;exploitation
         commerciale et ne les revend à aucun tiers.
       </p>
 
@@ -78,10 +78,10 @@ export default function MentionsLegalesPage() {
 
       <h2>Signalement d&apos;un contenu ou d&apos;une faille</h2>
       <p>
-        Tout signalement, y compris la declaration responsable d&apos;une vulnerabilite de
-        sécurité, peut etre adresse a {EDITEUR.email}. L&apos;éditeur s&apos;engage a en accuser
-        reception et a ne pas engager de poursuites a l&apos;encontre d&apos;un signalement de
-        bonne foi n&apos;ayant entraine ni exfiltration ni alteration de données.
+        Tout signalement, y compris la déclaration responsable d&apos;une vulnérabilité de
+        sécurité, peut être adressé à {EDITEUR.email}. L&apos;éditeur s&apos;engage à en accuser
+        réception et à ne pas engager de poursuites à l&apos;encontre d&apos;un signalement de
+        bonne foi n&apos;ayant entraîné ni exfiltration ni altération de données.
       </p>
     </>
   );

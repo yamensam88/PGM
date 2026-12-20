@@ -26,7 +26,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
         </nav>
 
         <p className="mt-6 text-xs text-slate-400">
-          Dernière mise a jour : {new Date(LEGAL_LAST_UPDATED).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
+          Dernière mise à jour : {new Date(LEGAL_LAST_UPDATED).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
         </p>
       </main>
 

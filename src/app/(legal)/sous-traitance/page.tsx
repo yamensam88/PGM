@@ -11,15 +11,15 @@ export default function SousTraitancePage() {
     <>
       <h1>Contrat de sous-traitance</h1>
       <p className="lede">
-        Accord de traitement des données a caractère personnel conclu en application de
+        Accord de traitement des données à caractère personnel conclu en application de
         l&apos;article 28 du Règlement (UE) 2016/679, entre {EDITEUR.denomination}{" "}
         (&laquo; le Sous-traitant &raquo;) et l&apos;entreprise cliente (&laquo; le Responsable de
-        traitement &raquo;). Il fait partie integrante des conditions générales.
+        traitement &raquo;). Il fait partie intégrante des conditions générales.
       </p>
 
       <h2>1. Objet et répartition des rôles</h2>
       <p>
-        Le Responsable de traitement déterminé les finalités et les moyens du traitement des
+        Le Responsable de traitement détermine les finalités et les moyens du traitement des
         données de ses salariés et de son activité. Le Sous-traitant les traite exclusivement pour
         le compte du Responsable de traitement, aux fins de fourniture du service PGM, et
         uniquement sur instruction documentée de celui-ci — la souscription et l&apos;usage du
@@ -95,8 +95,8 @@ export default function SousTraitancePage() {
 
       <h2>4. Sous-traitants ultérieurs</h2>
       <p>
-        Le Responsable de traitement autorisé de manière générale le recours aux sous-traitants
-        ultérieurs listes ci-dessous. Toute adjonction ou remplacement est notifié au moins trente
+        Le Responsable de traitement autorise de manière générale le recours aux sous-traitants
+        ultérieurs listés ci-dessous. Toute adjonction ou remplacement est notifié au moins trente
         (30) jours à l&apos;avance ; le Responsable de traitement peut s&apos;y opposer pour un
         motif légitime et, en cas de désaccord persistant, résilier sans frais.
       </p>
@@ -160,8 +160,8 @@ export default function SousTraitancePage() {
 
       <h2>8. Sort des données en fin de contrat</h2>
       <p>
-        A la fin de la prestation, le Responsable de traitement dispose de trente (30) jours pour
-        exporter ses données dans un format structure et lisible par machine. A l&apos;expiration
+        À la fin de la prestation, le Responsable de traitement dispose de trente (30) jours pour
+        exporter ses données dans un format structuré et lisible par machine. À l&apos;expiration
         de ce délai, le Sous-traitant supprime les données ainsi que les copies existantes, sauf
         obligation légale de conservation, et en atteste sur demande.
       </p>
