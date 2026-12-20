@@ -292,11 +292,6 @@ export async function createEmployee(formData: FormData) {
     const globalMonthlyCost = monthlyCostStr ? Number(monthlyCostStr) : null;
 
     const monthlyNetSalary = monthlyNetSalaryStr ? Number(monthlyNetSalaryStr) : null;
-    const grossSalaryStr = formData.get("monthlyGrossSalary") as string | null;
-    const monthlyGrossSalary = grossSalaryStr && grossSalaryStr.trim() !== "" ? Number(grossSalaryStr) : null;
-    if (monthlyGrossSalary !== null && (isNaN(monthlyGrossSalary) || monthlyGrossSalary < 0)) {
-      throw new Error("Salaire brut invalide.");
-    }
 
     const hireDate = new Date(hireDateStr);
 
@@ -370,7 +365,6 @@ export async function createEmployee(formData: FormData) {
         daily_base_cost: dailyCost,
         hourly_cost: globalMonthlyCost,
         monthly_net_salary: monthlyNetSalary,
-        monthly_gross_salary: monthlyGrossSalary,
         paid_leave_balance: paidLeaveBalanceStr ? Number(paidLeaveBalanceStr) : 0,
         paid_leave_reference_date: paidLeaveReferenceDateStr ? new Date(paidLeaveReferenceDateStr) : null,
         justified_absences: justifiedAbsencesStr ? Number(justifiedAbsencesStr) : 0,
@@ -740,19 +734,9 @@ export async function updateDriverNetSalary(formData: FormData) {
        throw new Error("Salaire net invalide.");
     }
 
-    // Le BRUT est la base de toute retenue d'absence ; le net ne sert qu'a l'affichage.
-    const grossSalaryStr = formData.get("grossSalary") as string | null;
-    const grossSalary = grossSalaryStr && grossSalaryStr.trim() !== "" ? Number(grossSalaryStr) : null;
-    if (grossSalary !== null && (isNaN(grossSalary) || grossSalary < 0)) {
-       throw new Error("Salaire brut invalide.");
-    }
-    if (grossSalary !== null && netSalary !== null && netSalary > grossSalary) {
-       throw new Error("Le salaire net ne peut pas dépasser le salaire brut.");
-    }
-
     await prisma.driver.update({
        where: { id: driverId, organization_id: orgId },
-       data: { monthly_net_salary: netSalary, monthly_gross_salary: grossSalary } as any
+       data: { monthly_net_salary: netSalary } as any
     });
 
     revalidatePath("/dispatch/hr");
