@@ -21,21 +21,32 @@ interface CostBreakdownChartProps {
   totalMaintenanceCost?: number;
   totalDamageCost?: number;
   totalPenaltyCost?: number;
-  totalAbsenceCost?: number;
   totalBonusCost?: number;
   idleVehicleFixedCost?: number;
   idleDriverFixedCost?: number;
   periodAdminFixedCosts?: number;
 }
 
-const COLORS = ['#6366f1', '#8b5cf6', '#f43f5e', '#6366f1', '#10b981', '#0ea5e9', '#14b8a6'];
+// Une couleur distincte par poste. L'ancienne palette repetait #6366f1 en
+// positions 0 et 3 : « Carburant » et « Charges d'exploitation » sortaient de la
+// meme couleur, et la legende devenait illisible des que les deux etaient
+// presentes. Huit postes possibles, huit teintes separees.
+const COLORS = [
+  '#6366f1', // indigo
+  '#8b5cf6', // violet
+  '#0ea5e9', // ciel
+  '#f59e0b', // ambre
+  '#10b981', // emeraude
+  '#f43f5e', // rose
+  '#14b8a6', // turquoise
+  '#64748b', // ardoise
+];
 
 export function CostBreakdownChart({ 
   runs, 
   totalMaintenanceCost, 
   totalDamageCost,
   totalPenaltyCost,
-  totalAbsenceCost,
   totalBonusCost,
   idleVehicleFixedCost,
   idleDriverFixedCost,
@@ -62,10 +73,13 @@ export function CostBreakdownChart({
 
     if (total === 0) return [];
 
-    const data = [
-      { name: 'Carburant', value: Number(fuelCost.toFixed(2)) }
-    ];
+    // Un poste a zero ne doit pas apparaitre : il produisait une entree de legende
+    // sans part correspondante sur le graphique.
+    const data: Array<{ name: string; value: number }> = [];
 
+    if (fuelCost > 0) {
+      data.push({ name: 'Carburant', value: Number(fuelCost.toFixed(2)) });
+    }
     if (driverTotal > 0) {
       data.push({ name: 'Chauffeurs (Base+Var)', value: Number(driverTotal.toFixed(2)) });
     }
@@ -90,11 +104,11 @@ export function CostBreakdownChart({
     }
 
     return data;
-  }, [runs, totalMaintenanceCost, totalDamageCost, totalPenaltyCost, totalAbsenceCost, totalBonusCost, idleVehicleFixedCost, idleDriverFixedCost, periodAdminFixedCosts]);
+  }, [runs, totalMaintenanceCost, totalDamageCost, totalPenaltyCost, totalBonusCost, idleVehicleFixedCost, idleDriverFixedCost, periodAdminFixedCosts]);
 
   if (chartData.length === 0) {
     return (
-      <div className="h-[250px] w-full flex items-center justify-center text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+      <div className="h-full w-full flex items-center justify-center text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
         Pas de frais associés.
       </div>
     );
@@ -125,7 +139,7 @@ export function CostBreakdownChart({
   };
 
   return (
-    <div className="h-[250px] w-full mt-2">
+    <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie

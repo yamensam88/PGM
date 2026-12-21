@@ -599,11 +599,18 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   const synthesisMap: Record<string, any> = {};
   
   completedRuns.forEach(r => {
-    if (!r.driver_id || !r.driver) return;
-    const did = r.driver_id;
+    // Une tournee sans chauffeur rattache etait purement ignoree : le classement
+    // ne totalisait alors pas la meme chose que le tableau de bord, sans que rien
+    // ne le signale. Elle est desormais regroupee sous une ligne explicite.
+    const did = r.driver_id || "__sans_chauffeur__";
     if (!synthesisMap[did]) {
       synthesisMap[did] = {
-        driver: r.driver,
+        driver: r.driver || {
+          id: "__sans_chauffeur__",
+          first_name: "Tournées",
+          last_name: "sans chauffeur rattaché",
+          status: "orphan",
+        },
         runs_count: 0,
         packages_loaded: 0,
         packages_delivered: 0,
@@ -1024,7 +1031,6 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
                   totalMaintenanceCost={totalMaintenanceCost} 
                   totalDamageCost={totalDamageCost}
                   totalPenaltyCost={totalPenaltyCost}
-                  totalAbsenceCost={totalAbsenceCost}
                   totalBonusCost={totalBonusCost}
                   idleVehicleFixedCost={idleVehicleFixedCost}
                   idleDriverFixedCost={totalIdleDriverCost}

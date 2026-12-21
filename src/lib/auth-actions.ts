@@ -8,51 +8,91 @@ import { assertStrongPassword } from "@/lib/password";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-export async function requestPasswordReset(formData: FormData) {
-  try {
-    const email = formData.get("email") as string;
-    if (!email) throw new Error("Adresse e-mail requise.");
+/**
+ * Un identifiant ressemble-t-il a une adresse e-mail exploitable ?
+ *
+ * La colonne `email` de la table users sert d'IDENTIFIANT DE CONNEXION. Sur cette
+ * base, 17 comptes sur 31 y portent un nom d'utilisateur (« sami », « fuentes.pgm »)
+ * et non une adresse. Pour ceux-la, l'ancien code posait un jeton, appelait Resend
+ * avec une destination invalide, puis annoncait « un e-mail a ete envoye ».
+ * L'utilisateur attendait un message qui ne partirait jamais.
+ */
+function looksLikeEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((value || "").trim());
+}
 
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-       // Avoid leaking if user exists. Just return success silently.
-       return { success: true }; 
+export type PasswordResetOutcome =
+  /** Un e-mail est parti (ou le compte n'existe pas : meme reponse, pour ne pas reveler lequel). */
+  | "sent_or_unknown"
+  /** Le compte existe mais son identifiant n'est pas une adresse : seul un responsable peut agir. */
+  | "no_email"
+  /** L'envoi a echoue cote serveur. */
+  | "send_failed";
+
+export async function requestPasswordReset(
+  formData: FormData
+): Promise<{ success: boolean; outcome?: PasswordResetOutcome; error?: string }> {
+  try {
+    const identifier = ((formData.get("email") as string) || "").trim();
+    if (!identifier) throw new Error("Identifiant requis.");
+
+    const user = await prisma.user.findUnique({ where: { email: identifier } });
+
+    // Compte inconnu : meme reponse qu'un envoi reussi, pour ne pas reveler
+    // quels identifiants existent.
+    if (!user) return { success: true, outcome: "sent_or_unknown" };
+
+    if (!looksLikeEmail(user.email)) {
+      return { success: true, outcome: "no_email" };
     }
 
-    const resetToken = crypto.randomBytes(32).toString('hex');
-    const resetTokenExpires = new Date(Date.now() + 3600 * 1000); // 1 hour
+    const resetToken = crypto.randomBytes(32).toString("hex");
+    const resetTokenExpires = new Date(Date.now() + 3600 * 1000); // 1 heure
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { reset_token: resetToken, reset_token_expires: resetTokenExpires }
+      data: { reset_token: resetToken, reset_token_expires: resetTokenExpires },
     });
 
-    // Default to app domain or localhost
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || 'http://localhost:3000';
-    const baseUrl = appUrl.endsWith('/') ? appUrl.slice(0, -1) : appUrl;
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000";
+    const baseUrl = appUrl.endsWith("/") ? appUrl.slice(0, -1) : appUrl;
     const resetLink = `${baseUrl}/reset-password?token=${resetToken}`;
 
-    await resend.emails.send({
-      from: 'TransportOS <onboarding@resend.dev>',
-      to: email, // Note: with free Resend account, you can only send to your verified domain or registered email address.
-      subject: 'Réinitialisation de votre mot de passe',
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-           <h2 style="color: #333;">Réinitialisation de mot de passe</h2>
-           <p>Bonjour ${user.first_name || 'utilisateur'},</p>
-           <p>Vous avez demandé à réinitialiser le mot de passe de votre compte TransportOS.</p>
-           <p>Cliquez sur le bouton ci-dessous pour configurer un nouveau mot de passe :</p>
-           <a href="${resetLink}" style="display: inline-block; padding: 12px 24px; background-color: #4f46e5; color: white; text-decoration: none; border-radius: 6px; margin: 20px 0; font-weight: bold;">Réinitialiser mon mot de passe</a>
-           <p>Ce lien de sécurité expirera dans une heure.</p>
-           <p style="color: #666; font-size: 13px;">Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail. Votre mot de passe actuel restera inchangé.</p>
-        </div>
-      `
-    });
+    // Expediteur : tant que RESEND_FROM n'est pas renseigne avec un domaine verifie,
+    // Resend n'accepte que l'adresse de bac a sable, qui ne distribue qu'au titulaire
+    // du compte Resend. Aucun client ne recevra donc son lien.
+    const from = process.env.RESEND_FROM || "PGM <onboarding@resend.dev>";
 
-    return { success: true };
+    try {
+      const sent = await resend.emails.send({
+        from,
+        to: user.email,
+        subject: "Réinitialisation de votre mot de passe PGM",
+        html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+           <h2 style="color: #171a1f;">Réinitialisation de mot de passe</h2>
+           <p>Bonjour ${user.first_name || "utilisateur"},</p>
+           <p>Vous avez demandé à réinitialiser le mot de passe de votre compte PGM.</p>
+           <p>Cliquez sur le bouton ci-dessous pour en choisir un nouveau :</p>
+           <a href="${resetLink}" style="display: inline-block; padding: 12px 24px; background-color: #4f46e5; color: white; text-decoration: none; border-radius: 6px; margin: 20px 0; font-weight: bold;">Réinitialiser mon mot de passe</a>
+           <p>Ce lien expire dans une heure.</p>
+           <p style="color: #666; font-size: 13px;">Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe actuel reste inchangé.</p>
+        </div>
+      `,
+      });
+      if ((sent as any)?.error) {
+        console.error("Resend a refuse l'envoi :", (sent as any).error);
+        return { success: false, outcome: "send_failed" };
+      }
+    } catch (sendErr) {
+      console.error("Echec d'envoi du lien de reinitialisation :", sendErr);
+      return { success: false, outcome: "send_failed" };
+    }
+
+    return { success: true, outcome: "sent_or_unknown" };
   } catch (err: any) {
     console.error("Erreur requestPasswordReset:", err);
-    return { success: false, error: "Impossible d'envoyer l'e-mail pour le moment." };
+    return { success: false, outcome: "send_failed", error: "Impossible d'envoyer l'e-mail pour le moment." };
   }
 }
 

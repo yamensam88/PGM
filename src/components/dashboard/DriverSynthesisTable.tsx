@@ -16,7 +16,7 @@ import { RunsTable } from "@/components/dashboard/RunsTable";
 import { DriverHistoryDialog } from "@/components/dashboard/DriverHistoryDialog";
 
 type SynthesisRow = {
-  driver: { id: string; first_name: string; last_name: string };
+  driver: { id: string; first_name: string; last_name: string; status?: string | null };
   runs_count: number;
   packages_loaded: number;
   packages_delivered: number;
@@ -83,7 +83,17 @@ export function DriverSynthesisTable({ data }: { data: SynthesisRow[] }) {
                     {isExpanded ? <ChevronDown className="w-4 h-4 mx-auto text-indigo-500" /> : <ChevronRight className="w-4 h-4 mx-auto group-hover:text-indigo-500 transition-colors" />}
                   </TableCell>
                   <TableCell className="font-bold text-[13px] text-slate-800 px-4">
-                    {row.driver.first_name} {row.driver.last_name}
+                    <span className={row.driver.status && row.driver.status !== "active" ? "text-slate-500" : undefined}>
+                      {row.driver.first_name} {row.driver.last_name}
+                    </span>
+                    {row.driver.status && row.driver.status !== "active" && (
+                      <span
+                        className="ml-2 align-middle text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200 px-1.5 py-0.5 rounded"
+                        title="Ce chauffeur ne fait plus partie de l'effectif. Ses tournées de la période restent comptées : elles ont bien produit du chiffre d'affaires et des coûts."
+                      >
+                        Sorti de l&apos;effectif
+                      </span>
+                    )}
                   </TableCell>
                   
                   <TableCell className="text-center">

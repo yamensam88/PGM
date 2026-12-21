@@ -83,6 +83,34 @@ le statut de l'organisation passe bien à `active` dans le Super Admin.
 
 ---
 
+## 2 bis. E-mails — **aucun message ne part aujourd'hui**
+
+Le service d'envoi utilise l'adresse de bac à sable de Resend
+(`onboarding@resend.dev`), qui ne distribue qu'au titulaire du compte Resend.
+Autrement dit : **aucun de vos clients ne reçoit son lien de réinitialisation**,
+même ceux dont l'identifiant est une vraie adresse.
+
+Pour que les e-mails partent :
+
+1. Vérifiez un domaine dans Resend (celui que vous utiliserez pour PGM).
+2. Ajoutez sur Vercel :
+
+```
+RESEND_FROM=PGM <ne-pas-repondre@votre-domaine.fr>
+```
+
+Tant que cette variable est absente, l'application le dit honnêtement à
+l'utilisateur au lieu d'afficher « e-mail envoyé ».
+
+**Et surtout** : sur votre base, **17 comptes sur 31** ont pour identifiant un nom
+d'utilisateur (`sami`, `fuentes.pgm`) et non une adresse. Pour ceux-là, aucun
+e-mail n'est possible : l'écran « Mot de passe oublié » les renvoie désormais vers
+Paramètres → Utilisateurs, où la Direction peut leur attribuer un mot de passe
+provisoire. À terme, il faudra séparer l'identifiant de connexion de l'adresse de
+contact.
+
+---
+
 ## 3. Corriger vos données de démonstration — **avant toute démo**
 
 - Votre organisation porte `tax_id = FR123456789`, un numéro de TVA **fictif**, affiché sur

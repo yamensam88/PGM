@@ -5,19 +5,19 @@ import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AlertCircle, ArrowLeft, CheckCircle2 } from "lucide-react";
-import { requestPasswordReset } from "@/lib/auth-actions";
+import { requestPasswordReset, type PasswordResetOutcome } from "@/lib/auth-actions";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
+  const [outcome, setOutcome] = useState<PasswordResetOutcome | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError("");
-    setSuccess(false);
+    setOutcome(null);
 
     try {
       const formData = new FormData();
@@ -26,7 +26,11 @@ export default function ForgotPasswordPage() {
       const res = await requestPasswordReset(formData);
       
       if (res.success) {
-        setSuccess(true);
+        setOutcome(res.outcome ?? "sent_or_unknown");
+      } else if (res.outcome === "send_failed") {
+        setError(
+          "L'envoi a échoué. Le service de messagerie n'a pas accepté le message — prévenez votre responsable d'exploitation."
+        );
       } else {
         setError(res.error || "Une erreur est survenue.");
       }
@@ -54,7 +58,8 @@ export default function ForgotPasswordPage() {
             Mot de passe oublié
           </h2>
           <p className="mt-2 text-sm text-slate-500 text-center max-w-xs">
-            Entrez votre adresse e-mail pour recevoir un lien de réinitialisation sécurisé.
+            Entrez votre identifiant de connexion. Si c&apos;est une adresse e-mail, vous
+            recevrez un lien sécurisé.
           </p>
         </div>
       </div>
@@ -62,14 +67,39 @@ export default function ForgotPasswordPage() {
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-6 shadow-sm border border-zinc-100 sm:rounded-xl sm:px-10">
           
-          {success ? (
+          {outcome === "no_email" ? (
+            /*
+              Cas majoritaire sur cette base : l'identifiant de connexion n'est pas
+              une adresse e-mail. Annoncer « e-mail envoyé » serait un mensonge, et
+              l'utilisateur attendrait un message qui ne partirait jamais.
+            */
+            <div className="text-center space-y-4">
+               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-100">
+                  <AlertCircle className="h-8 w-8 text-amber-600" />
+               </div>
+               <h3 className="text-lg font-bold text-slate-900">Aucun e-mail rattaché à ce compte</h3>
+               <p className="text-sm text-slate-500">
+                  Votre identifiant <strong>{email}</strong> n&apos;est pas une adresse e-mail :
+                  aucun lien ne peut vous être envoyé.
+               </p>
+               <p className="text-sm text-slate-500 mb-6">
+                  Demandez à votre responsable d&apos;exploitation de réinitialiser votre mot
+                  de passe depuis <strong>Paramètres → Utilisateurs</strong>. Il vous
+                  communiquera un mot de passe provisoire, à changer dès votre connexion.
+               </p>
+               <Link href="/login" className="mt-4 w-full inline-flex justify-center items-center h-12 border border-slate-300 rounded-lg shadow-sm text-[15px] font-bold text-slate-700 bg-white hover:bg-slate-50 transition-colors">
+                 Retour à la connexion
+               </Link>
+            </div>
+          ) : outcome === "sent_or_unknown" ? (
             <div className="text-center space-y-4">
                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
                   <CheckCircle2 className="h-8 w-8 text-green-600" />
                </div>
                <h3 className="text-lg font-bold text-slate-900">E-mail envoyé</h3>
                <p className="text-sm text-slate-500 mb-6">
-                  Si le compte existe, un e-mail contenant les instructions a été envoyé à <strong>{email}</strong>.
+                  Si un compte correspond à <strong>{email}</strong> et qu&apos;une adresse
+                  e-mail y est rattachée, un lien vient d&apos;être envoyé. Il expire dans une heure.
                </p>
                <Link href="/login" className="mt-4 w-full inline-flex justify-center items-center h-12 border border-slate-300 rounded-lg shadow-sm text-[15px] font-bold text-slate-700 bg-white hover:bg-slate-50 transition-colors">
                  Retour à la connexion
@@ -78,13 +108,13 @@ export default function ForgotPasswordPage() {
           ) : (
             <form className="space-y-6" onSubmit={handleSubmit}>
               <div className="space-y-1.5">
-                <Label htmlFor="email" className="text-[15px] font-semibold text-[#334155]">Adresse e-mail</Label>
+                <Label htmlFor="email" className="text-[15px] font-semibold text-[#334155]">Identifiant de connexion</Label>
                 <div className="relative">
                   <Input
                     id="email"
                     name="email"
-                    type="email"
-                    autoComplete="email"
+                    type="text"
+                    autoComplete="username"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
