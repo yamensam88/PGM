@@ -139,7 +139,7 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
       why: "Sans véhicule actif, aucune tournée ne peut être rattachée à un coût de flotte.",
       status: activeVehicles.length > 0 ? "ok" : "manquant",
       detail: `${activeVehicles.length} véhicule${activeVehicles.length > 1 ? "s" : ""} actif${activeVehicles.length > 1 ? "s" : ""}`,
-      href: "/dispatch/runs",
+      href: "/dispatch/runs?tab=vehicles",
       weight: 1,
       distortsMargin: true,
     },
@@ -149,7 +149,7 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
       why: "Sur la fiche de chaque véhicule : loyer ou mensualité, et assurance. À ne pas confondre avec vos charges d'exploitation globales, qui se saisissent dans Paramètres. Ces montants sont absorbés chaque jour ouvré, que le véhicule roule ou non.",
       status: part(vehiclesWithFixed.length, activeVehicles.length),
       detail: `${vehiclesWithFixed.length} sur ${activeVehicles.length}${nameThem(vehiclesMissingFixed)}`,
-      href: "/dispatch/runs",
+      href: "/dispatch/runs?tab=vehicles",
       weight: 1.5,
       distortsMargin: true,
     },
@@ -165,7 +165,7 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
         ownedVehicles.length === 0
           ? "sans objet — flotte en location"
           : `${vehiclesWithWear.length} sur ${ownedVehicles.length} en propriété`,
-      href: "/dispatch/runs",
+      href: "/dispatch/runs?tab=vehicles",
       weight: ownedVehicles.length === 0 ? 0.01 : 1.5,
       distortsMargin: ownedVehicles.length > 0,
     },
@@ -181,7 +181,7 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
         rentedVehicles.length === 0
           ? "sans objet — aucun véhicule loué"
           : `${rentedWithLimit.length} sur ${rentedVehicles.length} loué${rentedVehicles.length > 1 ? "s" : ""}${nameThem(rentedMissingLimit)}`,
-      href: "/dispatch/runs",
+      href: "/dispatch/runs?tab=vehicles",
       weight: rentedVehicles.length === 0 ? 0.01 : 1,
       distortsMargin: rentedMissingLimit.length > 0,
     },
@@ -211,7 +211,7 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
       why: "Chaque tournée se rattache à un client : c'est lui qui porte la grille tarifaire.",
       status: input.clientsCount > 0 ? "ok" : "manquant",
       detail: `${input.clientsCount} client${input.clientsCount > 1 ? "s" : ""}`,
-      href: "/dispatch/settings",
+      href: "/dispatch/settings?tab=finances",
       weight: 1,
       distortsMargin: true,
     },
@@ -224,7 +224,7 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
         activeCards.length === 0
           ? "aucune grille"
           : `${cardsWithPrice.length} sur ${activeCards.length}`,
-      href: "/dispatch/settings",
+      href: "/dispatch/settings?tab=finances",
       weight: 2.5,
       distortsMargin: true,
     },
@@ -234,7 +234,7 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
       why: "Loyer des locaux, salaires du bureau, logiciels, honoraires — dans Paramètres, « Coûts d'Exploitation Globaux ». Ce sont elles qui séparent une marge de tournée d'un vrai résultat d'entreprise.",
       status: input.monthlyFixedCosts > 0 ? "ok" : "manquant",
       detail: input.monthlyFixedCosts > 0 ? `${Math.round(input.monthlyFixedCosts)} € / mois` : "non renseignées",
-      href: "/dispatch/settings",
+      href: "/dispatch/settings?tab=finances",
       weight: 1.5,
       distortsMargin: true,
     },
@@ -244,7 +244,7 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
       why: "Le calcul de marge démarre à la première tournée clôturée. Avant cela, le tableau de bord n'a rien à montrer.",
       status: input.completedRunsCount > 0 ? "ok" : "manquant",
       detail: `${input.completedRunsCount} tournée${input.completedRunsCount > 1 ? "s" : ""} clôturée${input.completedRunsCount > 1 ? "s" : ""}`,
-      href: "/dispatch/runs",
+      href: "/dispatch/runs?tab=runs",
       weight: 1,
       distortsMargin: false,
     },

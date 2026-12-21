@@ -39,9 +39,16 @@ import { VehicleMetricBox } from "@/components/dashboard/VehicleMetricBox";
 
 export const dynamic = 'force-dynamic';
 
-export default async function DispatchRunsPage({ searchParams }: { searchParams: Promise<{ filter?: string, from?: string, to?: string, date?: string }> }) {
+export default async function DispatchRunsPage({ searchParams }: { searchParams: Promise<{ filter?: string, from?: string, to?: string, date?: string, tab?: string }> }) {
   const session = await getServerSession(authOptions);
   const params = await searchParams;
+  // Onglet d'arrivee pilotable par l'URL : un bouton « Renseigner » qui parle
+  // des vehicules doit ouvrir la flotte, pas les tournees. Valeur inconnue
+  // ignoree, pour qu'un lien errone n'affiche jamais une page vide.
+  const RUNS_TABS = ["runs", "planning", "drivers", "vehicles"] as const;
+  const initialTab = RUNS_TABS.includes((params.tab || "") as (typeof RUNS_TABS)[number])
+    ? (params.tab as string)
+    : "runs";
   const filter = params?.filter;
   const fromParam = params?.from;
   const toParam = params?.to;
@@ -575,7 +582,7 @@ export default async function DispatchRunsPage({ searchParams }: { searchParams:
            );
         })()}
 
-        <Tabs defaultValue="runs" className="w-full">
+        <Tabs defaultValue={initialTab} className="w-full">
           <div className="w-full overflow-x-auto overflow-y-hidden scrollbar-hide py-1 mb-6 flex items-center">
             <TabsList className="w-max flex flex-nowrap justify-start bg-zinc-100/50 dark:bg-slate-800 border border-zinc-200/50 dark:border-slate-700 h-auto p-1.5">
               <TabsTrigger value="runs" className="text-[15px] sm:text-base px-4 sm:px-6 whitespace-nowrap">Tournées (Par Date)</TabsTrigger>

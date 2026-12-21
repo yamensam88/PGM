@@ -29,7 +29,16 @@ import { ChangePasswordForm } from "@/components/settings/ChangePasswordForm";
 
 export const dynamic = 'force-dynamic';
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ tab?: string }>;
+}) {
+  const sp = (await searchParams) || {};
+  const SETTINGS_TABS = ["general", "users", "finances", "social", "security"] as const;
+  const initialTab = SETTINGS_TABS.includes((sp.tab || "") as (typeof SETTINGS_TABS)[number])
+    ? (sp.tab as string)
+    : "general";
   const session = await getServerSession(authOptions);
 
   if (!session?.user?.organization_id) {
@@ -95,7 +104,7 @@ export default async function SettingsPage() {
           description="Gérez la configuration de votre organisation de transport."
         />
 
-        <Tabs defaultValue="general" className="w-full">
+        <Tabs defaultValue={initialTab} className="w-full">
           <TabsList className="grid w-full lg:w-[760px] grid-cols-5 mb-6 bg-zinc-100 dark:bg-white h-11">
             <TabsTrigger value="general" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">Général</TabsTrigger>
             <TabsTrigger value="users" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">Utilisateurs</TabsTrigger>

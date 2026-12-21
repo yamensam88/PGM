@@ -209,7 +209,7 @@ export default async function ControlePage() {
                     ) : null}
 
                     <Link
-                      href="/dispatch/runs"
+                      href="/dispatch/runs?tab=runs"
                       className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-indigo-600 hover:text-indigo-700"
                     >
                       Ouvrir les tournées

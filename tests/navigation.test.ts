@@ -15,7 +15,12 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const FILE = path.join(process.cwd(), "src", "components", "layout", "Sidebar.tsx");
+const ROOT = process.cwd();
+const readFileSync = fs.readFileSync;
+const existsSync = fs.existsSync;
+const join = path.join;
+
+const FILE = path.join(ROOT, "src", "components", "layout", "Sidebar.tsx");
 const src = fs.readFileSync(FILE, "utf8");
 
 let passed = 0;
@@ -73,6 +78,57 @@ check(
   "la mise en route reste ouverte pendant l'essai",
   /trialAlwaysOpen[\s\S]{0,200}\/dispatch\/mise-en-route/.test(src)
 );
+
+// ---------------------------------------------------------------------------
+// Les boutons « Renseigner » de la mise en route.
+// Signale le 21/12/2026 : ils renvoyaient tous vers /dispatch/runs, qui ouvre
+// l'onglet Tournees. Cliquer sur « renseigner le cout d'un vehicule »
+// atterrissait donc sur une liste de tournees, sans aucun champ a remplir.
+// ---------------------------------------------------------------------------
+{
+  const readiness = readFileSync(join(ROOT, "src/lib/readiness.ts"), "utf8");
+  const hrefs = [...readiness.matchAll(/href:\s*"([^"]+)"/g)].map((m) => m[1]);
+  check("les destinations de la mise en route ont ete lues", hrefs.length >= 10, String(hrefs.length));
+
+  // Chaque route visee doit exister sur le disque.
+  const missing = hrefs.filter((h) => {
+    const path = h.split("?")[0].replace(/^\//, "");
+    return !existsSync(join(ROOT, "src/app", path, "page.tsx"));
+  });
+  check("aucune destination ne mene vers une page inexistante", missing.length === 0, missing.join(", "));
+
+  // Les onglets cites doivent exister dans la page visee.
+  const TABS: Record<string, string[]> = {
+    "/dispatch/runs": ["runs", "planning", "drivers", "vehicles"],
+    "/dispatch/settings": ["general", "users", "finances", "social", "security"],
+  };
+  const badTab = hrefs.filter((h) => {
+    const [path, query] = h.split("?");
+    if (!query) return false;
+    const tab = new URLSearchParams(query).get("tab");
+    if (!tab) return false;
+    return !(TABS[path] || []).includes(tab);
+  });
+  check("aucun lien ne cite un onglet qui n'existe pas", badTab.length === 0, badTab.join(", "));
+
+  // Et les pages concernees doivent vraiment lire ce parametre.
+  for (const [page, file] of [
+    ["/dispatch/runs", "src/app/dispatch/runs/page.tsx"],
+    ["/dispatch/settings", "src/app/dispatch/settings/page.tsx"],
+  ] as const) {
+    if (!hrefs.some((h) => h.startsWith(page + "?tab="))) continue;
+    const src = readFileSync(join(ROOT, file), "utf8");
+    check(`${page} ouvre bien l'onglet demande par l'URL`,
+      src.includes("defaultValue={initialTab}"), "defaultValue fige");
+  }
+
+  // Les etapes qui parlent de vehicules doivent ouvrir la flotte.
+  const blocs = readiness.split(/\n      id: "/).slice(1);
+  const vehicule = blocs.filter((b) => /^(vehicules|cout-fixe-vehicule|usure-km|forfait-km)"/.test(b));
+  check("les 4 etapes vehicule sont presentes", vehicule.length === 4, String(vehicule.length));
+  const mauvais = vehicule.filter((b) => !/href: "\/dispatch\/runs\?tab=vehicles"/.test(b));
+  check("chaque etape vehicule ouvre l'onglet Flotte", mauvais.length === 0, String(mauvais.length));
+}
 
 console.log("");
 if (failures.length) {
