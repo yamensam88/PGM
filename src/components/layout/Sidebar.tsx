@@ -28,12 +28,12 @@ const navItems = [
 ];
 
 const allowedPaths: Record<string, string[]> = {
-  admin: ['/dispatch/dashboard', '/dispatch/runs', '/dispatch/hr', '/dispatch/retroactive', '/dispatch/tracking', '/dispatch/settings', '/dispatch/settings/billing', '/driver'],
-  owner: ['/dispatch/dashboard', '/dispatch/runs', '/dispatch/hr', '/dispatch/retroactive', '/dispatch/tracking', '/dispatch/direction', '/dispatch/settings', '/dispatch/settings/billing', '/super-admin', '/driver'],
+  admin: ['/dispatch/mise-en-route', '/dispatch/dashboard', '/dispatch/runs', '/dispatch/hr', '/dispatch/retroactive', '/dispatch/tracking', '/dispatch/settings', '/dispatch/settings/billing', '/driver'],
+  owner: ['/dispatch/mise-en-route', '/dispatch/dashboard', '/dispatch/runs', '/dispatch/hr', '/dispatch/retroactive', '/dispatch/tracking', '/dispatch/direction', '/dispatch/settings', '/dispatch/settings/billing', '/super-admin', '/driver'],
   dispatcher: ['/dispatch/runs', '/driver'],
   manager: ['/dispatch/runs', '/driver'],
   hr: ['/dispatch/hr'],
-  finance: ['/dispatch/dashboard', '/dispatch/retroactive'],
+  finance: ['/dispatch/mise-en-route', '/dispatch/dashboard', '/dispatch/retroactive'],
 };
 
 export function Sidebar({ userRole = 'dispatcher', isSuperAdmin = false, userPermissions = {}, planFeatures = [], isTrialing = false, isMasterOrg = false }: { userRole?: string, isSuperAdmin?: boolean, userPermissions?: any, planFeatures?: string[], isTrialing?: boolean, isMasterOrg?: boolean }) {
@@ -134,7 +134,11 @@ function SidebarContent({ userRole, isSuperAdmin, userPermissions = {}, planFeat
           }
 
           // Verrouillage : essai (tout sauf Direction / Exploitation / Abonnement) ou palier (fonctionnalite absente).
-          const trialLocked = isTrialing && item.href !== "/dispatch/dashboard" && item.href !== "/dispatch/runs" && item.href !== "/dispatch/settings/billing";
+          // La mise en route reste ouverte pendant l'essai : c'est exactement la
+          // periode ou un client en a besoin, et elle n'expose aucune donnee —
+          // seulement l'etat de remplissage de son propre espace.
+          const trialAlwaysOpen = ["/dispatch/dashboard", "/dispatch/runs", "/dispatch/settings/billing", "/dispatch/mise-en-route"];
+          const trialLocked = isTrialing && !trialAlwaysOpen.includes(item.href);
           const planLocked = !!reqFeat && !planFeatures.includes(reqFeat);
           const locked = trialLocked || planLocked;
 
