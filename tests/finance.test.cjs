@@ -14,7 +14,7 @@ const transpile = (src) =>
 // calendar.ts -> cjs
 fs.writeFileSync(path.join(TMP, "calendar.cjs"), transpile(fs.readFileSync("src/lib/calendar.ts", "utf8")));
 // finance.ts -> cjs (réécrit l'import alias vers le calendar transpilé)
-let finSrc = fs.readFileSync("src/lib/finance.ts", "utf8").replace('"@/lib/calendar"', `"${path.join(TMP, "calendar.cjs")}"`);
+let finSrc = fs.readFileSync("src/lib/finance.ts", "utf8").replace('"@/lib/calendar"', '"./calendar.cjs"');
 fs.writeFileSync(path.join(TMP, "finance.cjs"), transpile(finSrc));
 
 const F = require(path.join(TMP, "finance.cjs"));

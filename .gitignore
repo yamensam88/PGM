@@ -55,3 +55,6 @@ temp_git_log.txt
 tsc_errors.log
 eslint_output.json
 pages_list.txt
+annulation-tournees-*.json
+sortie-tournees.txt
+correction-tournees-*.txt
