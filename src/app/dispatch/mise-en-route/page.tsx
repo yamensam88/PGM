@@ -32,8 +32,10 @@ export default async function MiseEnRoutePage() {
     prisma.vehicle.findMany({
       where: { organization_id: orgId },
       select: {
+        plate_number: true,
         status: true,
         ownership_type: true,
+        monthly_km_limit: true,
         internal_cost_per_km: true,
         fixed_monthly_cost: true,
         rental_monthly_cost: true,

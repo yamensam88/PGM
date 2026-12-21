@@ -39,6 +39,8 @@ export interface ReadinessStep {
 
 export interface ReadinessInput {
   vehicles: Array<{
+    /** Immatriculation, pour nommer le vehicule fautif au lieu d'un ratio. */
+    plate_number?: string | null;
     status?: string | null;
     /** "owned" ou "rented". Decide si l'usure au km est applicable. */
     ownership_type?: string | null;
@@ -46,6 +48,8 @@ export interface ReadinessInput {
     fixed_monthly_cost?: unknown;
     rental_monthly_cost?: unknown;
     insurance_monthly_cost?: unknown;
+    /** Forfait kilometrique mensuel du contrat de location. */
+    monthly_km_limit?: unknown;
   }>;
   drivers: Array<{
     status?: string | null;
@@ -109,6 +113,20 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
     (v) => n(v.fixed_monthly_cost) + n(v.rental_monthly_cost) + n(v.insurance_monthly_cost) > 0
   );
   const driversWithCost = activeDrivers.filter(driverHasCost);
+  const plate = (v: { plate_number?: string | null }) => (v.plate_number || "sans immatriculation").trim();
+  /** Nomme les fautifs plutot que de renvoyer un ratio a chercher soi-meme. */
+  const nameThem = (list: Array<{ plate_number?: string | null }>, max = 3) =>
+    list.length === 0
+      ? ""
+      : " — " +
+        list.slice(0, max).map(plate).join(", ") +
+        (list.length > max ? ` et ${list.length - max} autre${list.length - max > 1 ? "s" : ""}` : "");
+  const vehiclesMissingFixed = activeVehicles.filter((v) => !vehiclesWithFixed.includes(v));
+  // Un vehicule loue sans forfait km declare ne peut JAMAIS declencher de
+  // penalite de depassement : le surcout factur\u00e9 par le loueur reste invisible.
+  const rentedVehicles = activeVehicles.filter((v) => (v.ownership_type ?? "owned") === "rented");
+  const rentedWithLimit = rentedVehicles.filter((v) => n(v.monthly_km_limit) > 0);
+  const rentedMissingLimit = rentedVehicles.filter((v) => !rentedWithLimit.includes(v));
   const cardsWithPrice = activeCards.filter(rateCardHasPrice);
 
   const part = (done: number, total: number): StepStatus =>
@@ -130,7 +148,7 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
       label: "Renseigner le coût mensuel de chaque véhicule",
       why: "Sur la fiche de chaque véhicule : loyer ou mensualité, et assurance. À ne pas confondre avec vos charges d'exploitation globales, qui se saisissent dans Paramètres. Ces montants sont absorbés chaque jour ouvré, que le véhicule roule ou non.",
       status: part(vehiclesWithFixed.length, activeVehicles.length),
-      detail: `${vehiclesWithFixed.length} sur ${activeVehicles.length}`,
+      detail: `${vehiclesWithFixed.length} sur ${activeVehicles.length}${nameThem(vehiclesMissingFixed)}`,
       href: "/dispatch/runs",
       weight: 1.5,
       distortsMargin: true,
@@ -150,6 +168,22 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
       href: "/dispatch/runs",
       weight: ownedVehicles.length === 0 ? 0.01 : 1.5,
       distortsMargin: ownedVehicles.length > 0,
+    },
+    {
+      id: "forfait-km",
+      label: "Déclarer le forfait kilométrique de vos véhicules loués",
+      why:
+        rentedVehicles.length === 0
+          ? "Sans objet : vous n'avez aucun véhicule en location."
+          : "Sur la fiche du véhicule : le nombre de km inclus par mois dans le contrat, et le prix du km au-delà. Sans ce forfait, aucun dépassement ne peut être facturé dans vos marges — le surcoût du loueur arrive sur la facture sans jamais apparaître dans l'application.",
+      status: rentedVehicles.length === 0 ? "ok" : part(rentedWithLimit.length, rentedVehicles.length),
+      detail:
+        rentedVehicles.length === 0
+          ? "sans objet — aucun véhicule loué"
+          : `${rentedWithLimit.length} sur ${rentedVehicles.length} loué${rentedVehicles.length > 1 ? "s" : ""}${nameThem(rentedMissingLimit)}`,
+      href: "/dispatch/runs",
+      weight: rentedVehicles.length === 0 ? 0.01 : 1,
+      distortsMargin: rentedMissingLimit.length > 0,
     },
     {
       id: "chauffeurs",

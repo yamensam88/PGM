@@ -139,8 +139,8 @@ check("un vehicule sans statut est considere actif", (sale.steps.find((s) => s.i
 // le champ. Reclamer sa saisie reviendrait a demander l'impossible.
 const flotteLouee = computeReadiness({
   vehicles: [
-    { status: "active", ownership_type: "rented", internal_cost_per_km: 0, rental_monthly_cost: 450, insurance_monthly_cost: 90 },
-    { status: "active", ownership_type: "rented", internal_cost_per_km: 0, rental_monthly_cost: 500, insurance_monthly_cost: 95 },
+    { status: "active", ownership_type: "rented", internal_cost_per_km: 0, rental_monthly_cost: 450, insurance_monthly_cost: 90, monthly_km_limit: 3000 },
+    { status: "active", ownership_type: "rented", internal_cost_per_km: 0, rental_monthly_cost: 500, insurance_monthly_cost: 95, monthly_km_limit: 5000 },
   ],
   drivers: [{ status: "active", pay_mode: "daily", daily_base_cost: 150 }],
   clientsCount: 1,
@@ -168,6 +168,68 @@ const mixte = computeReadiness({
 const usureMixte = mixte.steps.find((s) => s.id === "usure-km")!;
 check("flotte mixte : seul le vehicule en propriete est reclame",
   usureMixte.status === "manquant" && (usureMixte.detail || "").includes("sur 1"), String(usureMixte.detail));
+
+// ---------------------------------------------------------------------------
+// Nommer le vehicule fautif, et le forfait kilometrique des vehicules loues.
+// Cas reel du 21/12/2026 : 18 vehicules loues, HD-204-EB sans cout ni forfait.
+// ---------------------------------------------------------------------------
+{
+  const flotte = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      plate_number: `AA-00${i}-AA`,
+      status: "active",
+      ownership_type: "rented",
+      rental_monthly_cost: 1007,
+      monthly_km_limit: 5000,
+    }));
+
+  const base = {
+    drivers: [{ status: "active", worker_type: "salarie", pay_mode: "daily", daily_base_cost: 120 }],
+    clientsCount: 1,
+    rateCards: [{ status: "active", unit_price_package: 1.5 }],
+    completedRunsCount: 2500,
+    monthlyFixedCosts: 18950,
+    subscriptionStatus: "active",
+  } as any;
+
+  const fautif = { plate_number: "HD-204-EB", status: "active", ownership_type: "rented", rental_monthly_cost: 0, monthly_km_limit: null };
+  const r = computeReadiness({ ...base, vehicles: [...flotte(17), fautif] });
+  const coutFixe = r.steps.find((s) => s.id === "cout-fixe-vehicule")!;
+  const forfait = r.steps.find((s) => s.id === "forfait-km")!;
+
+  check("le vehicule sans cout est nomme, pas seulement compte",
+    coutFixe.detail.includes("HD-204-EB"), coutFixe.detail);
+  check("le ratio reste affiche", coutFixe.detail.includes("17 sur 18"), coutFixe.detail);
+  check("l'etape cout fixe est incomplete", coutFixe.status === "incomplet", coutFixe.status);
+  check("le vehicule sans forfait km est nomme",
+    forfait.detail.includes("HD-204-EB"), forfait.detail);
+  check("l'absence de forfait km est signalee comme faussant la marge",
+    forfait.distortsMargin === true);
+
+  // Flotte complete : plus aucune alerte.
+  const ok = computeReadiness({ ...base, vehicles: flotte(18) });
+  const okForfait = ok.steps.find((s) => s.id === "forfait-km")!;
+  check("flotte complete : forfait km au vert", okForfait.status === "ok", okForfait.status);
+  check("flotte complete : aucun nom de vehicule affiche",
+    !okForfait.detail.includes("AA-"), okForfait.detail);
+
+  // Flotte en propriete : le forfait km est sans objet.
+  const propre = computeReadiness({
+    ...base,
+    vehicles: [{ plate_number: "BB-111-BB", status: "active", ownership_type: "owned", fixed_monthly_cost: 800, internal_cost_per_km: 0.07 }],
+  });
+  const sansObjet = propre.steps.find((s) => s.id === "forfait-km")!;
+  check("flotte en propriete : forfait km sans objet", sansObjet.status === "ok" && sansObjet.detail.includes("sans objet"), sansObjet.detail);
+  check("et sans objet ne fausse pas la marge", sansObjet.distortsMargin === false);
+
+  // Au-dela de 3 fautifs, on resume.
+  const quatre = computeReadiness({
+    ...base,
+    vehicles: [...flotte(14), ...["A", "B", "C", "D"].map((x) => ({ plate_number: `ZZ-00${x}-ZZ`, status: "active", ownership_type: "rented", rental_monthly_cost: 0, monthly_km_limit: 0 }))],
+  });
+  const d = quatre.steps.find((s) => s.id === "cout-fixe-vehicule")!.detail;
+  check("au-dela de 3 fautifs, la liste est resumee", d.includes("et 1 autre"), d);
+}
 
 console.log("");
 if (failures.length) {

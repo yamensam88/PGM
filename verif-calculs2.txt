@@ -1,45 +1,47 @@
-CHARGES FIXES ET CARBURANT — 2026-12-21T15:01:25.643Z
-======================================================================
+================================================================
+ LES CHARGES FIXES DES VEHICULES SONT-ELLES COMPTEES DEUX FOIS ?
+================================================================
 
-A. CHARGES FIXES : la somme des postes est-elle egale au total utilise ?
-   « PGM Europe »
-      cost_rent : 5000.00
-      cost_office_salaries : 10000.00
-      cost_admin_vehicles : 2000.00
-      cost_software : 350.00
-      cost_insurances : 200.00
-      cost_fees : 400.00
-      cost_others : 500.00
-      somme des postes      : 18450.00 EUR/mois
-      monthly_total_fixed_costs (UTILISE PAR LE CALCUL) : 18450.00 EUR/mois
-      ecart : 0.00 EUR/mois, soit 0.00 EUR/an
-      « vrais couts » du Cockpit Direction : 19000.00 EUR/mois (jeu SEPARE)
-      carburant : 2.30 EUR/L, 0.23 EUR/km
+--- 1. LES 7 POSTES SAISIS DANS PARAMETRES ---
+  Loyer du local                 5 000,00 EUR   (cost_rent)
+  Salaires administratifs       10 000,00 EUR   (cost_office_salaries)
+  Assurances                       200,00 EUR   (cost_insurances)
+  Vehicules administratifs       2 000,00 EUR   (cost_admin_vehicles)
+  Logiciels                        350,00 EUR   (cost_software)
+  Honoraires                       900,00 EUR   (cost_fees)
+  Autres                           500,00 EUR   (cost_others)
+  ---------------------------- --------------
+  SOMME                         18 950,00 EUR
+  monthly_total_fixed_costs     18 950,00 EUR
 
-   « ngba »
-      somme des postes      : 0.00 EUR/mois
-      monthly_total_fixed_costs (UTILISE PAR LE CALCUL) : 0.00 EUR/mois
-      ecart : 0.00 EUR/mois, soit 0.00 EUR/an
-      « vrais couts » du Cockpit Direction : non renseignes
-      carburant : 0.00 EUR/L, 0.00 EUR/km
+--- 2. LE COUT MENSUEL DE LA FLOTTE, DEJA IMPUTE AUX TOURNEES ---
+  Vehicules actifs : 18
+    9 vehicule(s) a 1 007,00 EUR/mois
+    8 vehicule(s) a 1 000,00 EUR/mois
+    1 vehicule(s) a 0,00 EUR/mois
+  TOTAL FLOTTE : 17 063,00 EUR/mois
+  >>> SANS COUT MENSUEL : HD-204-EB
+  >>> SANS FORFAIT KM (aucune penalite possible) : HD-204-EB
 
-   « alba »
-      somme des postes      : 0.00 EUR/mois
-      monthly_total_fixed_costs (UTILISE PAR LE CALCUL) : 0.00 EUR/mois
-      ecart : 0.00 EUR/mois, soit 0.00 EUR/an
-      « vrais couts » du Cockpit Direction : non renseignes
-      carburant : 0.00 EUR/L, 0.00 EUR/km
+--- 3. Y A-T-IL DOUBLON ? ---
+  Charges fixes administratives (Parametres) : 18 950,00 EUR
+  Cout flotte (impute tournee par tournee)   : 17 063,00 EUR
+  Les deux sont soustraits du meme resultat.
 
-B. CARBURANT : d'ou vient le cout ?
-   2555 tournees cloturees
-   dont 843 avec un cout carburant (33.0 %)
-   dont 843 avec des litres saisis
-   Total : 72048.76 EUR pour 31895 L et 523642 km
-   Prix moyen reel au litre : 2.259 EUR/L
-   Cout reel au km : 0.138 EUR/km
-   (a comparer au « cout estime carburant/km » saisi en Parametres)
-   Consommation moyenne : 6.09 L/100 km
-   1712 tournees portent un cout carburant NUL : leur marge du jour
-   est surestimee, et celle du jour du plein sous-estimee.
+  * Assurances = 200,00 EUR
+      (soit 1 % du cout flotte — a confirmer par vous)
+  * Vehicules administratifs = 2 000,00 EUR
+      (soit 12 % du cout flotte — a confirmer par vous)
+  * Autres = 500,00 EUR
+      (soit 3 % du cout flotte — a confirmer par vous)
 
-======================================================================
+  Si l'un de ces postes contient la LOCATION DES CAMIONS,
+  alors la flotte est payee deux fois dans le resultat,
+  et le deficit affiche est faux de ce montant chaque mois.
+
+--- 4. REPERES ---
+  Tournees terminees : 2555   cout vehicule cumule : 97 712,77 EUR
+  Base journaliere theorique : 673,63 EUR/jour pour toute la flotte
+  Charges admin proratisees  : 748,12 EUR/jour
+
+Fin.

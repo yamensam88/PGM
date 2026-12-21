@@ -1,66 +1,107 @@
-/** Charges fixes et carburant : ce qui est stocke contre ce qui est affiche. Lecture seule. */
+/**
+ * VERIF 3 : les charges fixes des vehicules sont-elles comptees DEUX FOIS ?
+ * Lecture seule. Ecrit verif-calculs2.txt.
+ */
+const { PrismaClient } = require("@prisma/client");
 const fs = require("fs");
-const out = []; const say = (s="") => { out.push(s); console.log(s); };
-const n = (v) => { const x = Number(v ?? 0); return Number.isFinite(x) ? x : 0; };
+const prisma = new PrismaClient();
+const L = [];
+const say = (s) => { L.push(s); console.log(s); };
+const eur = (n) => Number(n || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " EUR";
+
 (async () => {
-  const { PrismaClient } = require("@prisma/client");
-  const prisma = new PrismaClient();
-  const q = (s, ...p) => prisma.$queryRawUnsafe(s, ...p);
-  say("CHARGES FIXES ET CARBURANT — " + new Date().toISOString());
-  say("=".repeat(70));
+  const org = await prisma.organization.findFirst({ where: { name: { contains: "PGM" } } });
+  if (!org) { say("Organisation PGM introuvable."); return; }
+  const st = org.settings_json || {};
+  const orgId = org.id;
 
-  const POSTES = ["cost_rent","cost_office_salaries","cost_admin_vehicles","cost_software","cost_insurances","cost_fees","cost_others"];
+  say("================================================================");
+  say(" LES CHARGES FIXES DES VEHICULES SONT-ELLES COMPTEES DEUX FOIS ?");
+  say("================================================================");
+  say("");
 
-  say("\nA. CHARGES FIXES : la somme des postes est-elle egale au total utilise ?");
-  try {
-    const r = await q(`SELECT name, settings_json FROM organizations ORDER BY created_at LIMIT 3`);
-    for (const o of r) {
-      const js = o.settings_json || {};
-      const somme = POSTES.reduce((a,k)=>a+n(js[k]),0);
-      const total = n(js.monthly_total_fixed_costs);
-      say(`   « ${o.name} »`);
-      POSTES.forEach((k) => { if (n(js[k])) say(`      ${k} : ${n(js[k]).toFixed(2)}`); });
-      say(`      somme des postes      : ${somme.toFixed(2)} EUR/mois`);
-      say(`      monthly_total_fixed_costs (UTILISE PAR LE CALCUL) : ${total.toFixed(2)} EUR/mois`);
-      say(`      ecart : ${(total - somme).toFixed(2)} EUR/mois, soit ${((total-somme)*12).toFixed(2)} EUR/an`);
-      const rc = js.real_costs || {};
-      if (Object.keys(rc).length) {
-        const sr = POSTES.reduce((a,k)=>a+n(rc[k]),0);
-        say(`      « vrais couts » du Cockpit Direction : ${sr.toFixed(2)} EUR/mois (jeu SEPARE)`);
-      } else {
-        say(`      « vrais couts » du Cockpit Direction : non renseignes`);
-      }
-      say(`      carburant : ${n(js.fuel_price_per_liter).toFixed(2)} EUR/L, ${n(js.fuel_price_per_km).toFixed(2)} EUR/km`);
-      say("");
-    }
-  } catch (e) { say("   ERREUR : " + e.message); }
+  // ---- 1. Les 7 postes de Parametres, un par un -------------------------
+  const postes = [
+    ["cost_rent", "Loyer du local"],
+    ["cost_office_salaries", "Salaires administratifs"],
+    ["cost_insurances", "Assurances"],
+    ["cost_admin_vehicles", "Vehicules administratifs"],
+    ["cost_software", "Logiciels"],
+    ["cost_fees", "Honoraires"],
+    ["cost_others", "Autres"],
+  ];
+  say("--- 1. LES 7 POSTES SAISIS DANS PARAMETRES ---");
+  let somme = 0;
+  for (const [k, lib] of postes) {
+    const v = Number(st[k] || 0);
+    somme += v;
+    say("  " + lib.padEnd(28) + " " + eur(v).padStart(14) + "   (" + k + ")");
+  }
+  say("  " + "".padEnd(28, "-") + " " + "".padStart(14, "-"));
+  say("  " + "SOMME".padEnd(28) + " " + eur(somme).padStart(14));
+  say("  " + "monthly_total_fixed_costs".padEnd(28) + " " + eur(st.monthly_total_fixed_costs).padStart(14));
+  say("");
 
-  say("B. CARBURANT : d'ou vient le cout ?");
-  try {
-    const a = await q(`SELECT COUNT(*)::int AS total,
-        SUM(CASE WHEN COALESCE(cost_fuel,0) > 0 THEN 1 ELSE 0 END)::int AS avec_cout,
-        SUM(CASE WHEN COALESCE(fuel_consumed_liters,0) > 0 THEN 1 ELSE 0 END)::int AS avec_litres,
-        COALESCE(SUM(cost_fuel),0)::float AS cout_total,
-        COALESCE(SUM(fuel_consumed_liters),0)::float AS litres_total,
-        COALESCE(SUM(GREATEST(0, COALESCE(km_end,0)-COALESCE(km_start,0))),0)::int AS km_total
-      FROM daily_runs WHERE status='completed'`);
-    const t = a[0];
-    say(`   ${n(t.total)} tournees cloturees`);
-    say(`   dont ${n(t.avec_cout)} avec un cout carburant (${(100*n(t.avec_cout)/n(t.total)).toFixed(1)} %)`);
-    say(`   dont ${n(t.avec_litres)} avec des litres saisis`);
-    say(`   Total : ${n(t.cout_total).toFixed(2)} EUR pour ${n(t.litres_total).toFixed(0)} L et ${n(t.km_total)} km`);
-    if (n(t.litres_total) > 0) say(`   Prix moyen reel au litre : ${(n(t.cout_total)/n(t.litres_total)).toFixed(3)} EUR/L`);
-    if (n(t.km_total) > 0) {
-      say(`   Cout reel au km : ${(n(t.cout_total)/n(t.km_total)).toFixed(3)} EUR/km`);
-      say(`   (a comparer au « cout estime carburant/km » saisi en Parametres)`);
-      const conso = n(t.litres_total)/n(t.km_total)*100;
-      say(`   Consommation moyenne : ${conso.toFixed(2)} L/100 km`);
-    }
-    say(`   ${n(t.total) - n(t.avec_cout)} tournees portent un cout carburant NUL : leur marge du jour`);
-    say(`   est surestimee, et celle du jour du plein sous-estimee.`);
-  } catch (e) { say("   ERREUR : " + e.message); }
+  // ---- 2. Le cout mensuel reel de la flotte ----------------------------
+  const vehs = await prisma.vehicle.findMany({
+    where: { organization_id: orgId, deleted_at: null, status: "active" },
+    select: { plate_number: true, ownership_type: true, lessor_name: true,
+              fixed_monthly_cost: true, rental_monthly_cost: true, insurance_monthly_cost: true,
+              monthly_km_limit: true, extra_km_cost: true },
+    orderBy: { plate_number: "asc" },
+  });
+  say("--- 2. LE COUT MENSUEL DE LA FLOTTE, DEJA IMPUTE AUX TOURNEES ---");
+  let flotte = 0, sansCout = [], sansLimite = [];
+  const parMontant = {};
+  for (const v of vehs) {
+    const tot = Number(v.fixed_monthly_cost || 0) + Number(v.rental_monthly_cost || 0) + Number(v.insurance_monthly_cost || 0);
+    flotte += tot;
+    if (tot <= 0) sansCout.push(v.plate_number);
+    if (!v.monthly_km_limit || Number(v.monthly_km_limit) <= 0) sansLimite.push(v.plate_number);
+    parMontant[tot] = (parMontant[tot] || 0) + 1;
+  }
+  say("  Vehicules actifs : " + vehs.length);
+  for (const m of Object.keys(parMontant).sort((a, b) => b - a))
+    say("    " + parMontant[m] + " vehicule(s) a " + eur(m) + "/mois");
+  say("  TOTAL FLOTTE : " + eur(flotte) + "/mois");
+  if (sansCout.length) say("  >>> SANS COUT MENSUEL : " + sansCout.join(", "));
+  else say("  Tous les vehicules actifs portent un cout mensuel.");
+  if (sansLimite.length) say("  >>> SANS FORFAIT KM (aucune penalite possible) : " + sansLimite.join(", "));
+  say("");
 
-  say("\n" + "=".repeat(70));
-  await prisma.$disconnect();
-  fs.writeFileSync("verif-calculs2.txt", out.join("\n"), "utf8");
-})();
+  // ---- 3. Le verdict ---------------------------------------------------
+  say("--- 3. Y A-T-IL DOUBLON ? ---");
+  say("  Charges fixes administratives (Parametres) : " + eur(somme));
+  say("  Cout flotte (impute tournee par tournee)   : " + eur(flotte));
+  say("  Les deux sont soustraits du meme resultat.");
+  say("");
+  const suspects = postes.filter(([k]) => Number(st[k] || 0) > 0 && (k === "cost_admin_vehicles" || k === "cost_others" || k === "cost_insurances"));
+  for (const [k, lib] of suspects) {
+    const v = Number(st[k] || 0);
+    const ratio = flotte > 0 ? v / flotte : 0;
+    say("  * " + lib + " = " + eur(v));
+    if (ratio > 0.5) say("      >>> ALERTE : proche du cout total de la flotte (" + Math.round(ratio * 100) + " %). Doublon probable.");
+    else say("      (soit " + Math.round(ratio * 100) + " % du cout flotte — a confirmer par vous)");
+  }
+  say("");
+  say("  Si l'un de ces postes contient la LOCATION DES CAMIONS,");
+  say("  alors la flotte est payee deux fois dans le resultat,");
+  say("  et le deficit affiche est faux de ce montant chaque mois.");
+  say("");
+
+  // ---- 4. Les penalites de depassement reellement imputees -------------
+  const pen = await prisma.$queryRawUnsafe(
+    "SELECT COUNT(*)::int AS n, COALESCE(SUM(cost_vehicle),0) AS cv FROM daily_runs WHERE organization_id = $1::uuid AND status = 'completed'", orgId);
+  say("--- 4. REPERES ---");
+  say("  Tournees terminees : " + pen[0].n + "   cout vehicule cumule : " + eur(pen[0].cv));
+  const jours = 25.33;
+  say("  Base journaliere theorique : " + eur(flotte / jours) + "/jour pour toute la flotte");
+  say("  Charges admin proratisees  : " + eur(somme / jours) + "/jour");
+  say("");
+  say("Fin.");
+})()
+  .catch((e) => say("ERREUR : " + e.message))
+  .finally(async () => {
+    await prisma.$disconnect();
+    fs.writeFileSync("verif-calculs2.txt", L.join("\r\n"), "utf8");
+  });
