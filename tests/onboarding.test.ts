@@ -77,6 +77,20 @@ check("la duree d'essai vient de la constante, pas d'un texte fige",
   check("et il ne part plus dans la console seule", !/console\.error\("Could not send welcome/.test(actions));
 }
 
+// --- Ce que la page promet doit etre vrai ---------------------------------
+// Les donnees sont cloisonnees par organisation dans une base commune, pas dans
+// une infrastructure dediee ; et depuis le passage a l'offre au vehicule, un
+// depart de salarie ne change plus la facture. Promettre le contraire a un
+// prospect, c'est contredire les CGV qu'on lui fait accepter deux champs plus bas.
+{
+  check("la page ne promet pas d'infrastructure dediee",
+    !/cluster étanche|isolement militaire/i.test(register));
+  check("elle ne facture plus au salarie",
+    !/salari\u00e9 d\u00e9missionne/i.test(register));
+  check("elle annonce le bareme reellement applique",
+    register.includes("29 €") && register.includes("22 €") && register.includes("16 €"));
+}
+
 console.log("");
 if (failures.length) {
   console.log(`❌ ${failures.length} ECHEC(S) :`);

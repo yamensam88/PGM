@@ -175,8 +175,8 @@ export default function RegisterPage() {
                      <span className="text-sm font-bold text-zinc-300">1</span>
                   </div>
                   <div>
-                     <h4 className="font-bold text-zinc-200">Isolement militaire des données</h4>
-                     <p className="text-sm text-zinc-500 mt-1 leading-relaxed">Votre flotte, vos employés, vos marges nettes sont confinées dans un cluster étanche inatteignable par vos concurrents.</p>
+                     <h4 className="font-bold text-zinc-200">Cloisonnement strict des données</h4>
+                     <p className="text-sm text-zinc-500 mt-1 leading-relaxed">Chaque requête est filtrée par organisation, et des tests automatisés vérifient à chaque mise en ligne qu'aucun espace ne peut en lire un autre. Vos marges restent les vôtres.</p>
                   </div>
                </div>
                
@@ -185,8 +185,8 @@ export default function RegisterPage() {
                      <span className="text-sm font-bold text-zinc-300">2</span>
                   </div>
                   <div>
-                     <h4 className="font-bold text-zinc-200">Facturation dynamique</h4>
-                     <p className="text-sm text-zinc-500 mt-1 leading-relaxed">Payez uniquement l'outil au prorata de l'usage terrain de votre flotte. Si un salarié démissionne, la facture baisse.</p>
+                     <h4 className="font-bold text-zinc-200">Vous payez vos véhicules actifs</h4>
+                     <p className="text-sm text-zinc-500 mt-1 leading-relaxed">29 € jusqu'au 5e véhicule, 22 € du 6e au 15e, 16 € ensuite. Un véhicule qui sort de la flotte sort de la facture, et un véhicule de plus ne change jamais le prix des précédents.</p>
                   </div>
                </div>
             </div>
