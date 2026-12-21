@@ -46,6 +46,11 @@ export default async function ControlePage() {
   if (!session?.user?.organization_id) redirect("/login");
   const orgId = session.user.organization_id;
 
+  const chauffeurs = new Map<string, any>();
+  for (const d of await prisma.driver.findMany({ where: { organization_id: orgId } })) {
+    chauffeurs.set(d.id, d);
+  }
+
   const rows = await prisma.dailyRun.findMany({
     where: { organization_id: orgId, status: "completed" },
     select: {
@@ -65,6 +70,7 @@ export default async function ControlePage() {
       cost_fuel: true,
       margin_net: true,
       rate_card_id: true,
+      driver_id: true,
       driver: { select: { first_name: true, last_name: true } },
       vehicle: { select: { plate_number: true } },
     },
@@ -90,6 +96,8 @@ export default async function ControlePage() {
       cost_fuel: num(r.cost_fuel),
       margin_net: num(r.margin_net),
       rate_card_id: r.rate_card_id,
+      driver_id: r.driver_id,
+      driver: chauffeurs.get(r.driver_id ?? "") ?? null,
       driver_name: r.driver ? `${r.driver.first_name ?? ""} ${r.driver.last_name ?? ""}`.trim() : null,
       vehicle_plate: r.vehicle?.plate_number ?? null,
     }))

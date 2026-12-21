@@ -1,4 +1,6 @@
 import { MAX_KM_PER_DAY, SUSPICIOUS_KM_PER_DAY } from "./run-validation";
+import { driverCostFor } from "./finance";
+import { getFrenchHolidays } from "./calendar";
 
 /**
  * Controle des tournees DEJA enregistrees.
@@ -22,10 +24,21 @@ export type AuditSeverity =
   /** Rien de casse, mais la trace manque. */
   | "surveiller";
 
+/** Fiche du chauffeur, pour recalculer ce que la tournee AURAIT du couter. */
+export interface AuditDriver {
+  pay_mode?: string | null;
+  worker_type?: string | null;
+  daily_base_cost?: unknown;
+  cost_per_package?: unknown;
+}
+
 export interface AuditRun {
   id: string;
   date: Date | string | null;
   status?: string | null;
+  driver_id?: string | null;
+  /** Fiche du chauffeur rattache, si elle existe. */
+  driver?: AuditDriver | null;
   km_start?: number | null;
   km_end?: number | null;
   km_total?: number | null;
@@ -102,9 +115,46 @@ export const MARGIN_TOLERANCE = 0.01;
  * Relit les tournees terminees et renvoie les anomalies groupees, les plus
  * couteuses d'abord.
  */
+/** Un dimanche ou un jour ferie francais n'est pas un jour ouvre. */
+function isWorkingDay(d: Date | string | null | undefined): boolean {
+  const x = asDate(d);
+  if (!x) return true;
+  if (x.getUTCDay() === 0) return false;
+  const iso = `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, "0")}-${String(x.getUTCDate()).padStart(2, "0")}`;
+  return !getFrenchHolidays(x.getUTCFullYear()).has(iso);
+}
+
 export function auditRuns(runs: AuditRun[]): AuditResult {
   const completed = runs.filter((r) => (r.status ?? "") === "completed");
   const affected = new Set<string>();
+
+  // Ce que chaque tournee AURAIT du couter, selon la formule de l'application.
+  //
+  // Sans ce calcul, le controle hurlait sur 235 tournees parfaitement saines :
+  // la 2e tournee d'un chauffeur dans la meme journee ne porte aucun forfait,
+  // celui-ci etant deja impute sur la premiere ; et un salarie au forfait ne
+  // coute rien un dimanche, son salaire etant lisse sur les jours ouvres.
+  // Un controle qui crie au loup sur du normal ne sert plus a rien : on cesse
+  // de le lire, et la vraie anomalie passe avec les autres.
+  const premiereDuJour = new Map<string, boolean>();
+  const vus = new Set<string>();
+  for (const r of [...completed].sort(
+    (a, b) => (asDate(a.date)?.getTime() ?? 0) - (asDate(b.date)?.getTime() ?? 0)
+  )) {
+    const cle = `${r.driver_id ?? "?"}|${fmtDate(r.date)}`;
+    premiereDuJour.set(r.id, !vus.has(cle));
+    vus.add(cle);
+  }
+  const coutAttendu = (r: AuditRun): number => {
+    if (!r.driver) return 0;
+    try {
+      return n(
+        driverCostFor(r.driver, n(r.packages_delivered), premiereDuJour.get(r.id) === true, isWorkingDay(r.date))
+      );
+    } catch {
+      return 0;
+    }
+  };
 
   const groups: Array<{
     id: string;
@@ -121,13 +171,17 @@ export function auditRuns(runs: AuditRun[]): AuditResult {
     {
       id: "cout-chauffeur-nul",
       label: "Tournées facturées sans aucun coût chauffeur",
-      why: "Ces tournées paraissent intégralement bénéficiaires. Le chauffeur concerné remonte en tête de votre classement de rentabilité sans l'avoir mérité, et la moyenne de tous les autres s'en trouve rabaissée.",
-      fix: "Vérifier le mode de rémunération sur la fiche du chauffeur, puis recalculer ces tournées.",
+      why: "Ces tournées paraissent intégralement bénéficiaires alors que la fiche du chauffeur porte bien un tarif. Le chauffeur concerné remonte en tête de votre classement de rentabilité sans l'avoir mérité, et la moyenne de tous les autres s'en trouve rabaissée.",
+      fix: "Rouvrir la tournée et l'enregistrer à nouveau pour forcer le recalcul du coût.",
       severity: "fausse",
-      amountLabel: "de chiffre d'affaires sans coût en face",
-      hit: (r) => n(r.revenue_calculated) > 0 && n(r.cost_driver) <= 0,
-      weigh: (r) => n(r.revenue_calculated),
-      describe: (r) => `${n(r.revenue_calculated).toFixed(2)} € facturés, 0 € de chauffeur`,
+      amountLabel: "de coût chauffeur manquant",
+      // Seulement quand la formule de l'application produirait un coût non nul.
+      // Un coût nul légitime (2e tournée du jour, dimanche d'un salarié au
+      // forfait) n'est pas une anomalie et ne doit jamais être signalé.
+      hit: (r) => n(r.revenue_calculated) > 0 && n(r.cost_driver) <= 0 && coutAttendu(r) > 0,
+      weigh: (r) => coutAttendu(r),
+      describe: (r) =>
+        `${n(r.revenue_calculated).toFixed(2)} € facturés, 0 € de chauffeur au lieu de ${coutAttendu(r).toFixed(2)} €`,
     },
     {
       id: "km-impossible",

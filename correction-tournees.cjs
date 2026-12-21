@@ -87,7 +87,7 @@ const isWorkingDay = (d) => {
   }
 
   const aCorriger = [];
-  const horsPortee = { km: [], colis: [], sansTarif: [] };
+  const horsPortee = { km: [], colis: [], sansTarif: [], deuxiemeTournee: [] };
 
   for (const r of runs) {
     const ca = num(r.revenue_calculated);
@@ -111,6 +111,7 @@ const isWorkingDay = (d) => {
     if (ca > 0 && cd <= 0) {
       const calcule = F.driverCostFor(r.driver, num(r.packages_delivered), r.__premiere, isWorkingDay(r.date));
       if (calcule > 0) { cdNouveau = calcule; cd = calcule; }
+      else if (!r.__premiere) horsPortee.deuxiemeTournee.push(r);
       else horsPortee.sansTarif.push(r);
     }
 
@@ -181,7 +182,18 @@ const isWorkingDay = (d) => {
         `${num(r.packages_delivered) + num(r.packages_advised) + num(r.packages_returned)}`));
   if (horsPortee.colis.length > 10) say(`     ... et ${horsPortee.colis.length - 10} autre(s)`);
 
-  say(`\nE. Cout chauffeur nul ET fiche sans tarif exploitable : ${horsPortee.sansTarif.length}`);
+  say(`\nE0. Cout chauffeur nul A BON DROIT : ${horsPortee.deuxiemeTournee.length}`);
+  say("    2e tournee du meme chauffeur le meme jour : le forfait journalier est");
+  say("    deja impute sur la premiere. Ce n'est pas une anomalie.");
+  const parChauffeur0 = {};
+  horsPortee.deuxiemeTournee.forEach((r) => {
+    const k = r.driver ? `${r.driver.first_name || ""} ${r.driver.last_name || ""}`.trim() : "sans chauffeur";
+    parChauffeur0[k] = (parChauffeur0[k] || 0) + 1;
+  });
+  Object.entries(parChauffeur0).sort((a, b) => b[1] - a[1]).slice(0, 10)
+    .forEach(([k, v]) => say(`     ${String(v).padStart(4)} tournee(s)  ${k}`));
+
+  say(`\nE. Cout chauffeur nul ET fiche reellement sans tarif : ${horsPortee.sansTarif.length}`);
   const parChauffeur = {};
   horsPortee.sansTarif.forEach((r) => {
     const k = r.driver ? `${r.driver.first_name || ""} ${r.driver.last_name || ""}`.trim() : "sans chauffeur";

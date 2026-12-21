@@ -29,6 +29,8 @@ const base = (over: Partial<AuditRun> = {}): AuditRun => ({
   cost_fuel: 20,
   margin_net: 190,
   rate_card_id: "rc-1",
+  driver_id: "drv-1",
+  driver: { pay_mode: "daily", worker_type: "salarie", daily_base_cost: 150, cost_per_package: 0 },
   driver_name: "Jean Martin",
   vehicle_plate: "AA-111-AA",
   ...over,
@@ -54,7 +56,7 @@ const find = (runs: AuditRun[], id: string) => auditRuns(runs).findings.find((f)
 {
   const f = find([base({ cost_driver: 0, revenue_calculated: 500 }), base()], "cout-chauffeur-nul")!;
   check("un CA sans cout chauffeur est detecte", f !== undefined && f.count === 1);
-  check("le montant en jeu est le chiffre d'affaires", f.amount === 500, String(f.amount));
+  check("le montant en jeu est le cout chauffeur manquant", f.amount === 150, String(f.amount));
   check("c'est classe comme faussant les chiffres", f.severity === "fausse");
   check("le chauffeur est nomme dans l'exemple", f.samples[0].label.includes("Jean Martin"), f.samples[0].label);
   // Un independant sans tournee ne coute rien : mais s'il a facture, il a roule.
@@ -149,13 +151,24 @@ const find = (runs: AuditRun[], id: string) => auditRuns(runs).findings.find((f)
 // --- Exemples : les plus lourds d'abord, et pas plus de 5 ------------------
 {
   const runs = Array.from({ length: 12 }, (_, i) =>
-    base({ cost_driver: 0, revenue_calculated: (i + 1) * 100, driver_name: `Chauffeur ${i}` })
+    base({
+      id: `r${i}`,
+      // Un chauffeur different par tournee : sans cela, 11 d'entre elles
+      // seraient des 2e tournees du jour, a cout nul parfaitement legitime.
+      driver_id: `d${i}`,
+      driver: { pay_mode: "per_package", worker_type: "independant", daily_base_cost: 0, cost_per_package: 1 },
+      packages_delivered: (i + 1) * 10,
+      cost_driver: 0,
+      revenue_calculated: (i + 1) * 100,
+      driver_name: `Chauffeur ${i}`,
+    })
   );
   const f = find(runs, "cout-chauffeur-nul")!;
   check("les exemples sont plafonnes a 5", f.samples.length === 5, String(f.samples.length));
-  check("le plus lourd est en tete", f.samples[0].label.includes("1200.00"), f.samples[0].label);
+  check("le plus lourd est en tete", f.samples[0].label.includes("Chauffeur 11"), f.samples[0].label);
   check("les 12 sont comptes malgre tout", f.count === 12);
-  check("le cumul porte sur les 12", f.amount === 7800, String(f.amount));
+  // 10 + 20 + ... + 120 colis a 1 EUR = 780 EUR de cout chauffeur manquant.
+  check("le cumul porte sur les 12", f.amount === 780, String(f.amount));
 }
 
 // --- Robustesse ------------------------------------------------------------
@@ -164,6 +177,72 @@ const find = (runs: AuditRun[], id: string) => auditRuns(runs).findings.find((f)
   check("une base vide est saine, pas en erreur", r.clean === true && r.scanned === 0);
   const sale = auditRuns([base({ revenue_calculated: NaN as any, cost_driver: undefined, margin_net: null })]);
   check("des valeurs invalides ne cassent pas le controle", Array.isArray(sale.findings));
+}
+
+// ---------------------------------------------------------------------------
+// Un cout chauffeur nul n'est pas toujours une anomalie.
+// Signale le 21/12/2026 : le controle accusait 236 tournees, dont 235 etaient
+// parfaitement saines. Les fiches portaient bien un forfait ; c'est la regle
+// qui ignorait la formule de l'application. Un controle qui crie au loup sur
+// du normal cesse d'etre lu, et la vraie anomalie passe avec les autres.
+// ---------------------------------------------------------------------------
+{
+  const jour = "2026-06-10T00:00:00.000Z";   // mercredi
+  const dimanche = "2026-06-14T00:00:00.000Z";
+  const forfait = { pay_mode: "daily", worker_type: "salarie", daily_base_cost: 150, cost_per_package: 0 };
+
+  // Deux tournees le meme jour pour le meme chauffeur : la seconde ne porte
+  // aucun forfait, et c'est correct.
+  const deuxLeMemeJour = auditRuns([
+    base({ id: "a", date: jour, driver_id: "d1", driver: forfait, cost_driver: 150, margin_net: 190 }),
+    base({ id: "b", date: jour, driver_id: "d1", driver: forfait, cost_driver: 0, margin_net: 340 }),
+  ]);
+  check("la 2e tournee du jour n'est pas signalee",
+    deuxLeMemeJour.findings.find((f) => f.id === "cout-chauffeur-nul") === undefined,
+    deuxLeMemeJour.findings.map((f) => f.id).join(","));
+
+  // Un salarie au forfait ne coute rien un dimanche : son salaire est deja
+  // lisse sur les jours ouvres.
+  const leDimanche = auditRuns([
+    base({ id: "c", date: dimanche, driver_id: "d2", driver: forfait, cost_driver: 0, margin_net: 340 }),
+  ]);
+  check("le dimanche d'un salarie au forfait n'est pas signale",
+    leDimanche.findings.find((f) => f.id === "cout-chauffeur-nul") === undefined);
+
+  // Un independant au forfait, lui, est paye le dimanche ou il roule.
+  const independant = auditRuns([
+    base({ id: "d", date: dimanche, driver_id: "d3",
+           driver: { ...forfait, worker_type: "independant" }, cost_driver: 0, margin_net: 340 }),
+  ]);
+  const fi = independant.findings.find((f) => f.id === "cout-chauffeur-nul");
+  check("l'independant qui roule un dimanche est bien signale", fi !== undefined);
+  check("et le montant attendu est chiffre", fi!.amount === 150, String(fi?.amount));
+
+  // Le vrai cas : 1re tournee, jour ouvre, fiche renseignee, cout a zero.
+  const vraie = auditRuns([
+    base({ id: "e", date: jour, driver_id: "d4", driver: forfait, cost_driver: 0, margin_net: 340 }),
+  ]);
+  const fv = vraie.findings.find((f) => f.id === "cout-chauffeur-nul")!;
+  check("la vraie anomalie reste signalee", fv !== undefined);
+  check("le message dit le montant qui manque",
+    fv.samples[0].label.includes("150.00"), fv.samples[0].label);
+
+  // Une fiche sans aucun tarif : rien a recalculer, donc rien a reprocher.
+  const sansFiche = auditRuns([
+    base({ id: "f", date: jour, driver_id: "d5", driver: null, cost_driver: 0, margin_net: 340 }),
+  ]);
+  check("sans fiche chauffeur, aucune accusation",
+    sansFiche.findings.find((f) => f.id === "cout-chauffeur-nul") === undefined);
+
+  // Au colis : le cout depend des colis livres, pas du rang dans la journee.
+  const auColis = auditRuns([
+    base({ id: "g", date: jour, driver_id: "d6",
+           driver: { pay_mode: "per_package", worker_type: "independant", daily_base_cost: 0, cost_per_package: 1.1 },
+           packages_delivered: 90, cost_driver: 0, margin_net: 340 }),
+  ]);
+  const fc = auColis.findings.find((f) => f.id === "cout-chauffeur-nul")!;
+  check("le chauffeur au colis est signale", fc !== undefined);
+  check("avec 90 colis a 1,10 EUR", Math.abs(fc.amount! - 99) < 0.01, String(fc.amount));
 }
 
 console.log("");
