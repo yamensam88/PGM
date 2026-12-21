@@ -14,6 +14,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { CreateUserForm } from "@/components/forms/CreateUserForm";
 import { SettingsForms } from "@/components/settings/SettingsForms";
+import { measureFuel, fuelGap } from "@/lib/fuel-measured";
 import { ClientRateCardsManager } from "@/components/settings/ClientRateCardsManager";
 import { DeleteUserButton } from "@/components/settings/DeleteUserButton";
 import { ChangeUserPasswordButton } from "@/components/settings/ChangeUserPasswordButton";
@@ -56,6 +57,35 @@ export default async function SettingsPage() {
     },
     orderBy: { created_at: 'asc' }
   });
+
+  // Cout carburant reellement constate, pour le confronter a la valeur saisie.
+  // Le champ « estime » ne sert qu'au simulateur : une valeur fausse s'y traduit
+  // directement en appels d'offres perdus ou signes a perte.
+  const fuelAgg = await prisma.dailyRun.aggregate({
+    where: { organization_id: session.user.organization_id, status: "completed", fuel_consumed_liters: { gt: 0 } },
+    _sum: { fuel_consumed_liters: true, cost_fuel: true },
+    _count: { _all: true },
+  });
+  const kmAgg = await prisma.dailyRun.aggregate({
+    where: { organization_id: session.user.organization_id, status: "completed" },
+    _sum: { km_total: true },
+  });
+  const measured = measureFuel({
+    fillUps: fuelAgg._count._all,
+    litres: Number(fuelAgg._sum.fuel_consumed_liters || 0),
+    cost: Number(fuelAgg._sum.cost_fuel || 0),
+    km: Number(kmAgg._sum.km_total || 0),
+  });
+  const orgSettings: any = (organization?.settings_json as any) || {};
+  const fuelMeasured = {
+    reliable: measured.reliable,
+    fillUps: measured.fillUps,
+    costPerKm: measured.costPerKm,
+    pricePerLitre: measured.pricePerLitre,
+    consumption: measured.consumption,
+    kmGap: fuelGap(orgSettings.fuel_price_per_km, measured.costPerKm),
+    litreGap: fuelGap(orgSettings.fuel_price_per_liter, measured.pricePerLitre),
+  };
 
   return (
     <PageShell width="narrow">
@@ -150,8 +180,9 @@ export default async function SettingsPage() {
 
           <TabsContent value="finances" className="space-y-4">
              <ClientRateCardsManager clients={JSON.parse(JSON.stringify(clients))} />
-             <SettingsForms 
-               initialSettings={organization?.settings_json} 
+             <SettingsForms
+               initialSettings={organization?.settings_json}
+               fuelMeasured={fuelMeasured}
              />
           </TabsContent>
 

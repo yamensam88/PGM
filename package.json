@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
-    "test": "node tests/finance.test.cjs && npx tsx tests/period.test.ts && npx tsx tests/ai-privacy.test.ts && npx tsx tests/plans.test.ts && npx tsx tests/social.test.ts && npx tsx tests/password.test.ts && npx tsx tests/fuel.test.ts && npx tsx tests/pricing.test.ts && npx tsx tests/isolation.test.ts && npx tsx tests/readiness.test.ts && npx tsx tests/navigation.test.ts && npx tsx tests/run-validation.test.ts",
+    "test": "node tests/finance.test.cjs && npx tsx tests/period.test.ts && npx tsx tests/ai-privacy.test.ts && npx tsx tests/plans.test.ts && npx tsx tests/social.test.ts && npx tsx tests/password.test.ts && npx tsx tests/fuel.test.ts && npx tsx tests/pricing.test.ts && npx tsx tests/isolation.test.ts && npx tsx tests/readiness.test.ts && npx tsx tests/navigation.test.ts && npx tsx tests/run-validation.test.ts && npx tsx tests/fuel-measured.test.ts",
     "test:run-validation": "npx tsx tests/run-validation.test.ts",
     "test:navigation": "npx tsx tests/navigation.test.ts",
     "test:readiness": "npx tsx tests/readiness.test.ts",
