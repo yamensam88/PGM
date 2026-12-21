@@ -3769,7 +3769,10 @@ export async function updateVehicle(formData: FormData) {
         fixed_monthly_cost: ownershipType === "owned" ? fixedCost : 0,
         rental_monthly_cost: ownershipType === "rented" ? rentalCost : 0,
         insurance_monthly_cost: insuranceCost,
-        internal_cost_per_km: internalCostPerKm,
+        // Le champ n'est rendu que pour un vehicule en propriete. S'il est absent
+        // du formulaire, on NE TOUCHE PAS a la valeur existante : l'ecraser a 0
+        // faisait disparaitre le cout d'usure sans aucun message.
+        ...(formData.has("internal_cost_per_km") ? { internal_cost_per_km: internalCostPerKm } : {}),
       } as any
     });
 

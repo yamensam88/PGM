@@ -33,6 +33,7 @@ export default async function MiseEnRoutePage() {
       where: { organization_id: orgId },
       select: {
         status: true,
+        ownership_type: true,
         internal_cost_per_km: true,
         fixed_monthly_cost: true,
         rental_monthly_cost: true,

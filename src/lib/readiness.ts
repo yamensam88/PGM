@@ -40,6 +40,8 @@ export interface ReadinessStep {
 export interface ReadinessInput {
   vehicles: Array<{
     status?: string | null;
+    /** "owned" ou "rented". Decide si l'usure au km est applicable. */
+    ownership_type?: string | null;
     internal_cost_per_km?: unknown;
     fixed_monthly_cost?: unknown;
     rental_monthly_cost?: unknown;
@@ -97,7 +99,12 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
   const activeDrivers = input.drivers.filter((d) => (d.status ?? "active") === "active");
   const activeCards = input.rateCards.filter((r) => (r.status ?? "active") === "active");
 
-  const vehiclesWithWear = activeVehicles.filter((v) => n(v.internal_cost_per_km) > 0);
+  // L'usure au kilometre ne s'applique qu'aux vehicules EN PROPRIETE. Pour un
+  // vehicule loue, le calcul de marge force deja ce cout a zero (l'entretien est
+  // cense etre porte par le loueur) et le formulaire ne propose meme pas le champ.
+  // Le reclamer serait demander l'impossible.
+  const ownedVehicles = activeVehicles.filter((v) => (v.ownership_type ?? "owned") === "owned");
+  const vehiclesWithWear = ownedVehicles.filter((v) => n(v.internal_cost_per_km) > 0);
   const vehiclesWithFixed = activeVehicles.filter(
     (v) => n(v.fixed_monthly_cost) + n(v.rental_monthly_cost) + n(v.insurance_monthly_cost) > 0
   );
@@ -120,8 +127,8 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
     },
     {
       id: "cout-fixe-vehicule",
-      label: "Renseigner loyer, assurance et charges fixes par véhicule",
-      why: "Ces montants sont absorbés chaque jour ouvré, que le véhicule roule ou non. Absents, ils disparaissent de votre coût de revient.",
+      label: "Renseigner le coût mensuel de chaque véhicule",
+      why: "Sur la fiche de chaque véhicule : loyer ou mensualité, et assurance. À ne pas confondre avec vos charges d'exploitation globales, qui se saisissent dans Paramètres. Ces montants sont absorbés chaque jour ouvré, que le véhicule roule ou non.",
       status: part(vehiclesWithFixed.length, activeVehicles.length),
       detail: `${vehiclesWithFixed.length} sur ${activeVehicles.length}`,
       href: "/dispatch/runs",
@@ -131,12 +138,18 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
     {
       id: "usure-km",
       label: "Renseigner le coût d'usure au kilomètre",
-      why: "Pneus, entretien et révisions. À zéro, votre marge est surestimée de tout ce que coûte réellement l'usure.",
-      status: part(vehiclesWithWear.length, activeVehicles.length),
-      detail: `${vehiclesWithWear.length} sur ${activeVehicles.length}`,
+      why:
+        ownedVehicles.length === 0
+          ? "Sans objet : toute votre flotte est en location, et l'entretien d'un véhicule loué est porté par le loueur. Ce que vous payez malgré tout (pneus, casse) se saisit en intervention sur la tournée concernée."
+          : "Pneus, entretien et révisions de vos véhicules en propriété. À zéro, votre marge est surestimée de tout ce que coûte réellement l'usure.",
+      status: ownedVehicles.length === 0 ? "ok" : part(vehiclesWithWear.length, ownedVehicles.length),
+      detail:
+        ownedVehicles.length === 0
+          ? "sans objet — flotte en location"
+          : `${vehiclesWithWear.length} sur ${ownedVehicles.length} en propriété`,
       href: "/dispatch/runs",
-      weight: 1.5,
-      distortsMargin: true,
+      weight: ownedVehicles.length === 0 ? 0.01 : 1.5,
+      distortsMargin: ownedVehicles.length > 0,
     },
     {
       id: "chauffeurs",
@@ -184,7 +197,7 @@ export function computeReadiness(input: ReadinessInput): ReadinessReport {
     {
       id: "charges-fixes",
       label: "Renseigner vos charges fixes d'exploitation",
-      why: "Loyer, bureau, logiciels, assurances. Ce sont elles qui séparent une marge de tournée d'un vrai résultat d'entreprise.",
+      why: "Loyer des locaux, salaires du bureau, logiciels, honoraires — dans Paramètres, « Coûts d'Exploitation Globaux ». Ce sont elles qui séparent une marge de tournée d'un vrai résultat d'entreprise.",
       status: input.monthlyFixedCosts > 0 ? "ok" : "manquant",
       detail: input.monthlyFixedCosts > 0 ? `${Math.round(input.monthlyFixedCosts)} € / mois` : "non renseignées",
       href: "/dispatch/settings",

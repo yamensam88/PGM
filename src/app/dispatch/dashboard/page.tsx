@@ -486,9 +486,14 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
     monthlyFixedCosts: monthlyFixedCostAdmin,
     subscriptionStatus: org?.subscription_status,
   });
-  // Seul poste chiffrable : l'usure au kilometre, absente du parc.
+  // Chiffrage de l'usure manquante — uniquement si des vehicules EN PROPRIETE
+  // en sont depourvus. Sur une flotte entierement louee, le poste est sans objet :
+  // le calcul de marge l'exclut deja volontairement.
+  const ownedKmVehicles = activeVehicles.filter(
+    (v: any) => (v.ownership_type ?? "owned") === "owned" && Number(v.internal_cost_per_km || 0) === 0
+  );
   const readinessEuroImpact =
-    readiness.steps.find((x) => x.id === "usure-km")?.status !== "ok" && fuelAllocation.totalKm > 0
+    ownedKmVehicles.length > 0 && fuelAllocation.totalKm > 0
       ? {
           low: fuelAllocation.totalKm * WEAR_COST_PER_KM_RANGE.low,
           high: fuelAllocation.totalKm * WEAR_COST_PER_KM_RANGE.high,

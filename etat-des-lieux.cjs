@@ -141,6 +141,26 @@ const say = (s = "") => { out.push(s); console.log(s); };
     });
   } catch (e) { say("\n10. ORGS : " + e.message); }
 
+
+  // 11. Propriete des vehicules : la marge ignore l'usure des vehicules LOUES.
+  try {
+    const r = await q(`SELECT COALESCE(ownership_type,'owned') AS t, COUNT(*)::int AS c,
+        SUM(CASE WHEN COALESCE(internal_cost_per_km,0) > 0 THEN 1 ELSE 0 END)::int AS avec_usure,
+        SUM(CASE WHEN COALESCE(fixed_monthly_cost,0)+COALESCE(rental_monthly_cost,0)+COALESCE(insurance_monthly_cost,0) > 0 THEN 1 ELSE 0 END)::int AS avec_cout_mensuel
+      FROM vehicles WHERE status = 'active' GROUP BY 1`);
+    say("\n11. PROPRIETE DES VEHICULES ACTIFS");
+    r.forEach((x) => say(`   ${x.t} : ${n(x.c)} vehicule(s), ${n(x.avec_usure)} avec cout usure/km, ${n(x.avec_cout_mensuel)} avec cout mensuel`));
+    const sansCout = await q(`SELECT plate_number, COALESCE(ownership_type,'owned') AS t,
+        COALESCE(fixed_monthly_cost,0)::float AS fixe, COALESCE(rental_monthly_cost,0)::float AS loyer,
+        COALESCE(insurance_monthly_cost,0)::float AS assurance
+      FROM vehicles WHERE status='active'
+        AND COALESCE(fixed_monthly_cost,0)+COALESCE(rental_monthly_cost,0)+COALESCE(insurance_monthly_cost,0) = 0`);
+    if (sansCout.length) {
+      say("   Vehicule(s) sans aucun cout mensuel :");
+      sansCout.forEach((v) => say(`      ${v.plate_number} (${v.t})`));
+    }
+  } catch (e) { say("\n11. PROPRIETE : " + e.message); }
+
   say("\n" + "=".repeat(62));
   await prisma.$disconnect();
   fs.writeFileSync("etat-des-lieux.txt", out.join("\n"), "utf8");

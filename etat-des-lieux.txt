@@ -1,4 +1,4 @@
-ETAT DES LIEUX — 2026-12-20T19:51:43.410Z
+ETAT DES LIEUX — 2026-12-21T14:02:31.803Z
 ==============================================================
 
 1. MIGRATION : 
@@ -8,7 +8,7 @@ Invalid `prisma.$queryRawUnsafe()` invocation:
 Raw query failed. Code: `42P01`. Message: `relation "_prisma_migrations" does not exist`
 
 2. FICHES CONTRADICTOIRES (CDI + Independant)
-   5 fiche(s)
+   2 fiche(s)
 
 3. COUT USURE / KM
    18 vehicule(s) actif(s) a 0 EUR/km sur 18
@@ -70,7 +70,7 @@ Raw query failed. Code: `42703`. Message: `column "monthly_gross_salary" does no
 
 10. DETAIL DES ORGANISATIONS
    - PGM Europe  [active]  cree le 2026-03-24
-     id 94d2eee0 | TVA FR123456789 | 26 compte(s), 23 chauffeur(s), 37 vehicule(s), 2560 tournee(s)
+     id 94d2eee0 | TVA FR123456789 | 26 compte(s), 23 chauffeur(s), 37 vehicule(s), 2564 tournee(s)
    - ngba  [suspended]  cree le 2026-03-27
      id 99cad4f7 | TVA - | 1 compte(s), 0 chauffeur(s), 0 vehicule(s), 0 tournee(s)
    - alba  [suspended]  cree le 2026-03-27
@@ -81,5 +81,10 @@ Raw query failed. Code: `42703`. Message: `column "monthly_gross_salary" does no
      id 57597c3a | TVA - | 1 compte(s), 0 chauffeur(s), 0 vehicule(s), 0 tournee(s)
    - yk  [trialing]  cree le 2026-06-02
      id d8ffb144 | TVA - | 1 compte(s), 0 chauffeur(s), 0 vehicule(s), 0 tournee(s)
+
+11. PROPRIETE DES VEHICULES ACTIFS
+   rented : 18 vehicule(s), 0 avec cout usure/km, 17 avec cout mensuel
+   Vehicule(s) sans aucun cout mensuel :
+      HD-204-EB (rented)
 
 ==============================================================
