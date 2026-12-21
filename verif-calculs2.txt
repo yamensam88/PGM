@@ -1,0 +1,44 @@
+DEUXIEME PASSE — 2026-12-21T14:18:45.409Z
+======================================================================
+
+A. TOURNEES SANS GRILLE RATTACHEE : le CA est-il reproductible ?
+   client « mohamed » : 1 grille(s)
+   client « colis privé  » : 1 grille(s)
+   client « gofo » : 1 grille(s)
+   2534 tournees sans grille rattachee mais avec un client ayant une grille active
+   dont 40 dont le CA ne correspond PAS a cette grille
+
+B. TOURNEES CLOTUREES SANS COUT CHAUFFEUR
+   paula fuentes [daily, forfait 80.00, active] : 121 tournees, 2026-04-01 -> 2026-12-19
+   florian menconi [daily, forfait 118.44, active] : 112 tournees, 2026-04-01 -> 2026-12-19
+   dylan fine [daily, forfait 70.00, active] : 72 tournees, 2026-04-01 -> 2026-09-10
+   grégory moulin [daily, forfait 118.44, active] : 17 tournees, 2026-09-05 -> 2026-11-07
+   henry benjamin [daily, forfait 118.44, active] : 17 tournees, 2026-04-08 -> 2026-12-12
+   mohamed  garmallah [daily, forfait 70.00, active] : 8 tournees, 2026-04-01 -> 2026-10-03
+   kylian b [daily, forfait 138.61, inactive] : 6 tournees, 2026-05-26 -> 2026-06-29
+   alexy demandre [daily, forfait 118.44, active] : 2 tournees, 2026-07-06 -> 2026-07-06
+   amelia bonapfel [daily, forfait 118.81, active] : 2 tournees, 2026-07-04 -> 2026-07-04
+   bryan gimenez [daily, forfait 118.44, active] : 2 tournees, 2026-04-01 -> 2026-04-01
+   laurine rague [daily, forfait 120.79, inactive] : 2 tournees, 2026-04-24 -> 2026-04-30
+   lucas brasseur [daily, forfait 118.44, active] : 2 tournees, 2026-08-28 -> 2026-08-28
+   CA porte par ces tournees : 33535.50 EUR, sans aucun cout chauffeur en face.
+
+C. COUT VEHICULE ANORMALEMENT ELEVE (flotte 100 % louee : variable au km force a 0)
+   2026-09-14 HJ-361-WC : 2 tournee(s), base 39.48, impute 3288.87, 15129 km (plafond 5000, km sup 0.27)
+   2026-05-23 GZ-336-GD : 1 tournee(s), base 33.56, impute 211.22, 987 km (plafond 4000, km sup 0.18)
+   2026-05-28 GZ-336-GD : 2 tournee(s), base 33.56, impute 150.74, 696 km (plafond 4000, km sup 0.18)
+   2026-06-24 HK-695-AR : 1 tournee(s), base 39.48, impute 140.73, 375 km (plafond 5000, km sup 0.27)
+   2026-07-30 HK-706-AR : 1 tournee(s), base 39.48, impute 136.95, 361 km (plafond 5000, km sup 0.27)
+   2026-11-30 HK-212-CR : 1 tournee(s), base 39.76, impute 136.22, 371 km (plafond 5000, km sup 0.26)
+   2026-06-25 HK-695-AR : 1 tournee(s), base 39.48, impute 131.82, 342 km (plafond 5000, km sup 0.27)
+   2026-08-22 HJ-361-WC : 1 tournee(s), base 39.48, impute 131.55, 341 km (plafond 5000, km sup 0.27)
+   Total : 334 couple(s) vehicule/jour au-dessus de la base, exces cumule 17753.59 EUR
+
+D. ORDRE DE GRANDEUR SUR LA PERIODE COUVERTE
+   Periode : 2026-03-25 -> 2026-12-19 (~8.8 mois), 2555 tournees
+   CA 430211 EUR, soit ~48619 EUR/mois
+   Marge tournees 29264 EUR, soit ~3307 EUR/mois
+   Charges fixes declarees : 19000 EUR/mois
+   => resultat apres structure : ~-15693 EUR/mois
+
+======================================================================

@@ -1,0 +1,49 @@
+VERIFICATION DE LA CHAINE DE CALCUL — 2026-12-21T14:16:01.302Z
+======================================================================
+
+1. INVARIANT DE MARGE PAR TOURNEE
+   marge_nette doit valoir CA - cout chauffeur - cout vehicule - carburant
+   2555 tournees cloturees, 0 incoherentes, ecart cumule 1,28 EUR
+
+2. INVARIANT DE CHIFFRE D'AFFAIRES
+   CA doit valoir forfait + prix_colis x livres + prix_relais x relais + prix_collecte x arrets
+   21 tournees avec grille, 0 incoherentes, ecart cumule 0,00 EUR
+
+3. BASE FLOTTE CHARGEE DEUX FOIS LE MEME JOUR
+   Le loyer quotidien ne doit etre impute qu'a UNE tournee par vehicule et par jour.
+   201 couple(s) vehicule/jour avec plusieurs tournees ; 23 au cout superieur a 1,5 x la base
+      2026-04-30 HG-424-ES : 2 tournees, base/jour 33.56, impute 63.62
+      2026-05-28 GZ-336-GD : 2 tournees, base/jour 33.56, impute 150.74
+      2026-05-12 HB-966-CY : 2 tournees, base/jour 31.58, impute 101.78
+      2026-06-25 HG-676-QQ : 2 tournees, base/jour 33.56, impute 56.16
+      2026-07-29 HG-676-QQ : 2 tournees, base/jour 33.56, impute 65.24
+
+4. BASE FLOTTE IMPUTEE UN DIMANCHE
+   Les charges fixes sont lissees sur les jours ouvres : un dimanche ne doit rien absorber.
+   3 tournee(s) du dimanche avec un cout vehicule ; 2 semblent porter la base complete
+      2026-04-26 HH-417-YF : cout 77.84 pour une base de 31.58
+      2026-04-26 HB-966-CY : cout 43.46 pour une base de 31.58
+
+5. COUT CHAUFFEUR COHERENT AVEC SON MODE DE REMUNERATION
+   daily : 2555 tournees, cout moyen 90.48 (de 0.00 a 138.61), forfait moyen en fiche 107.29
+   Tournees cloturees SANS cout chauffeur : 367
+
+6. VALEURS ABERRANTES
+   Tournees livrant des colis pour un CA nul : 0
+   Tournees cloturees sans grille tarifaire : 2534
+   Tournees au kilometrage decroissant : 33
+   Tournees ou livres+avises+retours depasse les charges : 38
+
+7. AGREGAT SUR TOUT L'HISTORIQUE
+   CA                  430 211,40 EUR
+   - chauffeurs        231 186,97 EUR
+   - vehicules         97 712,77 EUR
+   - carburant         72 048,76 EUR
+   = marge recalculee  29 262,90 EUR
+     marge stockee     29 264,18 EUR
+     ecart             -1,28 EUR
+
+   Rappel : cette marge est AVANT structure, vehicules et chauffeurs a l'arret,
+   entretien, casse, primes et penalites, que le tableau de bord soustrait ensuite.
+
+======================================================================

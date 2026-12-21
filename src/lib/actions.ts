@@ -9,6 +9,7 @@ import { clearFailedAttempts } from "@/lib/login-throttle";
 import { driverCostFor, computeRunRevenue } from "@/lib/finance";
 import { countWorkingDays } from "@/lib/calendar";
 import { randomBytes } from "crypto";
+import { blockingMessage } from "@/lib/run-validation";
 import { requireSession, requireDirection, requireRole, requireOwner, requireFeature, assertTrialQuota, assertCanOperateRun, resolveSessionDriver, assertBelongsToOrg, getMasterOrgId } from "@/lib/authz"; // fix P0-05/P0-07 + SA-C1
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -930,6 +931,13 @@ export async function finishRun(formData: FormData) {
     if (stops_done < 0 || failed_stops < 0 || advised_parcels < 0) {
       throw new Error("Les quantités (stops, colis) doivent être positives ou nulles.");
     }
+
+    // Garde-fou de saisie. Une faute de frappe sur le compteur declenche la
+    // penalite de depassement kilometrique du contrat de location : un cas reel
+    // a produit 3 288,87 EUR de cout vehicule sur une seule tournee, pour
+    // 15 129 km saisis en une journee.
+    const kmBlocage = blockingMessage({ km_start, km_end });
+    if (kmBlocage) throw new Error(kmBlocage);
 
     // Optional Fuel Section
     const fuel_price = formData.get("fuel_price") ? Number(formData.get("fuel_price")) : undefined;
@@ -3437,6 +3445,18 @@ export async function updateRun(formData: FormData) {
     const final_km_start = formData.has("km_start") ? Number(formData.get("km_start")) : Number(run.km_start || 0);
     const final_km_end = formData.has("km_end") ? Number(formData.get("km_end")) : Number(run.km_end || 0);
     const km_diff = Math.max(0, final_km_end - final_km_start);
+
+    // Meme garde-fou cote exploitation : la saisie corrective est le second
+    // chemin par lequel un kilometrage impossible entre en base.
+    const saisieBloquee = blockingMessage({
+      km_start: final_km_start,
+      km_end: final_km_end,
+      packages_loaded: formData.has("packages_loaded") ? Number(formData.get("packages_loaded")) : Number(run.packages_loaded || 0),
+      packages_delivered: final_packages_delivered,
+      packages_advised: formData.has("packages_advised") ? Number(formData.get("packages_advised")) : Number(run.packages_advised || 0),
+      packages_returned: formData.has("packages_returned") ? Number(formData.get("packages_returned")) : Number(run.packages_returned || 0),
+    });
+    if (saisieBloquee) return { success: false, error: saisieBloquee };
 
     const dataToUpdate: any = {
        driver_id: formDriverId || undefined,
