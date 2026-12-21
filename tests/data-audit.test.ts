@@ -1,0 +1,175 @@
+/**
+ * Controle de l'historique — base sur les anomalies reellement trouvees
+ * dans la base NGBA le 21/12/2026.
+ * Lancer : npx tsx tests/data-audit.test.ts
+ */
+import { auditRuns, type AuditRun } from "../src/lib/data-audit";
+
+let passed = 0;
+const failures: string[] = [];
+function check(label: string, cond: boolean, detail = "") {
+  if (cond) { passed++; console.log(`✅ ${label}`); }
+  else { failures.push(label + (detail ? " — " + detail : "")); console.log(`❌ ${label}${detail ? " — " + detail : ""}`); }
+}
+
+const base = (over: Partial<AuditRun> = {}): AuditRun => ({
+  id: Math.random().toString(36).slice(2),
+  date: "2026-06-10T00:00:00.000Z", // un mercredi
+  status: "completed",
+  km_start: 10000,
+  km_end: 10150,
+  km_total: 150,
+  packages_loaded: 100,
+  packages_delivered: 90,
+  packages_advised: 5,
+  packages_returned: 5,
+  revenue_calculated: 400,
+  cost_driver: 150,
+  cost_vehicle: 40,
+  cost_fuel: 20,
+  margin_net: 190,
+  rate_card_id: "rc-1",
+  driver_name: "Jean Martin",
+  vehicle_plate: "AA-111-AA",
+  ...over,
+});
+
+const find = (runs: AuditRun[], id: string) => auditRuns(runs).findings.find((f) => f.id === id);
+
+// --- Une base saine ne declenche rien -------------------------------------
+{
+  const r = auditRuns([base(), base(), base()]);
+  check("une base saine ne signale rien", r.clean === true, JSON.stringify(r.findings.map((f) => f.id)));
+  check("les tournees saines sont bien comptees", r.scanned === 3);
+  check("aucune tournee affectee", r.affected === 0);
+}
+
+// --- Les tournees non terminees sont ignorees ------------------------------
+{
+  const r = auditRuns([base({ status: "in_progress", cost_driver: 0 }), base({ status: "planned", km_end: 0 })]);
+  check("les tournees non terminees sont hors controle", r.clean === true && r.scanned === 0);
+}
+
+// --- Cout chauffeur nul : 367 cas reels, 33 535 EUR -----------------------
+{
+  const f = find([base({ cost_driver: 0, revenue_calculated: 500 }), base()], "cout-chauffeur-nul")!;
+  check("un CA sans cout chauffeur est detecte", f !== undefined && f.count === 1);
+  check("le montant en jeu est le chiffre d'affaires", f.amount === 500, String(f.amount));
+  check("c'est classe comme faussant les chiffres", f.severity === "fausse");
+  check("le chauffeur est nomme dans l'exemple", f.samples[0].label.includes("Jean Martin"), f.samples[0].label);
+  // Un independant sans tournee ne coute rien : mais s'il a facture, il a roule.
+  const sansCA = find([base({ cost_driver: 0, revenue_calculated: 0 })], "cout-chauffeur-nul");
+  check("sans chiffre d'affaires, aucune alerte", sansCA === undefined);
+}
+
+// --- Kilometrage impossible : le cas HJ-361-WC, 15 129 km en un jour ------
+{
+  const f = find([base({ km_start: 0, km_end: 15129, cost_vehicle: 3288.87 })], "km-impossible")!;
+  check("15 129 km en une journee est impossible", f !== undefined && f.count === 1);
+  check("le cout vehicule gonfle est chiffre", f.amount === 3288.87, String(f.amount));
+  check("l'exemple donne le kilometrage", f.samples[0].label.includes("15"), f.samples[0].label);
+
+  const recul = find([base({ km_start: 20000, km_end: 19000, km_total: 0 })], "km-impossible")!;
+  check("un compteur qui recule est detecte", recul !== undefined);
+  check("et le message le dit", recul.samples[0].label.includes("inférieur"), recul.samples[0].label);
+
+  // Un compteur a zero est legitime : il ne doit rien declencher a lui seul.
+  const zero = find([base({ km_start: 0, km_end: 180, km_total: 180 })], "km-impossible");
+  check("un compteur de depart a zero reste valide", zero === undefined);
+
+  // Compteurs absents : on ne peut rien conclure.
+  const absent = find([base({ km_start: null, km_end: null })], "km-impossible");
+  check("sans compteur, aucune conclusion", absent === undefined);
+}
+
+// --- Marge incoherente -----------------------------------------------------
+{
+  const f = find([base({ margin_net: 999 })], "marge-incoherente")!;
+  check("une marge qui ne se recalcule pas est detectee", f !== undefined);
+  check("l'ecart est chiffre", Math.abs(f.amount! - 809) < 0.001, String(f.amount));
+  // Tolerance : un centime d'arrondi ne doit pas lever d'alerte.
+  const arrondi = find([base({ margin_net: 190.005 })], "marge-incoherente");
+  check("un demi-centime d'arrondi est tolere", arrondi === undefined);
+}
+
+// --- Colis : 38 cas reels --------------------------------------------------
+{
+  const f = find([base({ packages_loaded: 100, packages_delivered: 98, packages_advised: 5, packages_returned: 5 })], "colis-incoherent")!;
+  check("plus de colis traites que charges est detecte", f !== undefined);
+  check("c'est un biais, pas une fausse valeur", f.severity === "biaise");
+  check("aucun montant n'est invente", f.amount === null);
+  const vide = find([base({ packages_loaded: 0, packages_delivered: 0, packages_advised: 0, packages_returned: 0 })], "colis-incoherent");
+  check("sans chargement declare, aucune alerte", vide === undefined);
+}
+
+// --- Carburant absent : 1 712 cas reels ------------------------------------
+{
+  const f = find([base({ cost_fuel: 0, km_total: 200 }), base()], "carburant-absent")!;
+  check("une tournee roulee sans carburant est detectee", f !== undefined && f.count === 1);
+  check("l'impact est exprime en kilometres", f.amount === 200, String(f.amount));
+  check("le libelle parle bien de kilometres", (f.amountLabel || "").includes("kilom"), String(f.amountLabel));
+  const arret = find([base({ cost_fuel: 0, km_total: 0 })], "carburant-absent");
+  check("un vehicule a l'arret ne declenche rien", arret === undefined);
+}
+
+// --- Sans grille : 2 534 cas reels -----------------------------------------
+{
+  const f = find([base({ rate_card_id: null })], "sans-grille")!;
+  check("un CA sans grille tarifaire est signale", f !== undefined);
+  check("mais seulement a surveiller", f.severity === "surveiller");
+}
+
+// --- Dimanche : 2 cas reels ------------------------------------------------
+{
+  const f = find([base({ date: "2026-06-14T00:00:00.000Z" })], "dimanche")!; // dimanche
+  check("une tournee du dimanche est reperee", f !== undefined);
+  const lundi = find([base({ date: "2026-06-15T00:00:00.000Z" })], "dimanche");
+  check("le lundi ne declenche rien", lundi === undefined);
+  const sansDate = find([base({ date: null })], "dimanche");
+  check("une tournee sans date ne declenche rien", sansDate === undefined);
+}
+
+// --- Classement et regroupement --------------------------------------------
+{
+  const runs = [
+    base({ rate_card_id: null }),
+    base({ rate_card_id: null }),
+    base({ cost_driver: 0 }),
+  ];
+  const r = auditRuns(runs);
+  check("ce qui fausse passe avant ce qui est a surveiller",
+    r.findings[0].severity === "fausse", r.findings.map((f) => f.id).join(","));
+
+  // Une meme tournee portant 3 anomalies ne compte qu'une fois.
+  const cumul = auditRuns([base({ cost_driver: 0, cost_fuel: 0, rate_card_id: null, margin_net: 360 })]);
+  check("une tournee multi-anomalies n'est comptee qu'une fois", cumul.affected === 1, String(cumul.affected));
+  check("mais chaque anomalie est listee", cumul.findings.length === 3, String(cumul.findings.length));
+}
+
+// --- Exemples : les plus lourds d'abord, et pas plus de 5 ------------------
+{
+  const runs = Array.from({ length: 12 }, (_, i) =>
+    base({ cost_driver: 0, revenue_calculated: (i + 1) * 100, driver_name: `Chauffeur ${i}` })
+  );
+  const f = find(runs, "cout-chauffeur-nul")!;
+  check("les exemples sont plafonnes a 5", f.samples.length === 5, String(f.samples.length));
+  check("le plus lourd est en tete", f.samples[0].label.includes("1200.00"), f.samples[0].label);
+  check("les 12 sont comptes malgre tout", f.count === 12);
+  check("le cumul porte sur les 12", f.amount === 7800, String(f.amount));
+}
+
+// --- Robustesse ------------------------------------------------------------
+{
+  const r = auditRuns([]);
+  check("une base vide est saine, pas en erreur", r.clean === true && r.scanned === 0);
+  const sale = auditRuns([base({ revenue_calculated: NaN as any, cost_driver: undefined, margin_net: null })]);
+  check("des valeurs invalides ne cassent pas le controle", Array.isArray(sale.findings));
+}
+
+console.log("");
+if (failures.length) {
+  console.log(`❌ ${failures.length} ECHEC(S) :`);
+  failures.forEach((f) => console.log("   - " + f));
+  process.exit(1);
+}
+console.log(`✅ TOUS LES TESTS PASSENT (${passed})`);

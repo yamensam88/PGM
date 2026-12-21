@@ -30,16 +30,19 @@ export function PageShell({
 export function SurfaceCard({
   children,
   className = "",
+  as: Tag = "div",
 }: {
   children: ReactNode;
   className?: string;
+  /** Balise rendue, pour garder une liste semantique (ul > li) quand il le faut. */
+  as?: "div" | "li" | "section" | "article";
 }) {
   return (
-    <div
+    <Tag
       className={`bg-white border border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] ring-1 ring-slate-900/5 rounded-2xl hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-300 ${className}`}
     >
       {children}
-    </div>
+    </Tag>
   );
 }
 

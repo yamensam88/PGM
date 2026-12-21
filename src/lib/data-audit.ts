@@ -1,0 +1,277 @@
+import { MAX_KM_PER_DAY, SUSPICIOUS_KM_PER_DAY } from "./run-validation";
+
+/**
+ * Controle des tournees DEJA enregistrees.
+ *
+ * run-validation.ts arrete les fautes de saisie a l'entree, mais seulement
+ * depuis qu'il existe. Les tournees anterieures n'ont jamais ete controlees :
+ * elles portent des couts manquants et des kilometrages impossibles qui
+ * faussent silencieusement chaque classement et chaque moyenne.
+ *
+ * Ce module relit l'historique et nomme ce qui cloche, avec le montant en jeu.
+ * Il ne corrige rien : une ecriture automatique sur des donnees comptables se
+ * ferait sans temoin. Il rend le probleme visible et chiffre, la decision reste
+ * humaine.
+ */
+
+export type AuditSeverity =
+  /** Le chiffre affiche est faux tant que ce n'est pas corrige. */
+  | "fausse"
+  /** Le total reste juste, mais une comparaison est biaisee. */
+  | "biaise"
+  /** Rien de casse, mais la trace manque. */
+  | "surveiller";
+
+export interface AuditRun {
+  id: string;
+  date: Date | string | null;
+  status?: string | null;
+  km_start?: number | null;
+  km_end?: number | null;
+  km_total?: number | null;
+  packages_loaded?: number | null;
+  packages_delivered?: number | null;
+  packages_advised?: number | null;
+  packages_returned?: number | null;
+  revenue_calculated?: number | null;
+  cost_driver?: number | null;
+  cost_vehicle?: number | null;
+  cost_fuel?: number | null;
+  margin_net?: number | null;
+  rate_card_id?: string | null;
+  driver_name?: string | null;
+  vehicle_plate?: string | null;
+}
+
+export interface AuditSample {
+  id: string;
+  date: string;
+  label: string;
+}
+
+export interface AuditFinding {
+  id: string;
+  label: string;
+  /** Ce que l'anomalie fausse concretement, en une phrase. */
+  why: string;
+  /** Ce qu'il faut faire. */
+  fix: string;
+  severity: AuditSeverity;
+  count: number;
+  /** Montant en jeu, ou null si la notion n'a pas de sens ici. */
+  amount: number | null;
+  amountLabel: string | null;
+  samples: AuditSample[];
+}
+
+export interface AuditResult {
+  scanned: number;
+  findings: AuditFinding[];
+  /** Nombre de tournees portant au moins une anomalie. */
+  affected: number;
+  clean: boolean;
+}
+
+const n = (v: unknown): number => {
+  const x = Number(v ?? 0);
+  return Number.isFinite(x) ? x : 0;
+};
+
+const asDate = (d: Date | string | null | undefined): Date | null => {
+  if (!d) return null;
+  const x = d instanceof Date ? d : new Date(d);
+  return Number.isNaN(x.getTime()) ? null : x;
+};
+
+const fmtDate = (d: Date | string | null | undefined): string => {
+  const x = asDate(d);
+  if (!x) return "sans date";
+  return `${String(x.getUTCDate()).padStart(2, "0")}/${String(x.getUTCMonth() + 1).padStart(2, "0")}/${x.getUTCFullYear()}`;
+};
+
+const who = (r: AuditRun): string =>
+  [r.driver_name, r.vehicle_plate].filter(Boolean).join(" · ") || "sans chauffeur";
+
+/** Au plus 5 exemples : de quoi verifier, pas de quoi noyer. */
+const MAX_SAMPLES = 5;
+
+/** Tolerance comptable sur l'invariant de marge, en euros. */
+export const MARGIN_TOLERANCE = 0.01;
+
+/**
+ * Relit les tournees terminees et renvoie les anomalies groupees, les plus
+ * couteuses d'abord.
+ */
+export function auditRuns(runs: AuditRun[]): AuditResult {
+  const completed = runs.filter((r) => (r.status ?? "") === "completed");
+  const affected = new Set<string>();
+
+  const groups: Array<{
+    id: string;
+    label: string;
+    why: string;
+    fix: string;
+    severity: AuditSeverity;
+    amountLabel: string | null;
+    hit: (r: AuditRun) => boolean;
+    /** Montant impute a cette tournee, pour le cumul. */
+    weigh?: (r: AuditRun) => number;
+    describe: (r: AuditRun) => string;
+  }> = [
+    {
+      id: "cout-chauffeur-nul",
+      label: "Tournées facturées sans aucun coût chauffeur",
+      why: "Ces tournées paraissent intégralement bénéficiaires. Le chauffeur concerné remonte en tête de votre classement de rentabilité sans l'avoir mérité, et la moyenne de tous les autres s'en trouve rabaissée.",
+      fix: "Vérifier le mode de rémunération sur la fiche du chauffeur, puis recalculer ces tournées.",
+      severity: "fausse",
+      amountLabel: "de chiffre d'affaires sans coût en face",
+      hit: (r) => n(r.revenue_calculated) > 0 && n(r.cost_driver) <= 0,
+      weigh: (r) => n(r.revenue_calculated),
+      describe: (r) => `${n(r.revenue_calculated).toFixed(2)} € facturés, 0 € de chauffeur`,
+    },
+    {
+      id: "km-impossible",
+      label: "Kilométrages impossibles",
+      why: "Un compteur saisi en entier au lieu de la différence. Le kilométrage gonfle le coût du véhicule par la pénalité de dépassement, et écrase la marge du jour.",
+      fix: "Corriger les compteurs de début et de fin sur la tournée.",
+      severity: "fausse",
+      amountLabel: "de coût véhicule en jeu",
+      hit: (r) => {
+        const a = r.km_start, b = r.km_end;
+        if (a == null || b == null) return false;
+        const d = n(b) - n(a);
+        return d < 0 || d > MAX_KM_PER_DAY;
+      },
+      weigh: (r) => n(r.cost_vehicle),
+      describe: (r) => {
+        const d = n(r.km_end) - n(r.km_start);
+        return d < 0
+          ? `compteur de fin inférieur au départ (${d.toLocaleString("fr-FR")} km)`
+          : `${d.toLocaleString("fr-FR")} km en une journée`;
+      },
+    },
+    {
+      id: "marge-incoherente",
+      label: "Marges qui ne se recalculent pas",
+      why: "La marge enregistrée ne correspond pas à chiffre d'affaires moins coûts. Un élément a changé après le calcul, ou le calcul a échoué à mi-chemin.",
+      fix: "Rouvrir la tournée et l'enregistrer à nouveau pour forcer le recalcul.",
+      severity: "fausse",
+      amountLabel: "d'écart cumulé",
+      hit: (r) => {
+        const attendu = n(r.revenue_calculated) - n(r.cost_driver) - n(r.cost_vehicle) - n(r.cost_fuel);
+        return Math.abs(attendu - n(r.margin_net)) > MARGIN_TOLERANCE;
+      },
+      weigh: (r) =>
+        Math.abs(n(r.revenue_calculated) - n(r.cost_driver) - n(r.cost_vehicle) - n(r.cost_fuel) - n(r.margin_net)),
+      describe: (r) => {
+        const attendu = n(r.revenue_calculated) - n(r.cost_driver) - n(r.cost_vehicle) - n(r.cost_fuel);
+        return `marge enregistrée ${n(r.margin_net).toFixed(2)} €, recalculée ${attendu.toFixed(2)} €`;
+      },
+    },
+    {
+      id: "colis-incoherent",
+      label: "Plus de colis traités que de colis chargés",
+      why: "Livrés, avisés et retours dépassent le chargement. Votre taux de livraison devient supérieur à 100 % et ne veut plus rien dire.",
+      fix: "Corriger le nombre de colis chargés, ou la répartition.",
+      severity: "biaise",
+      amountLabel: null,
+      hit: (r) => {
+        const charges = n(r.packages_loaded);
+        if (charges <= 0) return false;
+        return n(r.packages_delivered) + n(r.packages_advised) + n(r.packages_returned) > charges;
+      },
+      describe: (r) =>
+        `${n(r.packages_delivered) + n(r.packages_advised) + n(r.packages_returned)} traités pour ${n(r.packages_loaded)} chargés`,
+    },
+    {
+      id: "carburant-absent",
+      label: "Tournées roulées sans carburant saisi",
+      why: "Le carburant n'est compté que le jour du plein. Sur un mois le total est juste, mais comparer deux chauffeurs ou deux zones revient à comparer qui a fait le plein, pas qui consomme.",
+      fix: "Rien à corriger rétroactivement. Pour l'avenir : saisir les litres à chaque plein, ou passer à une imputation au kilomètre.",
+      severity: "biaise",
+      amountLabel: "de kilomètres sans carburant imputé",
+      hit: (r) => n(r.km_total) > 0 && n(r.cost_fuel) <= 0,
+      weigh: (r) => n(r.km_total),
+      describe: (r) => `${n(r.km_total).toLocaleString("fr-FR")} km, aucun carburant`,
+    },
+    {
+      id: "km-eleve",
+      label: "Kilométrages très élevés mais possibles",
+      why: "Au-delà de ce seuil, une journée de dernier kilomètre devient rare. À vérifier, sans certitude d'erreur.",
+      fix: "Confirmer le compteur, ou corriger.",
+      severity: "surveiller",
+      amountLabel: null,
+      hit: (r) => {
+        const a = r.km_start, b = r.km_end;
+        if (a == null || b == null) return false;
+        const d = n(b) - n(a);
+        return d > SUSPICIOUS_KM_PER_DAY && d <= MAX_KM_PER_DAY;
+      },
+      describe: (r) => `${(n(r.km_end) - n(r.km_start)).toLocaleString("fr-FR")} km`,
+    },
+    {
+      id: "sans-grille",
+      label: "Tournées facturées sans grille tarifaire rattachée",
+      why: "Le chiffre d'affaires a été calculé, mais rien n'indique selon quel tarif. Si un client conteste une facture, la tournée ne porte pas sa propre justification.",
+      fix: "Rattacher une grille au client, puis recalculer. Les montants ne bougeront que s'ils étaient faux.",
+      severity: "surveiller",
+      amountLabel: "de chiffre d'affaires non justifié",
+      hit: (r) => n(r.revenue_calculated) > 0 && !r.rate_card_id,
+      weigh: (r) => n(r.revenue_calculated),
+      describe: (r) => `${n(r.revenue_calculated).toFixed(2)} € sans grille`,
+    },
+    {
+      id: "dimanche",
+      label: "Tournées un dimanche",
+      why: "Le coût fixe des véhicules est réparti sur les jours ouvrés, dimanche exclu. Une tournée dominicale absorbe donc une journée de loyer qui a déjà été imputée ailleurs.",
+      fix: "Vérifier que ces dates sont réelles et non une erreur de saisie.",
+      severity: "surveiller",
+      amountLabel: null,
+      hit: (r) => {
+        const d = asDate(r.date);
+        return d !== null && d.getUTCDay() === 0;
+      },
+      describe: (r) => `dimanche ${fmtDate(r.date)}`,
+    },
+  ];
+
+  const findings: AuditFinding[] = [];
+
+  for (const g of groups) {
+    const matches = completed.filter(g.hit);
+    if (matches.length === 0) continue;
+    for (const m of matches) affected.add(m.id);
+
+    const amount = g.weigh ? matches.reduce((s, r) => s + g.weigh!(r), 0) : null;
+    // Les exemples les plus lourds d'abord : ce sont ceux qui meritent l'effort.
+    const ordered = g.weigh
+      ? [...matches].sort((a, b) => g.weigh!(b) - g.weigh!(a))
+      : [...matches].sort((a, b) => (asDate(b.date)?.getTime() ?? 0) - (asDate(a.date)?.getTime() ?? 0));
+
+    findings.push({
+      id: g.id,
+      label: g.label,
+      why: g.why,
+      fix: g.fix,
+      severity: g.severity,
+      count: matches.length,
+      amount,
+      amountLabel: g.amountLabel,
+      samples: ordered.slice(0, MAX_SAMPLES).map((r) => ({
+        id: r.id,
+        date: fmtDate(r.date),
+        label: `${who(r)} — ${g.describe(r)}`,
+      })),
+    });
+  }
+
+  const rank: Record<AuditSeverity, number> = { fausse: 0, biaise: 1, surveiller: 2 };
+  findings.sort((a, b) => rank[a.severity] - rank[b.severity] || b.count - a.count);
+
+  return {
+    scanned: completed.length,
+    findings,
+    affected: affected.size,
+    clean: findings.length === 0,
+  };
+}

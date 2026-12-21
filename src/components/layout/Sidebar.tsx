@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { LayoutDashboard, Route, Truck, Users, ShieldAlert, BarChart3, Settings, Briefcase, History, CreditCard, Menu, Map, Lock, Radio, Clock, ClipboardCheck } from "lucide-react";
+import { LayoutDashboard, Route, Truck, Users, ShieldAlert, BarChart3, Settings, Briefcase, History, CreditCard, Menu, Map, Lock, Radio, Clock, ClipboardCheck, ShieldCheck } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
 const navItems = [
   { name: "Direction", href: "/dispatch/dashboard", icon: LayoutDashboard },
   { name: "Mise en route", href: "/dispatch/mise-en-route", icon: ClipboardCheck },
+  { name: "Contrôle données", href: "/dispatch/controle", icon: ShieldCheck },
   { name: "Exploitation & Flotte", href: "/dispatch/runs", icon: Route },
   { name: "RH", href: "/dispatch/hr", icon: Users },
   { name: "Simulateur / Reprise", href: "/dispatch/retroactive", icon: History },
@@ -28,12 +29,12 @@ const navItems = [
 ];
 
 const allowedPaths: Record<string, string[]> = {
-  admin: ['/dispatch/mise-en-route', '/dispatch/dashboard', '/dispatch/runs', '/dispatch/hr', '/dispatch/retroactive', '/dispatch/tracking', '/dispatch/settings', '/dispatch/settings/billing', '/driver'],
-  owner: ['/dispatch/mise-en-route', '/dispatch/dashboard', '/dispatch/runs', '/dispatch/hr', '/dispatch/retroactive', '/dispatch/tracking', '/dispatch/direction', '/dispatch/settings', '/dispatch/settings/billing', '/super-admin', '/driver'],
+  admin: ['/dispatch/mise-en-route', '/dispatch/controle', '/dispatch/dashboard', '/dispatch/runs', '/dispatch/hr', '/dispatch/retroactive', '/dispatch/tracking', '/dispatch/settings', '/dispatch/settings/billing', '/driver'],
+  owner: ['/dispatch/mise-en-route', '/dispatch/controle', '/dispatch/dashboard', '/dispatch/runs', '/dispatch/hr', '/dispatch/retroactive', '/dispatch/tracking', '/dispatch/direction', '/dispatch/settings', '/dispatch/settings/billing', '/super-admin', '/driver'],
   dispatcher: ['/dispatch/runs', '/driver'],
   manager: ['/dispatch/runs', '/driver'],
   hr: ['/dispatch/hr'],
-  finance: ['/dispatch/mise-en-route', '/dispatch/dashboard', '/dispatch/retroactive'],
+  finance: ['/dispatch/mise-en-route', '/dispatch/controle', '/dispatch/dashboard', '/dispatch/retroactive'],
 };
 
 export function Sidebar({ userRole = 'dispatcher', isSuperAdmin = false, userPermissions = {}, planFeatures = [], isTrialing = false, isMasterOrg = false }: { userRole?: string, isSuperAdmin?: boolean, userPermissions?: any, planFeatures?: string[], isTrialing?: boolean, isMasterOrg?: boolean }) {
@@ -137,7 +138,7 @@ function SidebarContent({ userRole, isSuperAdmin, userPermissions = {}, planFeat
           // La mise en route reste ouverte pendant l'essai : c'est exactement la
           // periode ou un client en a besoin, et elle n'expose aucune donnee —
           // seulement l'etat de remplissage de son propre espace.
-          const trialAlwaysOpen = ["/dispatch/dashboard", "/dispatch/runs", "/dispatch/settings/billing", "/dispatch/mise-en-route"];
+          const trialAlwaysOpen = ["/dispatch/dashboard", "/dispatch/runs", "/dispatch/settings/billing", "/dispatch/mise-en-route", "/dispatch/controle"];
           const trialLocked = isTrialing && !trialAlwaysOpen.includes(item.href);
           const planLocked = !!reqFeat && !planFeatures.includes(reqFeat);
           const locked = trialLocked || planLocked;
