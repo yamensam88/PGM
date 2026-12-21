@@ -1,0 +1,86 @@
+/**
+ * L'entree d'un nouveau client.
+ *
+ * Pourquoi ce test existe : la page d'inscription annoncait 8 caracteres
+ * minimum alors que le serveur en exige 12. Le premier ecran du produit
+ * promettait donc quelque chose que le second refusait, et le client
+ * decouvrait la regle en echouant. Rien, dans la compilation ni dans les
+ * types, ne reliait ces deux nombres.
+ *
+ * Lancer : npx tsx tests/onboarding.test.ts
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { PASSWORD_MIN_LENGTH, checkPasswordRules } from "../src/lib/password-rules";
+
+const ROOT = process.cwd();
+const read = (p: string) => fs.readFileSync(path.join(ROOT, p), "utf8");
+
+let passed = 0;
+const failures: string[] = [];
+function check(label: string, cond: boolean, detail = "") {
+  if (cond) { passed++; console.log(`✅ ${label}`); }
+  else { failures.push(label + (detail ? " — " + detail : "")); console.log(`❌ ${label}${detail ? " — " + detail : ""}`); }
+}
+
+const register = read("src/app/register/page.tsx");
+const login = read("src/app/login/page.tsx");
+const actions = read("src/lib/actions.ts");
+
+// --- La regle annoncee est la regle appliquee ------------------------------
+check("la page d'inscription ne code plus une longueur en dur",
+  !/minLength=\{\s*\d+\s*\}/.test(register), "une valeur numerique subsiste");
+check("elle utilise la constante partagee",
+  register.includes("minLength={PASSWORD_MIN_LENGTH}"));
+check("elle verifie les regles pendant la saisie",
+  register.includes("checkPasswordRules"));
+check("elle previent que les mots de passe compromis sont refuses",
+  /fuite de donn/.test(register));
+check("la constante vaut bien 12", PASSWORD_MIN_LENGTH === 12, String(PASSWORD_MIN_LENGTH));
+
+// Les regles elles-memes, sur le cas d'un nouvel inscrit.
+{
+  const ctx = { email: "jean@transports-dupont.fr", firstName: "Jean", lastName: "Dupont", companyName: "Transports Dupont" };
+  check("un mot de passe de 8 caracteres est refuse", checkPasswordRules("Abcd123!", ctx).ok === false);
+  check("un mot de passe contenant le nom de la societe est refuse",
+    checkPasswordRules("TransportsDupont2026", ctx).ok === false);
+  check("un mot de passe contenant le prenom est refuse",
+    checkPasswordRules("JeanJeanJean1234", ctx).ok === false);
+  const bon = checkPasswordRules("fougere-tramway-91-silo", ctx);
+  check("une phrase de passe longue et sans rapport est acceptee", bon.ok === true, bon.ok ? "" : bon.error);
+}
+
+// --- Acceptation des CGV ---------------------------------------------------
+check("la case d'acceptation existe", /name="acceptCgv"/.test(register));
+check("elle est obligatoire", /required name="acceptCgv"/.test(register));
+check("les CGV sont consultables avant de cocher", register.includes('href="/cgv"'));
+check("la politique de confidentialite aussi", register.includes('href="/confidentialite"'));
+check("le serveur refuse une inscription sans acceptation",
+  actions.includes('formData.get("acceptCgv") !== "on"'));
+check("l'acceptation est horodatee", actions.includes("cgv_accepted_at"));
+check("et versionnee", actions.includes("cgv_version"));
+
+// --- Ce que le client voit juste apres -------------------------------------
+check("l'inscription renvoie vers la connexion avec un accuse de reception",
+  actions.includes("registerOrganization") && register.includes('/login?registered=true'));
+check("la page de connexion affiche cet accuse",
+  login.includes('searchParams.get("registered")'));
+
+// --- La duree d'essai est annoncee -----------------------------------------
+check("la duree d'essai vient de la constante, pas d'un texte fige",
+  register.includes("TRIAL_DURATION_DAYS} jours"));
+
+// --- L'echec du message de bienvenue laisse une trace ----------------------
+{
+  const bloc = actions.slice(actions.indexOf("sendWelcomeEmail("), actions.indexOf("sendWelcomeEmail(") + 600);
+  check("un echec d'envoi est journalise, pas avale", bloc.includes("logAppError"));
+  check("et il ne part plus dans la console seule", !/console\.error\("Could not send welcome/.test(actions));
+}
+
+console.log("");
+if (failures.length) {
+  console.log(`❌ ${failures.length} ECHEC(S) :`);
+  failures.forEach((f) => console.log("   - " + f));
+  process.exit(1);
+}
+console.log(`✅ TOUS LES TESTS PASSENT (${passed})`);

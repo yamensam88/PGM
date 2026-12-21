@@ -6,7 +6,7 @@ import { useState, Suspense } from "react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AlertCircle, ArrowLeft, Route } from "lucide-react";
+import { AlertCircle, ArrowLeft, Route, CheckCircle2 } from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
@@ -81,6 +81,18 @@ function LoginForm() {
           </Link>
         </div>
       </div>
+
+      {searchParams.get("registered") === "true" && !error && (
+        <div className="bg-emerald-50 border-l-4 border-emerald-500 p-4 rounded-md">
+          <div className="flex items-start">
+            <CheckCircle2 className="h-5 w-5 text-emerald-600 mr-3 shrink-0 mt-0.5" />
+            <p className="text-sm text-emerald-800">
+              Votre espace est créé. Connectez-vous avec l&apos;adresse e-mail que vous venez
+              de saisir pour démarrer votre essai.
+            </p>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-md">

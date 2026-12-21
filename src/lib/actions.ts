@@ -10,6 +10,8 @@ import { driverCostFor, computeRunRevenue } from "@/lib/finance";
 import { countWorkingDays } from "@/lib/calendar";
 import { randomBytes } from "crypto";
 import { blockingMessage } from "@/lib/run-validation";
+import { logAppError } from "@/lib/observability";
+import { LEGAL_LAST_UPDATED } from "@/lib/legal";
 import { requireSession, requireDirection, requireRole, requireOwner, requireFeature, assertTrialQuota, assertCanOperateRun, resolveSessionDriver, assertBelongsToOrg, getMasterOrgId } from "@/lib/authz"; // fix P0-05/P0-07 + SA-C1
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -33,6 +35,12 @@ export async function registerOrganization(formData: FormData) {
       throw new Error("Veuillez remplir tous les champs.");
     }
 
+    // L'acceptation des CGV est verifiee cote serveur : une case cochee dans le
+    // navigateur ne prouve rien, et le bareme au vehicule y est contractuel.
+    if (formData.get("acceptCgv") !== "on") {
+      throw new Error("Vous devez accepter les conditions générales pour créer votre espace.");
+    }
+
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) throw new Error("Cet email est déjà utilisé sur la plateforme.");
 
@@ -49,7 +57,13 @@ export async function registerOrganization(formData: FormData) {
         name: companyName,
         subscription_plan: 'starter', // fix R2 : défaut sain (le webhook élèvera le palier après paiement)
         subscription_status: 'trialing',
-        settings_json: { trial_ends_at: trialEndsAt.toISOString() }
+        settings_json: {
+          trial_ends_at: trialEndsAt.toISOString(),
+          // Trace de l'acceptation : sans date ni version, un consentement ne
+          // vaut rien le jour ou il est conteste.
+          cgv_accepted_at: new Date().toISOString(),
+          cgv_version: LEGAL_LAST_UPDATED,
+        }
       }
     });
 
@@ -66,7 +80,17 @@ export async function registerOrganization(formData: FormData) {
     });
 
     // Send the welcome email
-    sendWelcomeEmail(email, adminFirstName, companyName).catch(e => console.error("Could not send welcome email", e));
+    // L'envoi ne doit pas bloquer la creation du compte, mais son echec ne doit
+    // pas disparaitre non plus : sans trace, personne ne sait que les nouveaux
+    // clients n'ont jamais recu leur message de bienvenue.
+    sendWelcomeEmail(email, adminFirstName, companyName).catch((e: unknown) =>
+      logAppError({
+        organizationId: organization.id,
+        message: `Message de bienvenue non envoyé : ${e instanceof Error ? e.message : String(e)}`,
+        route: "/register",
+        origin: "server",
+      })
+    );
 
     return { success: true };
   } catch (error: any) {

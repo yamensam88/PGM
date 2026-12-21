@@ -4,12 +4,20 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { registerOrganization } from "@/lib/actions";
+import { PASSWORD_MIN_LENGTH, checkPasswordRules } from "@/lib/password-rules";
+import { TRIAL_DURATION_DAYS } from "@/lib/plans";
 import { Truck, ArrowLeft, ArrowRight, ShieldCheck, Mail, Lock, Building, User } from "lucide-react";
 
 export default function RegisterPage() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // La politique de mot de passe est appliquee par le serveur. L'afficher ici
+  // evite au client de decouvrir la regle en echouant : c'est la premiere page
+  // qu'il voit du produit.
+  const [password, setPassword] = useState("");
+  const [identity, setIdentity] = useState({ email: "", firstName: "", lastName: "", companyName: "" });
+  const passwordCheck = password.length > 0 ? checkPasswordRules(password, identity) : null;
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -44,7 +52,7 @@ export default function RegisterPage() {
 
             <h1 className="text-3xl font-bold tracking-tight text-white mb-2">Créer votre espace</h1>
             <p className="text-zinc-400 mb-8 leading-relaxed">
-               L'ERP d'excellence pour la livraison du dernier kilomètre. Essayez gratuitement, sans carte de crédit.
+               L'ERP d'excellence pour la livraison du dernier kilomètre. {TRIAL_DURATION_DAYS} jours d'essai, sans carte de crédit, sans engagement.
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -59,7 +67,8 @@ export default function RegisterPage() {
                   <label className="text-sm font-medium text-zinc-300">Nom de l'entreprise</label>
                   <div className="relative">
                      <Building className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                     <input required name="companyName" type="text" placeholder="Transports Dupont" 
+                     <input required name="companyName" type="text" placeholder="Transports Dupont"
+                            onChange={(e) => setIdentity((v) => ({ ...v, companyName: e.target.value }))} 
                             className="w-full bg-zinc-900 border border-zinc-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white rounded-xl h-12 pl-10 pr-4 transition-colors placeholder:text-zinc-600 outline-none" />
                   </div>
                </div>
@@ -69,13 +78,15 @@ export default function RegisterPage() {
                      <label className="text-sm font-medium text-zinc-300">Prénom Administrateur</label>
                      <div className="relative">
                         <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                        <input required name="adminFirstName" type="text" placeholder="Jean" 
+                        <input required name="adminFirstName" type="text" placeholder="Jean"
+                               onChange={(e) => setIdentity((v) => ({ ...v, firstName: e.target.value }))} 
                                className="w-full bg-zinc-900 border border-zinc-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white rounded-xl h-12 pl-10 pr-4 transition-colors placeholder:text-zinc-600 outline-none" />
                      </div>
                   </div>
                   <div className="space-y-2">
                      <label className="text-sm font-medium text-zinc-300">Nom</label>
-                     <input required name="adminLastName" type="text" placeholder="Dupont" 
+                     <input required name="adminLastName" type="text" placeholder="Dupont"
+                               onChange={(e) => setIdentity((v) => ({ ...v, lastName: e.target.value }))} 
                             className="w-full bg-zinc-900 border border-zinc-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white rounded-xl h-12 px-4 transition-colors placeholder:text-zinc-600 outline-none" />
                   </div>
                </div>
@@ -84,7 +95,8 @@ export default function RegisterPage() {
                   <label className="text-sm font-medium text-zinc-300">Courriel Professionnel</label>
                   <div className="relative">
                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                     <input required name="email" type="email" placeholder="jean@transports-dupont.fr" 
+                     <input required name="email" type="email" placeholder="jean@transports-dupont.fr"
+                            onChange={(e) => setIdentity((v) => ({ ...v, email: e.target.value }))} 
                             className="w-full bg-zinc-900 border border-zinc-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white rounded-xl h-12 pl-10 pr-4 transition-colors placeholder:text-zinc-600 outline-none" />
                   </div>
                </div>
@@ -93,10 +105,42 @@ export default function RegisterPage() {
                   <label className="text-sm font-medium text-zinc-300">Mot de passe robuste</label>
                   <div className="relative">
                      <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                     <input required name="password" type="password" placeholder="••••••••" minLength={8}
+                     <input required name="password" type="password" placeholder="••••••••"
+                            minLength={PASSWORD_MIN_LENGTH}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            aria-describedby="regles-mdp"
                             className="w-full bg-zinc-900 border border-zinc-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white rounded-xl h-12 pl-10 pr-4 transition-colors placeholder:text-zinc-600 outline-none" />
                   </div>
+                  <p id="regles-mdp" className={`text-xs leading-relaxed ${
+                    passwordCheck === null ? "text-zinc-500" : passwordCheck.ok ? "text-emerald-400" : "text-amber-400"
+                  }`}>
+                    {passwordCheck === null
+                      ? `${PASSWORD_MIN_LENGTH} caractères minimum, et ni votre nom ni votre adresse e-mail.`
+                      : passwordCheck.ok
+                        ? "Ce mot de passe convient."
+                        : passwordCheck.error}
+                  </p>
+                  <p className="text-xs text-zinc-600 leading-relaxed">
+                    Les mots de passe apparus dans une fuite de données connue sont refusés,
+                    même s&apos;ils respectent ces règles.
+                  </p>
                </div>
+
+               <label className="flex items-start gap-3 text-xs text-zinc-400 leading-relaxed cursor-pointer">
+                  <input required name="acceptCgv" type="checkbox"
+                         className="mt-0.5 h-4 w-4 shrink-0 rounded border-zinc-700 bg-zinc-900 accent-indigo-500" />
+                  <span>
+                    J&apos;accepte les{" "}
+                    <Link href="/cgv" target="_blank" className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2">
+                      conditions générales
+                    </Link>{" "}
+                    et la{" "}
+                    <Link href="/confidentialite" target="_blank" className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2">
+                      politique de confidentialité
+                    </Link>.
+                  </span>
+               </label>
 
                <button type="submit" disabled={isPending} 
                        className="w-full h-12 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl transition-colors shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2 mt-4">
