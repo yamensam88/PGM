@@ -3997,6 +3997,29 @@ export async function updateRealCosts(formData: FormData) {
 }
 
 
+/**
+ * Enveloppes pour l'attribut `action` d'un <form>.
+ *
+ * React n'accepte qu'une fonction renvoyant void. Les actions ci-dessus renvoient
+ * { success, error } : branchees directement sur un formulaire, leur valeur etait
+ * jetee, et un echec d'enregistrement ne laissait aucune trace a l'ecran. Ces
+ * enveloppes transforment l'echec en exception, visible et journalisee.
+ */
+export async function updateRealCostsForm(formData: FormData): Promise<void> {
+  const res = await updateRealCosts(formData);
+  if (!res?.success) {
+    throw new Error(res?.error || "Enregistrement des coûts réels impossible.");
+  }
+}
+
+export async function updateRealRateForm(formData: FormData): Promise<void> {
+  const res = await updateRealRate(formData);
+  if (!res?.success) {
+    throw new Error(res?.error || "Enregistrement des prix réels impossible.");
+  }
+}
+
+
 // === Suivi Livraisons : marquer une alerte portail comme résolue ===
 export async function resolvePortalAlert(id: string) {
   const session = await requireDirection();

@@ -1,4 +1,4 @@
-import { updateRealRate } from "@/lib/actions";
+import { updateRealRateForm } from "@/lib/actions";
 
 function RealField({ name, label, def }: { name: string; label: string; def: number }) {
   return (
@@ -34,7 +34,7 @@ export function DirectionRealPrices({
         return (
           <form
             key={c.id}
-            action={updateRealRate}
+            action={updateRealRateForm}
             className="border border-indigo-100 rounded-xl p-4 bg-white shadow-sm"
           >
             <input type="hidden" name="client_id" value={c.id} />

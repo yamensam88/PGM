@@ -21,6 +21,10 @@ const CSP_REPORT_ONLY = [
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
+  // Sans point de collecte, les violations n'allaient que dans la console de chaque
+  // visiteur : la phase d'observation ne pouvait jamais aboutir et la CSP serait
+  // restee Report-Only indefiniment. Elles sont desormais regroupees et comptees.
+  "report-uri /api/csp-report",
 ].join("; ");
 
 const SECURITY_HEADERS = [
@@ -36,11 +40,14 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig = {
-  // DETTE TECHNIQUE : les erreurs de types sont ignorees a la compilation. C'est ce qui a permis
-  // aux divergences de calcul de passer en production. A repasser a false une fois les erreurs
-  // existantes traitees (voir `npx tsc --noEmit`).
+  // Les erreurs de types bloquent desormais la compilation. Elles etaient ignorees,
+  // ce qui laissait passer en production des divergences de calcul qu'un simple
+  // controle de types aurait arretees. Les sept erreurs historiques ont ete traitees :
+  // deux reelles (actions de formulaire renvoyant une valeur la ou React exige void),
+  // trois dans des brouillons a la racine, desormais hors du perimetre de compilation,
+  // et deux qui n'existaient qu'en local (client Prisma perime, dependance non installee).
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   // Les sources maps de production exposaient le code serveur original.
   productionBrowserSourceMaps: false,

@@ -76,8 +76,12 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   const dateDiffWorkingDays = countWorkingDays(startDate, endDate);
   const safeWorkingDays = Math.max(1, dateDiffWorkingDays);
 
-  // 3. Fetch Runs for the period
-  const rawRuns = await prisma.dailyRun.findMany({
+  // Les huit requetes ci-dessous sont independantes : aucune n'utilise le resultat
+  // d'une autre. Elles etaient pourtant attendues l'une apres l'autre, soit huit
+  // allers-retours vers la base avant le premier pixel. On les lance ensemble ;
+  // chaque variable est ensuite attendue la ou elle etait declaree, de sorte que
+  // l'ordre des calculs reste rigoureusement le meme.
+  const p_rawRuns = prisma.dailyRun.findMany({
     where: {
       organization_id: orgId,
       status: { not: 'cancelled' },
@@ -95,9 +99,7 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
     },
     orderBy: { date: 'asc' }
   });
-
-  // 4a. Costs from financial entries (Interventions & Penalties)
-  const interventionCostsRaw = await prisma.financialEntry.findMany({
+  const p_interventionCostsRaw = prisma.financialEntry.findMany({
     where: {
        organization_id: orgId,
        category: { in: ['damage_cost', 'maintenance_cost', 'penalty'] },
@@ -108,6 +110,38 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
     },
     include: { driver: true }
   });
+  const p_hrEvents = prisma.hrEvent.findMany({
+    where: {
+      organization_id: orgId,
+      start_date: { lte: endDate },
+      OR: [
+        { end_date: { gte: startDate } },
+        { end_date: null }
+      ],
+      status: 'active'
+    },
+    include: { driver: true }
+  });
+  const p_grantedBonuses = prisma.hrEvent.findMany({
+    where: {
+      organization_id: orgId,
+      event_type: 'bonus',
+      status: 'granted',
+      start_date: { gte: startDate, lte: endDate }
+    }
+  });
+  const p_activeVehicles = prisma.vehicle.findMany({ where: { organization_id: orgId, status: 'active' } });
+  const p_allActiveEmployees = prisma.driver.findMany({ where: { organization_id: orgId, status: 'active' }, include: { hr_events: { where: { start_date: { lte: endDate }, OR: [{ end_date: { gte: startDate } }, { end_date: null }] } } } });
+  const p_maintenanceVehiclesList = prisma.vehicle.findMany({ where: { organization_id: orgId, status: 'maintenance' } });
+  const p_inactiveVehiclesList = prisma.vehicle.findMany({ where: { organization_id: orgId, status: 'inactive' } });
+  void Promise.all([p_rawRuns, p_interventionCostsRaw, p_hrEvents, p_grantedBonuses, p_activeVehicles, p_allActiveEmployees, p_maintenanceVehiclesList, p_inactiveVehiclesList]).catch(() => {});
+
+
+  // 3. Fetch Runs for the period
+  const rawRuns = await p_rawRuns;
+
+  // 4a. Costs from financial entries (Interventions & Penalties)
+  const interventionCostsRaw = await p_interventionCostsRaw;
 
   // Carburant : enregistre au PLEIN, donc impute a la tournee du passage a la pompe.
   // Exact sur un total de periode, faux sur une tournee isolee — et ce sont justement
@@ -222,18 +256,7 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   const totalPenaltyCost = penaltyCosts.reduce((sum, entry) => sum + Number(entry.amount), 0);
 
   // 4b. Fetch HR Events for the period to calculate absence costs
-  const hrEvents = await prisma.hrEvent.findMany({
-    where: {
-      organization_id: orgId,
-      start_date: { lte: endDate },
-      OR: [
-        { end_date: { gte: startDate } },
-        { end_date: null }
-      ],
-      status: 'active'
-    },
-    include: { driver: true }
-  });
+  const hrEvents = await p_hrEvents;
 
   let totalAbsenceDays = 0;
   let totalAbsenceCost = 0;
@@ -278,14 +301,7 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   });
 
   // 4c. Fetch Granted Bonuses
-  const grantedBonuses = await prisma.hrEvent.findMany({
-    where: {
-      organization_id: orgId,
-      event_type: 'bonus',
-      status: 'granted',
-      start_date: { gte: startDate, lte: endDate }
-    }
-  });
+  const grantedBonuses = await p_grantedBonuses;
   const totalBonusCost = grantedBonuses.reduce((sum, b) => sum + Number(b.notes || 0), 0);
 
   // 5. Aggregations (Period)
@@ -299,7 +315,7 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   const totalRunsMargin = completedRunsBefore.reduce((sum: number, r: any) => sum + Number(r.margin_net || 0), 0);
 
   // Calculate Global Periodic Fixed Costs (To capture Idle Costs)
-  const activeVehicles = await prisma.vehicle.findMany({ where: { organization_id: orgId, status: 'active' } });
+  const activeVehicles = await p_activeVehicles;
   const globalVehicleFixedParams = activeVehicles.reduce((sum, v) => sum + ((Number(v.fixed_monthly_cost||0) + Number(v.rental_monthly_cost||0) + Number(v.insurance_monthly_cost||0))/25.33), 0) * dateDiffWorkingDays;
   
   // The cost of idle vehicles is the global parameters minus what was already accounted for in active runs
@@ -325,7 +341,7 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   });
   idleVehicleFixedCost = Math.max(0, idleVehicleFixedCost);
 
-  const allActiveEmployees = await prisma.driver.findMany({ where: { organization_id: orgId, status: 'active' }, include: { hr_events: { where: { start_date: { lte: endDate }, OR: [{ end_date: { gte: startDate } }, { end_date: null }] } } } });
+  const allActiveEmployees = await p_allActiveEmployees;
   // Seuls les chauffeurs operationnels alimentent la masse salariale "tournees".
   // Les salaries de bureau sont deja comptes dans les charges fixes admin (cost_office_salaries)
   // -> on les exclut ici pour eviter un double comptage.
@@ -458,9 +474,9 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
     totalFuel: fuelAllocation.total,
   });
 
-  const maintenanceVehiclesList = await prisma.vehicle.findMany({ where: { organization_id: orgId, status: 'maintenance' } });
+  const maintenanceVehiclesList = await p_maintenanceVehiclesList;
   const totalMaintenanceVehiclesCount = maintenanceVehiclesList.length;
-  const inactiveVehiclesList = await prisma.vehicle.findMany({ where: { organization_id: orgId, status: 'inactive' } });
+  const inactiveVehiclesList = await p_inactiveVehiclesList;
   const totalInactiveVehiclesCount = inactiveVehiclesList.length;
 
   const avgCaPerRun = completedRuns.length > 0 ? (totalRevenue / completedRuns.length).toFixed(2) : "0.00";

@@ -1,4 +1,4 @@
-import { updateRealCosts } from "@/lib/actions";
+import { updateRealCostsForm } from "@/lib/actions";
 
 function CF({ name, label, def }: { name: string; label: string; def: number }) {
   return (
@@ -20,7 +20,7 @@ export function DirectionRealCosts({ settings, realCosts }: { settings: any; rea
   const r = realCosts || {};
   const v = (k: string, fb: number) => (r[k] != null ? Number(r[k]) : s[k] != null ? Number(s[k]) : fb);
   return (
-    <form action={updateRealCosts} className="border border-indigo-100 rounded-xl p-4 bg-white shadow-sm">
+    <form action={updateRealCostsForm} className="border border-indigo-100 rounded-xl p-4 bg-white shadow-sm">
       <h3 className="font-bold text-slate-900 mb-1">Vrais couts d&apos;exploitation (mensuels)</h3>
       <p className="text-[11px] text-slate-400 mb-3">Valeurs reelles (non gonflees) &mdash; utilisees uniquement dans ce cockpit.</p>
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
