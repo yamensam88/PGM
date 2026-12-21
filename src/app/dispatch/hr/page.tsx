@@ -339,7 +339,7 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
                              // L'ancien calcul retenait le COUT EMPLOYEUR journalier, superieur
                              // au montant licite, et n'affichait aucune base de calcul.
                              const deduction = computeAbsenceDeduction({
-                               monthlySalary: (driver as any).monthly_net_salary,
+                               monthlyGrossSalary: (driver as any).monthly_gross_salary,
                                absenceDays: unjustifiedAbs,
                                settings: hrSettings,
                                isSalarie: driverIsSalarie,
@@ -565,7 +565,7 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
                                               <DialogTitle className="text-slate-800">Salaire Net : {driver.first_name}</DialogTitle>
                                               <DialogDescription className="text-slate-500">Définissez manuellement le salaire net pour annuler l'estimation automatique.</DialogDescription>
                                            </DialogHeader>
-                                           <EditNetSalaryForm driverId={driver.id} initialNetSalary={hasCustomNet ? netSalary : ''} />
+                                           <EditNetSalaryForm driverId={driver.id} initialNetSalary={hasCustomNet ? netSalary : ''} initialGrossSalary={(driver as any).monthly_gross_salary ? Number((driver as any).monthly_gross_salary) : ''} />
                                         </DialogContent>
                                       </Dialog>
                                    </div>

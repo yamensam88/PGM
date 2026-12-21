@@ -133,6 +133,10 @@ model Driver {
   daily_base_cost          Decimal?     @default(0) @db.Decimal(10, 2)
   hourly_cost              Decimal?     @db.Decimal(10, 2)
   monthly_net_salary       Decimal?     @db.Decimal(10, 2)
+  /// Salaire mensuel BRUT. Seule base legale d'une retenue pour absence : une
+  /// retenue se calcule sur le brut, le net n'etant qu'un resultat apres
+  /// cotisations. Colonne creee en base le 21/12/2026 AVANT ce deploiement.
+  monthly_gross_salary     Decimal?     @db.Decimal(10, 2)
   quality_rating           Decimal?     @default(0) @db.Decimal(5, 2)
   performance_score        Decimal?     @default(0) @db.Decimal(5, 2)
   compliance_status        String?      @default("valid") @db.VarChar(20) // valid, warning, expired

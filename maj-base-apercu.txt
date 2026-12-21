@@ -1,0 +1,32 @@
+MODE LECTURE — rien ne sera modifie
+================================================================
+
+A. COHERENCE DU STATUT DES TRAVAILLEURS
+   A1. Independants portant un contrat de travail : 2
+       roberto kolaj : « CDI » -> « Sous-traitance »
+       paula fuentes : « CDI » -> « Sous-traitance »
+   A2. Salaries portant un contrat de prestation : 1 -> « CDI »
+   A3. Fiches sans statut : 0 -> « salarie »
+   A4. Soldes de conges d'independants a remettre a zero : 1
+       dylan fine : 5 j -> 0
+
+B. ESPACES DE DEMONSTRATION ET NUMERO DE TVA
+   Espaces visés : 5
+     - « alba » : 1 compte(s), 0 chauffeur(s), 0 vehicule(s), 0 tournee(s)  [VIDE]
+         compte supprime : alba.conseil88@gmail.com (owner)
+     - « karine » : 1 compte(s), 0 chauffeur(s), 0 vehicule(s), 0 tournee(s)  [VIDE]
+         compte supprime : hg@yahoo.fr (owner)
+     - « ngba » : 1 compte(s), 0 chauffeur(s), 0 vehicule(s), 0 tournee(s)  [VIDE]
+         compte supprime : ngba.advice@gmail.com (owner)
+     - « NGBA TRANSPORT » : 1 compte(s), 0 chauffeur(s), 0 vehicule(s), 0 tournee(s)  [VIDE]
+         compte supprime : ngbatransport@gmail.com (owner)
+     - « yk » : 1 compte(s), 0 chauffeur(s), 0 vehicule(s), 0 tournee(s)  [VIDE]
+         compte supprime : yamensam@yahoo.fr (owner)
+   La suppression est DEFINITIVE et sans corbeille.
+   TVA de « PGM Europe » : « FR123456789 » -> « FR93912471752 »
+
+C. INDEX DU COMPTEUR DE TENTATIVES DE CONNEXION
+   Absent -> sera cree.
+
+================================================================
+Rien n'a ete modifie. Pour appliquer : appliquer-base.bat

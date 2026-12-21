@@ -1,0 +1,15 @@
+AJOUT DE LA COLONNE SALAIRE BRUT
+================================================================
+
+Etat avant :
+   monthly_net_salary : numeric
+
+-> Colonne ajoutee.
+
+Controle apres execution :
+   monthly_gross_salary : numeric, nullable=YES
+
+   OK. Vous pouvez prevenir Claude : l'etape 2 (deploiement) peut partir.
+
+Pour information : 18 fiche(s) portent un salaire NET renseigne.
+Le brut reste a saisir fiche par fiche : il ne se deduit pas du net.

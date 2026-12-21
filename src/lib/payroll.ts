@@ -68,14 +68,19 @@ function round2(n: number): number {
  * @param referenceDate   mois de reference, pour la methode "jours ouvres"
  */
 export function computeAbsenceDeduction(params: {
-  monthlySalary: number | null | undefined;
+  /**
+   * Salaire mensuel BRUT, et rien d'autre. Nomme ainsi pour qu'on ne puisse pas
+   * y glisser le net par megarde : c'est exactement ce qui s'etait produit, la
+   * page RH passant monthly_net_salary a un calcul qui annonce du brut.
+   */
+  monthlyGrossSalary: number | null | undefined;
   absenceDays: number;
   settings: HrSettings;
   isSalarie: boolean;
   referenceDate?: Date;
 }): AbsenceDeduction {
   const { absenceDays, settings, isSalarie } = params;
-  const monthlyBase = Number(params.monthlySalary || 0);
+  const monthlyBase = Number(params.monthlyGrossSalary || 0);
   const days = Math.max(0, Number(absenceDays) || 0);
   const ref = params.referenceDate || new Date();
 

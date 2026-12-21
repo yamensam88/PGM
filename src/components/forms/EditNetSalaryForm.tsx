@@ -6,7 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function EditNetSalaryForm({ driverId, initialNetSalary }: { driverId: string, initialNetSalary: string | number }) {
+export function EditNetSalaryForm({
+  driverId,
+  initialNetSalary,
+  initialGrossSalary,
+}: {
+  driverId: string;
+  initialNetSalary: string | number;
+  /** Salaire BRUT : seule base legale d'une retenue pour absence. */
+  initialGrossSalary?: string | number | null;
+}) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -39,6 +48,23 @@ export function EditNetSalaryForm({ driverId, initialNetSalary }: { driverId: st
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+      <div className="space-y-2">
+        <Label htmlFor="grossSalary" className="text-[13px] font-medium text-emerald-700">Salaire mensuel BRUT (€)</Label>
+        <p className="text-[11px] text-slate-500">
+          Le montant du contrat, avant cotisations. <strong>Seule base d&apos;une retenue pour absence</strong> :
+          tant qu&apos;il est vide, aucune retenue n&apos;est proposée.
+        </p>
+        <Input
+           id="grossSalary"
+           name="grossSalary"
+           type="number"
+           step="0.01"
+           defaultValue={initialGrossSalary ?? ""}
+           placeholder="ex: 2 600.00"
+           className="w-full bg-[#f8f9fc] border-slate-200 text-slate-900 focus-visible:ring-emerald-500"
+        />
+      </div>
+
       <div className="space-y-2">
         <Label htmlFor="netSalary" className="text-[13px] font-medium text-slate-600">Salaire net mensuel (€)</Label>
         <p className="text-[11px] text-slate-500">Affichage uniquement. Vide : estimé à ~75 % du brut.</p>

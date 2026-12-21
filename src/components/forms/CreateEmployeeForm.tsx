@@ -230,10 +230,17 @@ export function CreateEmployeeForm() {
         </div>
       )}
 
-      <div className="space-y-2.5 bg-emerald-900/5 p-5 border border-emerald-900/20 rounded-xl">
-        <Label htmlFor="monthlyNetSalary" className="text-[13px] font-medium text-emerald-600">Salaire Net / Fixe Contractuel (€) <span className="text-slate-400 font-normal lowercase">(Optionnel)</span></Label>
-        <p className="text-[11px] text-slate-500">Si renseigné, remplace l'estimation automatique (~75% du brut) dans le tableau de bord paie.</p>
-        <Input id="monthlyNetSalary" name="monthlyNetSalary" type="number" step="0.01" className="w-full bg-white border-slate-200 text-slate-900 focus-visible:ring-emerald-600" placeholder="ex: 2000.00" />
+      <div className="space-y-4 bg-emerald-900/5 p-5 border border-emerald-900/20 rounded-xl">
+        <div className="space-y-2.5">
+          <Label htmlFor="monthlyGrossSalary" className="text-[13px] font-medium text-emerald-600">Salaire mensuel BRUT (€) <span className="text-slate-400 font-normal lowercase">(optionnel)</span></Label>
+          <p className="text-[11px] text-slate-500">Le montant du contrat, avant cotisations. <strong>C&apos;est la seule base d&apos;une retenue pour absence</strong> : sans lui, aucune retenue ne sera proposée, car un montant calculé sur le net ne se justifie pas en paie.</p>
+          <Input id="monthlyGrossSalary" name="monthlyGrossSalary" type="number" step="0.01" className="w-full bg-white border-slate-200 text-slate-900 focus-visible:ring-emerald-600" placeholder="ex: 2 600.00" />
+        </div>
+        <div className="space-y-2.5">
+          <Label htmlFor="monthlyNetSalary" className="text-[13px] font-medium text-slate-600">Salaire net (€) <span className="text-slate-400 font-normal lowercase">(optionnel)</span></Label>
+          <p className="text-[11px] text-slate-500">Sert uniquement à l&apos;affichage dans le tableau de bord paie. N&apos;entre dans aucun calcul de retenue.</p>
+          <Input id="monthlyNetSalary" name="monthlyNetSalary" type="number" step="0.01" className="w-full bg-white border-slate-200 text-slate-900 focus-visible:ring-emerald-600" placeholder="ex: 2 000.00" />
+        </div>
       </div>
 
       <div className="space-y-4 p-5 border border-slate-200 bg-slate-50 rounded-xl">

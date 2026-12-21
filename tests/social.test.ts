@@ -46,20 +46,21 @@ check("Les contrats proposés dépendent du statut",
 console.log("\n── Retenue pour absence ──");
 
 const s: HrSettings = { ...DEFAULT_HR_SETTINGS };
+/** Salaire mensuel BRUT du cas de test. */
 const SALAIRE = 2000;
 
-const d3 = computeAbsenceDeduction({ monthlySalary: SALAIRE, absenceDays: 3, settings: s, isSalarie: true });
+const d3 = computeAbsenceDeduction({ monthlyGrossSalary: SALAIRE, absenceDays: 3, settings: s, isSalarie: true });
 // 2000 / 151,67 = 13,1866 €/h ; 3 j × 7 h = 21 h → 276,92 €
 check("Retenue proportionnelle aux heures de référence", near(d3.amount, 276.92, 0.05), String(d3.amount));
 check("La base de calcul est affichable", d3.formula.includes("151.67") && d3.formula.includes("21"), d3.formula);
 
-const dIndep = computeAbsenceDeduction({ monthlySalary: SALAIRE, absenceDays: 3, settings: s, isSalarie: false });
+const dIndep = computeAbsenceDeduction({ monthlyGrossSalary: SALAIRE, absenceDays: 3, settings: s, isSalarie: false });
 check("Aucune retenue possible sur un indépendant", dIndep.amount === 0 && !!dIndep.blockedReason);
 
-const dNoSalary = computeAbsenceDeduction({ monthlySalary: 0, absenceDays: 3, settings: s, isSalarie: true });
+const dNoSalary = computeAbsenceDeduction({ monthlyGrossSalary: 0, absenceDays: 3, settings: s, isSalarie: true });
 check("Sans salaire de référence, aucune retenue n'est proposée", dNoSalary.amount === 0 && !!dNoSalary.blockedReason);
 
-const dHuge = computeAbsenceDeduction({ monthlySalary: SALAIRE, absenceDays: 40, settings: s, isSalarie: true });
+const dHuge = computeAbsenceDeduction({ monthlyGrossSalary: SALAIRE, absenceDays: 40, settings: s, isSalarie: true });
 check("La retenue ne peut jamais dépasser le salaire du mois", dHuge.amount <= SALAIRE, String(dHuge.amount));
 check("Le plafonnement est signalé dans la formule", dHuge.formula.includes("plafonné"));
 
@@ -67,13 +68,13 @@ check("Le plafonnement est signalé dans la formule", dHuge.formula.includes("pl
 const ancienCalcul = 3 * 108; // 324 € — au-dessus du montant licite
 check("Le nouveau calcul est inférieur à l'ancien (coût employeur)", d3.amount < ancienCalcul, `${d3.amount} vs ${ancienCalcul}`);
 
-const dTrent = computeAbsenceDeduction({ monthlySalary: SALAIRE, absenceDays: 3, settings: { ...s, deductionMethod: "trentiemes" }, isSalarie: true });
+const dTrent = computeAbsenceDeduction({ monthlyGrossSalary: SALAIRE, absenceDays: 3, settings: { ...s, deductionMethod: "trentiemes" }, isSalarie: true });
 check("Méthode des trentièmes : 2000 ÷ 30 × 3 = 200 €", near(dTrent.amount, 200));
 
 const wd = workingDaysInMonth(new Date(Date.UTC(2026, 8, 15))); // septembre 2026
 check("Jours ouvrés de septembre 2026 = 22", wd === 22, String(wd));
 
-check("Zéro jour d'absence → aucune retenue", computeAbsenceDeduction({ monthlySalary: SALAIRE, absenceDays: 0, settings: s, isSalarie: true }).amount === 0);
+check("Zéro jour d'absence → aucune retenue", computeAbsenceDeduction({ monthlyGrossSalary: SALAIRE, absenceDays: 0, settings: s, isSalarie: true }).amount === 0);
 
 // ─────────────────────────── 3. Prime d'assiduité ───────────────────────────
 console.log("\n── Prime d'assiduité ──");
@@ -148,6 +149,42 @@ check("Un indépendant a un solde de congés nul", b4.balance === 0 && !!b4.note
 
 check("Arrondi demi-journée : 8,62 → 8,5", roundHalfDay(8.62) === 8.5);
 check("Arrondi demi-journée : 0,02 → 0", roundHalfDay(0.02) === 0);
+
+// ---------------------------------------------------------------------------
+// La retenue se calcule sur le BRUT, jamais sur le net.
+// Corrige le 21/12/2026 : la page RH passait monthly_net_salary a un calcul
+// qui annonce du brut. Sur un salaire de 2 600 € brut / 2 000 € net, chaque
+// journee d'absence etait sous-retenue d'environ 23 %, sans que rien ne le
+// signale — ni a l'employeur, ni au salarie.
+// ---------------------------------------------------------------------------
+{
+  const BRUT = 2600;
+  const NET = 2000;
+  const reglages = { ...s, deductionMethod: "trentiemes" as const };
+
+  const surBrut = computeAbsenceDeduction({ monthlyGrossSalary: BRUT, absenceDays: 3, settings: reglages, isSalarie: true });
+  const surNet = computeAbsenceDeduction({ monthlyGrossSalary: NET, absenceDays: 3, settings: reglages, isSalarie: true });
+
+  check("la retenue sur le brut vaut 3/30 du brut",
+    Math.abs(surBrut.amount - (BRUT / 30) * 3) < 0.01, String(surBrut.amount));
+  check("calculer sur le net donnerait un montant plus faible",
+    surNet.amount < surBrut.amount);
+  check("l'ecart depasse 20 % sur ce cas",
+    (surBrut.amount - surNet.amount) / surBrut.amount > 0.2,
+    String((surBrut.amount - surNet.amount) / surBrut.amount));
+  // toLocaleString("fr-FR") separe les milliers par une espace insecable fine :
+  // une comparaison naive sur « 2 600 » echoue sans que rien ne soit faux.
+  const sansEspaces = (t: string) => t.replace(/\s/g, "");
+  check("la formule affichee cite le montant utilise",
+    sansEspaces(surBrut.formula).includes("2600"), surBrut.formula);
+
+  // Sans brut renseigne, aucun montant n'est propose : mieux vaut rien
+  // qu'un chiffre injustifiable sur un bulletin de paie.
+  const sansBrut = computeAbsenceDeduction({ monthlyGrossSalary: null, absenceDays: 3, settings: reglages, isSalarie: true });
+  check("sans salaire brut, aucune retenue n'est proposee", sansBrut.amount === 0);
+  check("et la raison parle bien du brut",
+    (sansBrut.blockedReason || "").includes("BRUT"), String(sansBrut.blockedReason));
+}
 
 console.log("");
 if (failures.length) {

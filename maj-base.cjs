@@ -17,6 +17,13 @@
 const fs = require("fs");
 
 const APPLY = process.argv.includes("--appliquer");
+/**
+ * La suppression definitive d'espaces exige son propre drapeau. Sans lui,
+ * --appliquer corrige les statuts et la TVA, et ne supprime rien. Une
+ * suppression sans corbeille ne doit pas pouvoir partir en meme temps qu'une
+ * correction de routine.
+ */
+const DROP_ORGS = process.argv.includes("--supprimer-espaces");
 const out = [];
 const say = (s = "") => { out.push(s); console.log(s); };
 
@@ -114,14 +121,18 @@ const REAL_TAX_ID = "FR93912471752";
     if (danger > 0) {
       say(`   !! ${danger} espace(s) contiennent des donnees : suppression REFUSEE pour ceux-la.`);
     }
-    say("   La suppression est DEFINITIVE et sans corbeille.");
+    say("   La suppression est DEFINITIVE et sans corbeille — elle n'aura PAS lieu\n   sans le drapeau --supprimer-espaces.");
 
     const tva = await q(`SELECT id, name, tax_id FROM organizations WHERE tax_id IS NOT NULL AND tax_id <> ''`);
     tva.forEach((o) => {
       if (o.tax_id !== REAL_TAX_ID) say(`   TVA de « ${o.name} » : « ${o.tax_id} » -> « ${REAL_TAX_ID} »`);
     });
 
-    if (APPLY) {
+    if (APPLY && !DROP_ORGS) {
+      say("   -> AUCUNE suppression (il faut le drapeau --supprimer-espaces).");
+      const upd = await x(`UPDATE organizations SET tax_id = $1 WHERE tax_id IS NOT NULL AND tax_id <> '' AND tax_id <> $1`, REAL_TAX_ID);
+      say(`   -> ${upd} numero(s) de TVA corrige(s).`);
+    } else if (APPLY) {
       let supprimes = 0;
       for (const o of orgs) {
         const vide = n(o.chauffeurs) === 0 && n(o.vehicules) === 0 && n(o.tournees) === 0;

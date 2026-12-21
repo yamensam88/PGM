@@ -303,6 +303,7 @@ export async function createEmployee(formData: FormData) {
     const dailyCostStr = formData.get("dailyCost") as string;
     const monthlyCostStr = formData.get("monthlyCost") as string;
     const monthlyNetSalaryStr = formData.get("monthlyNetSalary") as string;
+    const monthlyGrossSalaryStr = formData.get("monthlyGrossSalary") as string;
     
     const paidLeaveBalanceStr = formData.get("paidLeaveBalance") as string;
     const paidLeaveReferenceDateStr = formData.get("paidLeaveReferenceDate") as string;
@@ -317,6 +318,7 @@ export async function createEmployee(formData: FormData) {
     const globalMonthlyCost = monthlyCostStr ? Number(monthlyCostStr) : null;
 
     const monthlyNetSalary = monthlyNetSalaryStr ? Number(monthlyNetSalaryStr) : null;
+    const monthlyGrossSalary = monthlyGrossSalaryStr ? Number(monthlyGrossSalaryStr) : null;
 
     const hireDate = new Date(hireDateStr);
 
@@ -390,6 +392,7 @@ export async function createEmployee(formData: FormData) {
         daily_base_cost: dailyCost,
         hourly_cost: globalMonthlyCost,
         monthly_net_salary: monthlyNetSalary,
+        monthly_gross_salary: monthlyGrossSalary,
         paid_leave_balance: paidLeaveBalanceStr ? Number(paidLeaveBalanceStr) : 0,
         paid_leave_reference_date: paidLeaveReferenceDateStr ? new Date(paidLeaveReferenceDateStr) : null,
         justified_absences: justifiedAbsencesStr ? Number(justifiedAbsencesStr) : 0,
@@ -749,19 +752,34 @@ export async function updateDriverNetSalary(formData: FormData) {
 
     const driverId = formData.get("driverId") as string;
     const netSalaryStr = formData.get("netSalary") as string;
-    
+    const grossSalaryStr = formData.get("grossSalary") as string;
+
     if (!driverId) throw new Error("ID du chauffeur manquant.");
 
     // If empty string, set to null to fallback to auto-estimation
     const netSalary = (netSalaryStr && netSalaryStr.trim() !== "") ? Number(netSalaryStr) : null;
+    const grossSalary = (grossSalaryStr && grossSalaryStr.trim() !== "") ? Number(grossSalaryStr) : null;
 
     if (netSalary !== null && (isNaN(netSalary) || netSalary < 0)) {
        throw new Error("Salaire net invalide.");
     }
+    if (grossSalary !== null && (isNaN(grossSalary) || grossSalary < 0)) {
+       throw new Error("Salaire brut invalide.");
+    }
+    // Un brut inferieur au net est impossible : c'est une inversion de saisie,
+    // et elle fausserait toutes les retenues du salarie concerne.
+    if (grossSalary !== null && netSalary !== null && grossSalary < netSalary) {
+       throw new Error("Le salaire brut ne peut pas être inférieur au net : les deux montants semblent inversés.");
+    }
 
     await prisma.driver.update({
        where: { id: driverId, organization_id: orgId },
-       data: { monthly_net_salary: netSalary } as any
+       data: {
+         monthly_net_salary: netSalary,
+         // Le champ n'est ecrit que s'il est present : une modale qui ne
+         // l'affiche pas ne doit pas l'effacer en silence.
+         ...(formData.has("grossSalary") ? { monthly_gross_salary: grossSalary } : {}),
+       } as any
     });
 
     revalidatePath("/dispatch/hr");
