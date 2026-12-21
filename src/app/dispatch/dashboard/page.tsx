@@ -15,8 +15,9 @@ import { PageShell } from "@/components/layout/PageShell";
 import { HeadcountCard } from "@/components/dashboard/HeadcountCard";
 import { FleetCard } from "@/components/dashboard/FleetCard";
 import { resolvePeriod, parisToday } from "@/lib/period";
-import { allocateFuelPerKm, detectCostModelGaps } from "@/lib/fuel";
-import { CostModelGuard } from "@/components/dashboard/CostModelGuard";
+import { allocateFuelPerKm, WEAR_COST_PER_KM_RANGE } from "@/lib/fuel";
+import { ReadinessBar } from "@/components/dashboard/ReadinessBar";
+import { computeReadiness } from "@/lib/readiness";
 import { UnassignedSalariedGuard } from "@/components/dashboard/UnassignedSalariedGuard";
 import { DecisionReport } from "@/components/dashboard/DecisionReport";
 import { orgCan } from "@/lib/plans";
@@ -134,7 +135,12 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   const p_allActiveEmployees = prisma.driver.findMany({ where: { organization_id: orgId, status: 'active' }, include: { hr_events: { where: { start_date: { lte: endDate }, OR: [{ end_date: { gte: startDate } }, { end_date: null }] } } } });
   const p_maintenanceVehiclesList = prisma.vehicle.findMany({ where: { organization_id: orgId, status: 'maintenance' } });
   const p_inactiveVehiclesList = prisma.vehicle.findMany({ where: { organization_id: orgId, status: 'inactive' } });
-  void Promise.all([p_rawRuns, p_interventionCostsRaw, p_hrEvents, p_grantedBonuses, p_activeVehicles, p_allActiveEmployees, p_maintenanceVehiclesList, p_inactiveVehiclesList]).catch(() => {});
+  const p_clientsCount = prisma.client.count({ where: { organization_id: orgId } });
+  const p_rateCards = prisma.rateCard.findMany({
+    where: { organization_id: orgId },
+    select: { status: true, pricing_mode: true, unit_price_stop: true, unit_price_package: true, base_daily_flat: true },
+  });
+  void Promise.all([p_rawRuns, p_interventionCostsRaw, p_hrEvents, p_grantedBonuses, p_activeVehicles, p_allActiveEmployees, p_maintenanceVehiclesList, p_inactiveVehiclesList, p_clientsCount, p_rateCards]).catch(() => {});
 
 
   // 3. Fetch Runs for the period
@@ -467,12 +473,27 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   ).size;
 
   const totalActiveVehiclesCount = activeVehicles.length;
-  // Postes de cout absents du calcul : on les chiffre au lieu de les laisser disparaitre.
-  const costModel = detectCostModelGaps({
+  // Fiabilite des chiffres : ce qui manque pour que la marge affichee soit vraie.
+  // Le detail complet est sur /dispatch/mise-en-route ; ici on n'affiche qu'un resume.
+  const readinessClientsCount = await p_clientsCount;
+  const readinessRateCards = await p_rateCards;
+  const readiness = computeReadiness({
     vehicles: activeVehicles as any,
-    totalKm: fuelAllocation.totalKm,
-    totalFuel: fuelAllocation.total,
+    drivers: allActiveEmployees as any,
+    clientsCount: readinessClientsCount,
+    rateCards: readinessRateCards as any,
+    completedRunsCount: completedRuns.length,
+    monthlyFixedCosts: monthlyFixedCostAdmin,
+    subscriptionStatus: org?.subscription_status,
   });
+  // Seul poste chiffrable : l'usure au kilometre, absente du parc.
+  const readinessEuroImpact =
+    readiness.steps.find((x) => x.id === "usure-km")?.status !== "ok" && fuelAllocation.totalKm > 0
+      ? {
+          low: fuelAllocation.totalKm * WEAR_COST_PER_KM_RANGE.low,
+          high: fuelAllocation.totalKm * WEAR_COST_PER_KM_RANGE.high,
+        }
+      : null;
 
   const maintenanceVehiclesList = await p_maintenanceVehiclesList;
   const totalMaintenanceVehiclesCount = maintenanceVehiclesList.length;
@@ -869,7 +890,7 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
 
         <UnassignedSalariedGuard drivers={unassignedSalariedNoStatus} dateISO={guardDayISO} dateLabel={guardDayLabel} />
 
-        <CostModelGuard gaps={costModel.gaps} settingsHref="/dispatch/runs" />
+        <ReadinessBar report={readiness} euroImpact={readinessEuroImpact} />
 
         {/* Effectifs + parc : composants partages avec Exploitation et RH */}
         <div className="flex flex-col md:flex-row gap-4 mb-6">

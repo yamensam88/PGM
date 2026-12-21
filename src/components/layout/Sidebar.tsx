@@ -3,28 +3,13 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import {
-  LayoutDashboard,
-  Route,
-  Truck,
-  Users,
-  ShieldAlert,
-  BarChart3,
-  Settings,
-  Briefcase,
-  History,
-  CreditCard,
-  Menu,
-  Map,
-  Lock,
-  Radio,
-  Clock,
-} from "lucide-react";
+import { LayoutDashboard, Route, Truck, Users, ShieldAlert, BarChart3, Settings, Briefcase, History, CreditCard, Menu, Map, Lock, Radio, Clock, ClipboardCheck } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
 const navItems = [
   { name: "Direction", href: "/dispatch/dashboard", icon: LayoutDashboard },
+  { name: "Mise en route", href: "/dispatch/mise-en-route", icon: ClipboardCheck },
   { name: "Exploitation & Flotte", href: "/dispatch/runs", icon: Route },
   { name: "RH", href: "/dispatch/hr", icon: Users },
   { name: "Simulateur / Reprise", href: "/dispatch/retroactive", icon: History },
