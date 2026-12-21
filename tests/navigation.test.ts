@@ -118,8 +118,11 @@ check(
   ] as const) {
     if (!hrefs.some((h) => h.startsWith(page + "?tab="))) continue;
     const src = readFileSync(join(ROOT, file), "utf8");
+    // Le rendu serveur ne suffit pas : le routeur de Next peut servir une
+    // version mise en cache de la page, ouverte sur un autre onglet. La page
+    // doit donc relire l'URL cote client — c'est ce que fait UrlTabs.
     check(`${page} ouvre bien l'onglet demande par l'URL`,
-      src.includes("defaultValue={initialTab}"), "defaultValue fige");
+      src.includes("<UrlTabs serverValue={initialTab}"), "onglet fige au rendu serveur");
   }
 
   // Les etapes qui parlent de vehicules doivent ouvrir la flotte.
@@ -128,6 +131,16 @@ check(
   check("les 4 etapes vehicule sont presentes", vehicule.length === 4, String(vehicule.length));
   const mauvais = vehicule.filter((b) => !/href: "\/dispatch\/runs\?tab=vehicles"/.test(b));
   check("chaque etape vehicule ouvre l'onglet Flotte", mauvais.length === 0, String(mauvais.length));
+}
+
+// Le composant qui relit l'URL doit rester controle : s'il repassait en
+// defaultValue, le bug reviendrait sans que rien ne casse visiblement.
+{
+  const url = readFileSync(join(ROOT, "src/components/layout/UrlTabs.tsx"), "utf8");
+  check("UrlTabs pilote l'onglet en mode controle", /value=\{value\}/.test(url));
+  check("UrlTabs rend la main a l'utilisateur apres son clic", /onValueChange=/.test(url));
+  check("UrlTabs relit l'URL reelle du navigateur", url.includes("window.location.search"));
+  check("UrlTabs ignore un onglet inconnu", url.includes("allowed.includes(asked)"));
 }
 
 console.log("");

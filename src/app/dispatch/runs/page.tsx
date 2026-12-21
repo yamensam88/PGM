@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Plus, MoreHorizontal, Edit, Wrench, Trash2, AlertTriangle, History, Fuel, Truck } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { UrlTabs } from "@/components/layout/UrlTabs";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -582,7 +583,7 @@ export default async function DispatchRunsPage({ searchParams }: { searchParams:
            );
         })()}
 
-        <Tabs defaultValue={initialTab} className="w-full">
+        <UrlTabs serverValue={initialTab} allowed={RUNS_TABS} className="w-full">
           <div className="w-full overflow-x-auto overflow-y-hidden scrollbar-hide py-1 mb-6 flex items-center">
             <TabsList className="w-max flex flex-nowrap justify-start bg-zinc-100/50 dark:bg-slate-800 border border-zinc-200/50 dark:border-slate-700 h-auto p-1.5">
               <TabsTrigger value="runs" className="text-[15px] sm:text-base px-4 sm:px-6 whitespace-nowrap">Tournées (Par Date)</TabsTrigger>
@@ -756,7 +757,7 @@ export default async function DispatchRunsPage({ searchParams }: { searchParams:
               </Tabs>
             </div>
           </TabsContent>
-        </Tabs>
+        </UrlTabs>
     </PageShell>
   );
 }

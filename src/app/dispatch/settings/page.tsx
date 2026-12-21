@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { UrlTabs } from "@/components/layout/UrlTabs";
 import { Building2, Key, Scale, Users, Settings } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
@@ -104,7 +105,7 @@ export default async function SettingsPage({
           description="Gérez la configuration de votre organisation de transport."
         />
 
-        <Tabs defaultValue={initialTab} className="w-full">
+        <UrlTabs serverValue={initialTab} allowed={SETTINGS_TABS} className="w-full">
           <TabsList className="grid w-full lg:w-[760px] grid-cols-5 mb-6 bg-zinc-100 dark:bg-white h-11">
             <TabsTrigger value="general" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">Général</TabsTrigger>
             <TabsTrigger value="users" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">Utilisateurs</TabsTrigger>
@@ -230,7 +231,7 @@ export default async function SettingsPage({
               </CardContent>
             </Card>
           </TabsContent>
-        </Tabs>
+        </UrlTabs>
     </PageShell>
   );
 }
