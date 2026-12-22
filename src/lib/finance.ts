@@ -43,27 +43,62 @@ export function resolveRateCard(run: any): RateLike | null {
 }
 
 /**
- * ATTENTION — fonction NON APPELEE, et qui contredit la formule en vigueur.
+ * DERIVATION UNIQUE des colis factures, a partir de ce que l'utilisateur saisit.
  *
- * Elle pose le relais comme un SOUS-ENSEMBLE des livres (relayDelivered =
- * min(delivered, relay)). computeRunRevenue, lui, recoit des directs DEJA NETS
- * et y ajoute les relais. Les deux ecrans de cloture ne derivent d'ailleurs pas
- * ces nombres de la meme facon : l'app chauffeur retire les relais du
- * chargement, la cloture dispatch les ajoute. Sur 100 charges / 5 retours /
- * 20 relais, cela fait 118,50 EUR d'un cote et 148,50 EUR de l'autre.
+ * C'est le seul endroit ou l'on decide combien de colis sont factures et a quel
+ * titre. Avant, chaque ecran de cloture avait sa propre arithmetique, et les
+ * deux ne disaient pas la meme chose :
  *
- * Tant que la regle metier n'est pas tranchee, cette fonction reste ici comme
- * temoin de la troisieme lecture possible — mais elle ne doit pas etre appelee :
- * ce serait introduire une quatrieme facon de compter les memes colis.
+ *   App chauffeur    : livres = charges - retours, puis relais retires des
+ *                      directs. Un colis relais rapporte 0,30 EUR.
+ *   Cloture dispatch : directs = charges - avises - retours, et les relais
+ *                      s'ajoutaient. Un colis relais rapportait 1,50 + 0,30 EUR.
+ *
+ * Sur 100 charges / 5 retours / 20 relais : 118,50 EUR d'un cote, 148,50 EUR de
+ * l'autre. La meme tournee, 30 EUR d'ecart, selon l'ecran utilise.
+ *
+ * La grille tarifaire tranche : son champ s'intitule << Colis relais (EUR) >>,
+ * pas << supplement relais >>. C'est donc un PRIX, pas un bonus : un colis
+ * depose en relais rapporte 0,30 EUR AU LIEU de 1,50 EUR, et ne peut pas
+ * compter dans les deux cases. Les relais sortent donc du chargement.
+ *
+ * Cette fonction reproduit exactement l'arithmetique de l'app chauffeur :
+ * a avises nuls, directs = charges - relais - retours, identique a
+ * (charges - retours) - min(charges - retours, relais).
  */
-export function computeDeliveredPackages(run: any): {
+export interface DeliveredInput {
+  /** Colis charges au depart, RELAIS COMPRIS. */
+  loaded?: unknown;
+  /** Colis prevus pour un point relais, pris sur le chargement. */
+  relayPlanned?: unknown;
+  /** Colis directs non remis (client absent). */
+  advisedDirect?: unknown;
+  /** Colis relais non remis. */
+  advisedRelay?: unknown;
+  /** Colis rentres au depot. */
+  returned?: unknown;
+}
+
+export function deriveDeliveredPackages(input: DeliveredInput): {
   directDelivered: number;
   relayDelivered: number;
 } {
-  const delivered = Math.max(0, num(run?.packages_delivered));
-  const relay = Math.max(0, num(run?.packages_relay));
-  const relayDelivered = Math.min(delivered, relay);
-  const directDelivered = Math.max(0, delivered - relayDelivered);
+  const loaded = Math.max(0, num(input.loaded));
+  const relayPlanned = Math.max(0, num(input.relayPlanned));
+  const advisedDirect = Math.max(0, num(input.advisedDirect));
+  const advisedRelay = Math.max(0, num(input.advisedRelay));
+  const returned = Math.max(0, num(input.returned));
+
+  // Colis reellement remis : ni rentres au depot, ni avises. C'est le plafond
+  // de tout ce qui peut etre facture.
+  //
+  // Plafonner les relais sur le CHARGEMENT au lieu des colis remis facturait
+  // des colis revenus au depot : sur 50 charges, 10 retours et 50 relais
+  // annonces, on facturait 50 relais alors que 40 seulement avaient ete remis.
+  const remis = Math.max(0, loaded - returned - advisedDirect - advisedRelay);
+  const relayDelivered = Math.min(remis, Math.max(0, relayPlanned - advisedRelay));
+  const directDelivered = Math.max(0, remis - relayDelivered);
+
   return { directDelivered, relayDelivered };
 }
 

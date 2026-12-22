@@ -6,7 +6,7 @@ import { assertStrongPassword } from "@/lib/password";
 import { TRIAL_DURATION_DAYS } from "@/lib/plans";
 import { normalizeWorker } from "@/lib/worker";
 import { clearFailedAttempts } from "@/lib/login-throttle";
-import { driverCostFor, computeRunRevenue } from "@/lib/finance";
+import { driverCostFor, computeRunRevenue, deriveDeliveredPackages } from "@/lib/finance";
 import { countWorkingDays } from "@/lib/calendar";
 import { randomBytes } from "crypto";
 import { blockingMessage } from "@/lib/run-validation";
@@ -1023,9 +1023,19 @@ export async function finishRun(formData: FormData) {
     const price_parcel = Number(run.rate_card?.unit_price_package || 0);
     const bonus_relay = Number(run.rate_card?.bonus_relay_point || 0);
     
-    // NOTE MÉTIER: La facturation se fait uniquement au colis livré avec un tarif distinct pour le relais direct vs livré
-    const direct_delivered = Math.max(0, (run.packages_loaded || 0) - advised_parcels_direct - packages_returned);
-    const relay_delivered = Math.max(0, (run.packages_relay || 0) - advised_parcels_relay);
+    // La facturation se fait au colis livre, avec un tarif distinct pour le
+    // relais. La derivation est commune aux deux ecrans de cloture depuis
+    // deriveDeliveredPackages : ici, les relais n'etaient PAS retires des
+    // directs, si bien que les memes colis etaient factures 1,50 EUR en direct
+    // puis 0,30 EUR en relais.
+    const { directDelivered: direct_delivered, relayDelivered: relay_delivered } =
+      deriveDeliveredPackages({
+        loaded: run.packages_loaded,
+        relayPlanned: run.packages_relay,
+        advisedDirect: advised_parcels_direct,
+        advisedRelay: advised_parcels_relay,
+        returned: packages_returned,
+      });
     
     const revenue_calculated = computeRunRevenue({ rate_card: { base_daily_flat: base_flat, unit_price_stop: price_stop, unit_price_package: price_parcel, bonus_relay_point: bonus_relay }, packages_delivered: direct_delivered, packages_relay: relay_delivered, packages_advised_relay: 0, stops_completed: stops_done });
     
@@ -1544,7 +1554,10 @@ export async function createRun(formData: FormData) {
         const price_parcel = Number(rateCard?.unit_price_package || 0);
         const bonus_relay = Number(rateCard?.bonus_relay_point || 0);
 
-        // On the form, we only receive the total delivered, we allocate relay packages delivery first
+        // Ce formulaire donne directement le TOTAL livre, pas le chargement : on
+        // y preleve les relais d'abord. Meme regle que deriveDeliveredPackages
+        // (un colis relais est facture a son prix, jamais en plus du direct),
+        // exprimee sur l'autre jeu d'entrees.
         const relay_delivered = Math.min(packages_delivered, packages_relay);
         const direct_delivered = Math.max(0, packages_delivered - relay_delivered);
         stored_direct = direct_delivered;
@@ -2226,9 +2239,11 @@ export async function saveUnifiedDelivery(formData: FormData) {
       const price_parcel = Number(rateCardToUse?.unit_price_package || 0);
       const bonus_relay = Number(rateCardToUse?.bonus_relay_point || 0);
       
-      // CA facturé sur les colis LIVRÉS (relais d'abord), cohérent avec createRun / finance.ts
-      const relay_delivered = Math.min(delivered, relay);
-      const direct_delivered = Math.max(0, delivered - relay_delivered);
+      // Meme derivation que la cloture dispatch, depuis finance.ts. Le resultat
+      // est identique a l'ancien calcul de cet ecran : c'etait deja la bonne
+      // regle, elle n'etait simplement pas partagee.
+      const { directDelivered: direct_delivered, relayDelivered: relay_delivered } =
+        deriveDeliveredPackages({ loaded, relayPlanned: relay, returned });
       const revenue_calculated = computeRunRevenue({ rate_card: { base_daily_flat: base_flat, unit_price_stop: price_stop, unit_price_package: price_parcel, bonus_relay_point: bonus_relay }, packages_delivered: direct_delivered, packages_relay: relay_delivered, packages_advised_relay: 0, stops_completed: collected });
 
       // fix P0-08 / P0-09 : date métier effective de la tournée = date saisie (formRunDate),
