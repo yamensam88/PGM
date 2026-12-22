@@ -68,3 +68,7 @@ sortie-enquete.txt
 enquete-finitions.txt
 sortie-finir.txt
 annulation-doublons-*.json
+annulation-vehicule-*.json
+correction-vehicule-*.txt
+sortie-diag.txt
+diag-menconi.cjs
