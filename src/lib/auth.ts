@@ -43,6 +43,16 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Ce compte est suspendu. Contactez l'administrateur de votre espace.");
         }
 
+        // La colonne deleted_at existe sur users mais n'etait lue nulle part.
+        // Aujourd'hui la suppression d'un compte est definitive, donc le cas ne
+        // se presente pas ; le jour ou l'archivage remplace la suppression — et
+        // il le devrait, pour garder la trace des connexions — un compte
+        // archive resterait utilisable sans cette ligne. Un salarie parti qui
+        // se reconnecte, c'est le genre d'oubli qu'on decouvre trop tard.
+        if (user.deleted_at) {
+          throw new Error("Identifiant ou mot de passe incorrect.");
+        }
+
         const isValid = await bcrypt.compare(credentials.password, user.password_hash);
 
         if (!isValid) {

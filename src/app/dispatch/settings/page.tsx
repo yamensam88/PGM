@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UrlTabs } from "@/components/layout/UrlTabs";
-import { Building2, Key, Scale, Users, Settings } from "lucide-react";
+import { Building2, Key, Scale, Users, Settings, Download } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 
@@ -228,6 +228,37 @@ export default async function SettingsPage({
                     lastName: (session?.user as any)?.last_name,
                   }}
                 />
+              </CardContent>
+            </Card>
+
+            {/* L'article 10 des CGV engage PGM sur la reversibilite : le client
+                peut exporter ses donnees a tout moment, dans un format lisible
+                par machine. Rien ne le permettait ; c'etait un manquement
+                contractuel, et le droit a la portabilite du RGPD avec. */}
+            <Card className="border-zinc-200 shadow-sm dark:border-slate-200 dark:bg-white/50">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Download className="w-5 h-5 text-indigo-500" /> Exporter mes données
+                </CardTitle>
+                <CardDescription>
+                  Tout ce que votre espace contient, dans un seul fichier JSON : tournées,
+                  chauffeurs, véhicules, clients, grilles, écritures, RH, journal.
+                  Vos données vous appartiennent et sortent quand vous le décidez.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <a
+                  href="/api/export"
+                  className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700"
+                >
+                  <Download className="h-4 w-4" aria-hidden />
+                  Télécharger l&apos;export complet
+                </a>
+                <p className="text-[12px] leading-relaxed text-slate-500">
+                  Les empreintes de mots de passe et les jetons de réinitialisation en sont
+                  volontairement exclus : ce sont des données de l&apos;application, pas les
+                  vôtres, et les faire voyager n&apos;apporterait rien.
+                </p>
               </CardContent>
             </Card>
           </TabsContent>

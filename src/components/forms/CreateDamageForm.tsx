@@ -70,7 +70,12 @@ export function CreateDamageForm({ runId, vehicleId, drivers, onSuccess }: { run
       </div>
 
       <div className="grid grid-cols-4 items-center gap-4">
-        <Label htmlFor="document" className="text-right font-medium text-slate-600 text-[13px]">Justificatif (Optionnel)</Label>
+        <Label htmlFor="document" className="text-right font-medium text-slate-600 text-[13px]">
+          Justificatif (Optionnel)
+          <span className="block text-[11px] font-normal text-amber-600">
+            Seul le nom du fichier est conservé
+          </span>
+        </Label>
         <Input id="document" name="document" type="file" accept="image/*,.pdf" className="col-span-3 cursor-pointer file:cursor-pointer bg-white border-slate-200 text-slate-700 focus-visible:ring-zinc-600 file:text-slate-600 file:bg-white" />
       </div>
 

@@ -87,7 +87,12 @@ export function CreateMaintenanceForm({ vehicleId, scheduledRdv, onSuccess }: Cr
       </div>
 
       <div className="grid grid-cols-4 items-center gap-4">
-        <Label htmlFor="document" className="text-right">Justificatif / Facture</Label>
+        <Label htmlFor="document" className="text-right">
+          Justificatif / Facture
+          <span className="block text-[11px] font-normal text-amber-600">
+            Seul le nom du fichier est conservé
+          </span>
+        </Label>
         <Input id="document" name="document" type="file" accept="image/*,.pdf" className="col-span-3 cursor-pointer file:cursor-pointer" />
       </div>
 

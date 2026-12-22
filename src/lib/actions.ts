@@ -1841,9 +1841,14 @@ export async function addMaintenanceLog(formData: FormData) {
 
     const serviceDate = new Date(date_input);
     
+    // Le fichier n'est PAS conserve : aucun stockage n'est branche, et rien ne
+    // sert /uploads. On enregistrait pourtant une URL de ce dossier, qui menait
+    // donc vers le vide — un justificatif d'entretien qu'on croit archive et qui
+    // n'existe pas est pire que pas de justificatif du tout. On garde le NOM du
+    // fichier comme reference, en le nommant pour ce qu'il est.
     let documentUrl = null;
     if (document_file && document_file.size > 0) {
-       documentUrl = `/uploads/org_${orgId}/maintenance_${vehicle_id}_${Date.now()}_${document_file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
+       documentUrl = `document non conserve : ${document_file.name.replace(/[^\w. -]/g, "_").slice(0, 120)}`;
     }
 
     // SECURITY CHECK: Verify Ownership of Vehicle
@@ -1941,9 +1946,12 @@ export async function reportVehicleDamage(formData: FormData) {
 
     const incidentDate = new Date(date_input);
 
+    // Meme remarque que pour l'entretien : le fichier n'est pas conserve. Sur une
+    // casse vehicule, la photo est une piece dans un litige avec un chauffeur ou
+    // un assureur. Laisser croire qu'elle est archivee est le plus grave des deux.
     let documentUrl = null;
     if (document_file && document_file.size > 0) {
-       documentUrl = `/uploads/org_${orgId}/damage_${vehicle_id}_${Date.now()}_${document_file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
+       documentUrl = `document non conserve : ${document_file.name.replace(/[^\w. -]/g, "_").slice(0, 120)}`;
     }
 
     await prisma.$transaction(async (tx) => {
