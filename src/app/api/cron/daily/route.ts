@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import prisma from "@/lib/prisma";
 import { sendTrialWarningEmail, sendRenewalWarningEmail } from "@/lib/emails";
+import { envoyerPointHebdomadaire } from "@/lib/weekly-send";
 
 // This route receives a GET request every day from a Cron Job Service (like Vercel Cron)
 export async function GET(request: Request) {
@@ -82,13 +83,31 @@ export async function GET(request: Request) {
        }
     }
 
+    // --- TACHE 3 : LE POINT HEBDOMADAIRE, LE LUNDI ---
+    //
+    // Il est declenche ici plutot que par sa propre entree dans vercel.json :
+    // l'offre Hobby n'autorise que deux taches planifiees, et elles sont deja
+    // prises. Une troisieme entree serait refusee au deploiement, et le point
+    // hebdomadaire ne partirait jamais sans que rien ne le signale.
+    let digestsSent = 0;
+    if (now.getUTCDay() === 1) {
+      try {
+        digestsSent = await envoyerPointHebdomadaire(now);
+      } catch (e) {
+        // Le point hebdomadaire ne doit jamais faire echouer les alertes
+        // d'essai et de renouvellement, qui portent du chiffre d'affaires.
+        console.error("[cron:daily] point hebdomadaire ignore :", e instanceof Error ? e.message : e);
+      }
+    }
+
     return NextResponse.json({ 
        success: true, 
        message: "Cron executed successfully",
        stats: {
           trialAlertsSent,
           trialsExpired,
-          renewalAlertsSent
+          renewalAlertsSent,
+          digestsSent
        }
     });
 
