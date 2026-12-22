@@ -61,3 +61,6 @@ correction-tournees-*.txt
 sauvegardes/
 sortie-sauvegarde.txt
 sauvegarde-donnees.txt
+sortie-ca.txt
+correction-ca-*.txt
+annulation-ca-*.json
