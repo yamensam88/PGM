@@ -58,3 +58,6 @@ pages_list.txt
 annulation-tournees-*.json
 sortie-tournees.txt
 correction-tournees-*.txt
+sauvegardes/
+sortie-sauvegarde.txt
+sauvegarde-donnees.txt
