@@ -1,0 +1,40 @@
+MODE LECTURE — rien ne sera modifie
+================================================================
+
+Tournees terminees relues : 2568
+
+Ecartees : 2262 ont deja un cout, 0 sans loyer en fiche, 0 au kilometrage aberrant, 0 anterieures a la fiche, 0 sans vehicule.
+
+A. Tournees a cout vehicule nul, recalculables : 107
+     HF-640-WF      31 tournee(s)    1 223,88 EUR  du 2026-04-30 au 2026-10-08
+     HK-706-AR      21 tournee(s)      829,08 EUR  du 2026-05-19 au 2026-09-21
+     HG-676-QQ      21 tournee(s)      704,76 EUR  du 2026-04-01 au 2026-09-15
+     HF-655-WF       7 tournee(s)      278,32 EUR  du 2026-11-05 au 2026-12-21
+     HD-204-EB       5 tournee(s)      197,40 EUR  du 2026-08-19 au 2026-08-24
+     HK-212-CR       2 tournee(s)       79,52 EUR  du 2026-10-15 au 2026-11-07
+     HK-297-CS       2 tournee(s)       79,52 EUR  du 2026-10-20 au 2026-12-08
+     HK-222-CR       2 tournee(s)       79,52 EUR  du 2026-12-04 au 2026-12-18
+     HB-941-CY       2 tournee(s)       78,96 EUR  du 2026-04-01 au 2026-11-21
+     HK-695-AR       2 tournee(s)       78,96 EUR  du 2026-06-09 au 2026-07-04
+     GZ-336-GD       2 tournee(s)       78,96 EUR  du 2026-07-06 au 2026-07-07
+     HJ-361-WC       2 tournee(s)       78,96 EUR  du 2026-07-11 au 2026-09-10
+     HK-708-AR       2 tournee(s)       78,96 EUR  du 2026-09-03 au 2026-09-17
+     HG-424-ES       2 tournee(s)       67,12 EUR  du 2026-05-18 au 2026-08-14
+     Hk-214-cr       1 tournee(s)       39,76 EUR  du 2026-10-14 au 2026-10-14
+     HE-906-AM       1 tournee(s)       39,48 EUR  du 2026-09-05 au 2026-09-05
+     GT-078-JE       1 tournee(s)       39,48 EUR  du 2026-11-25 au 2026-11-25
+     GX-500-EP       1 tournee(s)       33,56 EUR  du 2026-04-01 au 2026-04-01
+     Cout a imputer : 4 086,20 EUR — autant de marge en moins.
+       2026-04-01  HG-676-QQ    0,00 -> 33,56 EUR   (marge 21,10 EUR -> -12,46 EUR)
+       2026-04-01  HB-941-CY    0,00 -> 39,48 EUR   (marge 58,10 EUR -> 18,62 EUR)
+       2026-04-01  GX-500-EP    0,00 -> 33,56 EUR   (marge -86,94 EUR -> -120,50 EUR)
+       2026-04-30  HF-640-WF    0,00 -> 39,48 EUR   (marge 62,50 EUR -> 23,02 EUR)
+       2026-05-02  HF-640-WF    0,00 -> 39,48 EUR   (marge 25,60 EUR -> -13,88 EUR)
+       2026-05-18  HG-424-ES    0,00 -> 33,56 EUR   (marge 73,31 EUR -> 39,75 EUR)
+       2026-05-19  HK-706-AR    0,00 -> 39,48 EUR   (marge 143,78 EUR -> 104,30 EUR)
+       2026-05-30  HG-676-QQ    0,00 -> 33,56 EUR   (marge -71,82 EUR -> -105,38 EUR)
+       ... et 99 autre(s)
+
+================================================================
+Rien n'a ete modifie. 107 tournee(s) seraient corrigees.
+Pour appliquer : node correction-vehicule.cjs --appliquer
