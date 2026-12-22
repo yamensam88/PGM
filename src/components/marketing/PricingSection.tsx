@@ -76,7 +76,7 @@ export function PricingSection() {
           >
             Annuel
             <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${annual ? "bg-indigo-600 text-white" : "bg-indigo-500/15 text-indigo-400"}`}>
-              −20%
+              2 mois offerts
             </span>
           </button>
         </div>
@@ -160,7 +160,7 @@ export function PricingSection() {
                 <>
                   <div className="flex justify-between gap-4 text-indigo-300/80">
                     <dt>Remise annuelle</dt>
-                    <dd className="tabular-nums">−20 %</dd>
+                    <dd className="tabular-nums">− 2 mois (−17 %)</dd>
                   </div>
                   <div className="flex justify-between gap-4 border-t border-white/10 pt-2 font-semibold text-white">
                     <dt>Facturé, par mois</dt>

@@ -7,6 +7,9 @@
  *   6e au 15e véhicule    : 22 €/mois chacun
  *   16e et au-delà        : 16 €/mois chacun
  *
+ * En annuel, la même grille est facturée dix mois (deux mois offerts) :
+ * 290 / 220 / 160 € par véhicule et par an.
+ *
  * Tarification PAR TRANCHE (graduated), pas par palier : le passage d'un
  * véhicule à l'autre ne change jamais le prix des véhicules précédents.
  * L'ancienne grille créait une marche de +151 % entre 5 et 6 véhicules
@@ -32,8 +35,21 @@ export const PRICING_BANDS: readonly PricingBand[] = [
   { upTo: Number.POSITIVE_INFINITY, unitPrice: 16 },
 ] as const;
 
-/** Remise annuelle : deux mois offerts, soit environ −20 %. */
-export const ANNUAL_DISCOUNT = 0.2;
+/**
+ * Remise annuelle : l'année est facturée DIX mois, soit deux mois offerts.
+ *
+ * C'est ce que dit l'article 3 des CGV (« le montant correspond à dix mois de
+ * l'abonnement mensuel ») et c'est le barème posé dans Stripe
+ * (290 / 220 / 160 € par véhicule et par an).
+ *
+ * Jusqu'au 22/12/2026 ce fichier appliquait −20 % (soit 12 × 0,8 = 9,6 mois) :
+ * l'application annonçait 3 965 € à un client de 18 véhicules que Stripe
+ * prélevait 4 130 €. L'écart se découvrait à l'écran de paiement.
+ */
+export const ANNUAL_MONTHS_BILLED = 10;
+
+/** Remise réelle qui en découle : 1 − 10/12, soit 16,67 %. Pour l'affichage. */
+export const ANNUAL_DISCOUNT = 1 - ANNUAL_MONTHS_BILLED / 12;
 
 /** Un véhicule au minimum : un espace sans véhicule n'est pas facturable. */
 export const MIN_BILLED_VEHICLES = 1;
@@ -109,9 +125,9 @@ export function monthlyPriceForVehicles(vehicles: number): number {
   return priceBreakdown(vehicles).monthlyTotal;
 }
 
-/** Montant annuel HT (12 mois moins la remise), arrondi à l'euro. */
+/** Montant annuel HT : dix mensualités. Entier par construction. */
 export function annualPriceForVehicles(vehicles: number): number {
-  return Math.round(monthlyPriceForVehicles(vehicles) * 12 * (1 - ANNUAL_DISCOUNT));
+  return monthlyPriceForVehicles(vehicles) * ANNUAL_MONTHS_BILLED;
 }
 
 /** Équivalent mensuel de l'offre annuelle, arrondi à l'euro. */

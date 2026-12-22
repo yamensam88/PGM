@@ -20,6 +20,7 @@ import {
   priceFor,
   PRICING_BANDS,
   ANNUAL_DISCOUNT,
+  ANNUAL_MONTHS_BILLED,
 } from "../src/lib/pricing";
 
 let passed = 0;
@@ -105,14 +106,47 @@ check("une valeur non numerique retombe sur le minimum", billedVehicles(NaN as a
 check("les decimales sont tronquees", billedVehicles(7.9) === 7);
 
 // --- Annuel -----------------------------------------------------------------
-check("remise annuelle de 20 %", ANNUAL_DISCOUNT === 0.2);
+// L'annuel vaut DIX mensualites : deux mois offerts. C'est ce que disent les CGV
+// (article 3) et c'est le barome pose dans Stripe (290 / 220 / 160 EUR par an).
+// Ces trois sources doivent rester d'accord : si l'une bouge, ce test tombe.
+check("l'annee est facturee dix mois", ANNUAL_MONTHS_BILLED === 10);
 check(
-  "10 vehicules en annuel = 2 448 EUR",
-  annualPriceForVehicles(10) === Math.round(255 * 12 * 0.8),
+  "la remise affichee decoule des dix mois (16,67 %)",
+  Math.abs(ANNUAL_DISCOUNT - 1 / 6) < 1e-9,
+  `obtenu ${ANNUAL_DISCOUNT}`
+);
+check(
+  "10 vehicules en annuel = 2 550 EUR",
+  annualPriceForVehicles(10) === 255 * 10,
   `obtenu ${annualPriceForVehicles(10)}`
 );
 check("l'annuel est toujours moins cher que 12 mensualites", annualPriceForVehicles(10) < 255 * 12);
-check("equivalent mensuel de l'annuel a 10 vehicules = 204 EUR", annualMonthlyEquivalent(10) === 204);
+check("equivalent mensuel de l'annuel a 10 vehicules = 213 EUR", annualMonthlyEquivalent(10) === 213);
+
+// --- Accord exact avec le barome Stripe ------------------------------------
+// Stripe facture par tranches : 29/22/16 par mois, 290/220/160 par an.
+// On recalcule ici ce que Stripe prelevera, a la main, et on exige l'egalite.
+const stripeMensuel = (v: number) =>
+  Math.min(v, 5) * 29 + Math.max(0, Math.min(v, 15) - 5) * 22 + Math.max(0, v - 15) * 16;
+const stripeAnnuel = (v: number) =>
+  Math.min(v, 5) * 290 + Math.max(0, Math.min(v, 15) - 5) * 220 + Math.max(0, v - 15) * 160;
+
+for (const v of [1, 5, 6, 10, 15, 16, 18, 20, 50]) {
+  check(
+    `mensuel: l'application et Stripe disent la meme chose a ${v} vehicules`,
+    monthlyPriceForVehicles(v) === stripeMensuel(v),
+    `app ${monthlyPriceForVehicles(v)} vs stripe ${stripeMensuel(v)}`
+  );
+  check(
+    `annuel: l'application et Stripe disent la meme chose a ${v} vehicules`,
+    annualPriceForVehicles(v) === stripeAnnuel(v),
+    `app ${annualPriceForVehicles(v)} vs stripe ${stripeAnnuel(v)}`
+  );
+}
+
+// Le cas reel de NGBA : 18 vehicules actifs.
+check("18 vehicules = 413 EUR par mois", monthlyPriceForVehicles(18) === 413);
+check("18 vehicules = 4 130 EUR par an", annualPriceForVehicles(18) === 4130);
 check("priceFor suit la periodicite", priceFor(10, "monthly") === 255 && priceFor(10, "annual") === annualPriceForVehicles(10));
 
 // --- Comparaison avec l'ancienne grille ------------------------------------

@@ -73,13 +73,41 @@ celui qui lui est prélevé.
 ⚠️ « Progressive » et non « Au volume » : au volume, **toute** la flotte serait
 facturée au tarif du dernier palier atteint — 18 véhicules à 16 €, soit 288 € au lieu de 413 €.
 
+### L'écart annuel, trouvé et corrigé le 22/12
+
+En vérifiant l'accord entre le code et Stripe, un écart réel est apparu sur l'annuel :
+
+- `src/lib/pricing.ts` appliquait **−20 %** sur douze mois, soit 9,6 mensualités ;
+- Stripe, les CGV (article 3) et la page d'accueil disent **dix mois, deux mois offerts**.
+
+Pour une flotte de 18 véhicules, l'application annonçait **3 965 €** et Stripe aurait
+prélevé **4 130 €**. L'écart se serait découvert à l'écran de paiement, sur le premier
+client annuel.
+
+Le code suit désormais les CGV et Stripe : `ANNUAL_MONTHS_BILLED = 10`. Les mentions
+« −20 % » de la page d'accueil, de l'écran Abonnement et des CGV sont devenues
+« deux mois offerts (−17 %) », qui est la remise exacte.
+
+`tests/pricing.test.ts` recalcule maintenant à la main ce que Stripe prélèvera, pour
+1, 5, 6, 10, 15, 16, 18, 20 et 50 véhicules, en mensuel et en annuel, et exige l'égalité.
+Si un jour le barème bouge d'un côté sans l'autre, le test tombe. **53 vérifications, toutes vertes.**
+
+Les quatre tarifs ont été relus directement dans l'API Stripe (et non dans le formulaire) :
+`tiers_mode: graduated`, `tax_behavior: exclusive`, paliers 2900/2200/1600 et
+29000/22000/16000 centimes, en test comme en réel.
+
 ### Ce qui reste à faire — par vous
 
 1. **Le test de quantité, en mode TEST, avant toute bascule.**
    Ouvrir `https://www.pgm.supply/dispatch/settings/billing`, lancer un Checkout
-   et vérifier le montant annoncé : pour 18 véhicules actifs, il doit afficher
-   **413,00 € HT** (5×29 + 10×22 + 3×16). C'est la seule chose que le HTTP 200
-   du webhook ne prouve pas : il prouve la signature, pas la quantité facturée.
+   et vérifier le montant annoncé : pour 18 véhicules actifs, **413,00 € HT** par mois
+   (5×29 + 10×22 + 3×16) ou **4 130,00 € HT** par an.
+
+   Les deux moitiés du calcul sont désormais vérifiées séparément : le barème, relu dans
+   l'API Stripe, et la quantité, qui dans `createCheckoutSession` vaut le nombre de
+   véhicules au statut `active` de l'organisation, sans autre filtre. Ce qui reste à
+   voir de vos yeux, c'est le produit des deux sur l'écran de paiement — je ne peux pas
+   le faire à votre place : il faut saisir une carte sur un site de production.
 2. **Basculer en réel**, une fois le point 1 vérifié. Trois variables sur Vercel :
 
 ```

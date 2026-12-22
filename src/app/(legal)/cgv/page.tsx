@@ -58,7 +58,7 @@ export default function CgvPage() {
       </p>
       <p>
         En cas de souscription annuelle, le montant correspond à dix mois de l&apos;abonnement
-        mensuel, soit une remise de 20 %.
+        mensuel, soit deux mois offerts (environ 17 % de remise).
       </p>
       <p>
         Toute modification du barème est notifiée au moins trente (30) jours à l&apos;avance ; le

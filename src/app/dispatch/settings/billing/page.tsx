@@ -150,7 +150,7 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
                 >
                   Annuel{" "}
                   <span className="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded text-[10px] uppercase font-black tracking-wider">
-                    −20%
+                    2 mois offerts
                   </span>
                 </button>
               </form>
@@ -209,7 +209,7 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
                       <tr className="border-t border-slate-100">
                         <td className="px-5 py-3 text-indigo-600">Remise annuelle</td>
                         <td />
-                        <td className="px-5 py-3 text-right text-indigo-600 whitespace-nowrap">−20 %</td>
+                        <td className="px-5 py-3 text-right text-indigo-600 whitespace-nowrap">− 2 mois (−17 %)</td>
                       </tr>
                       <tr className="bg-slate-50/80">
                         <td className="px-5 py-3 font-bold text-slate-900">Facturé, par mois</td>
