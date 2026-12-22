@@ -64,3 +64,5 @@ sauvegarde-donnees.txt
 sortie-ca.txt
 correction-ca-*.txt
 annulation-ca-*.json
+sortie-enquete.txt
+enquete-finitions.txt
