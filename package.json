@@ -13,7 +13,7 @@
     "test:navigation": "npx tsx tests/navigation.test.ts",
     "test:readiness": "npx tsx tests/readiness.test.ts",
     "test:isolation": "npx tsx tests/isolation.test.ts",
-    "test:isolation-scan": "node tests/isolation-scan.test.cjs && npx tsx tests/relais.test.ts",
+    "test:isolation-scan": "node tests/isolation-scan.test.cjs && npx tsx tests/relais.test.ts && npx tsx tests/fuel-allocation.test.ts",
     "test:pricing": "npx tsx tests/pricing.test.ts",
     "test:finance": "node tests/finance.test.cjs",
     "test:period": "npx tsx tests/period.test.ts",

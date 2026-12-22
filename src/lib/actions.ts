@@ -7,6 +7,8 @@ import { TRIAL_DURATION_DAYS } from "@/lib/plans";
 import { normalizeWorker } from "@/lib/worker";
 import { clearFailedAttempts } from "@/lib/login-throttle";
 import { driverCostFor, computeRunRevenue, deriveDeliveredPackages } from "@/lib/finance";
+import { allocateFuelCost } from "@/lib/fuel-allocation";
+import { fuelRateFor } from "@/lib/fuel-rate-db";
 import { countWorkingDays } from "@/lib/calendar";
 import { randomBytes } from "crypto";
 import { blockingMessage } from "@/lib/run-validation";
@@ -1100,17 +1102,28 @@ export async function finishRun(formData: FormData) {
        variable_fleet_cost = km_diff * cost_per_km;
     }
 
-    let final_fuel_amount = 0;
-    let actual_fuel_price = 1.80; // default assumption
-    
+    // Le plein paye, qui ira au journal : c'est la DEPENSE.
+    let plein_paye = 0;
+    let actual_fuel_price = 1.80; // repli si aucun prix n'est connu
     if (fuel_liters && fuel_liters > 0) {
-       // If driver entered price, use it, else fallback to global setting
        const orgSettings = run.organization?.settings_json as { fuel_price_per_liter?: number } | null;
        actual_fuel_price = fuel_price && fuel_price > 0 ? fuel_price : (orgSettings?.fuel_price_per_liter || 1.80);
-       
-       final_fuel_amount = fuel_liters * actual_fuel_price;
-       console.log(`▶ [finishRun] Calcul auto du gasoil: ${fuel_liters}L x ${actual_fuel_price}€/L = ${final_fuel_amount}€`);
+       plein_paye = fuel_liters * actual_fuel_price;
     }
+
+    // Le carburant porte par la TOURNEE : une repartition au kilometre, pas la
+    // depense. Un plein ne coincide pas avec une tournee — 60 litres mis mardi
+    // couvrent mardi, mercredi et la moitie de jeudi. Les imputer a mardi
+    // rendait mardi desastreux, mercredi excellent, et aucun des deux vrai.
+    // Une tournee sans plein affichait meme zero carburant.
+    //
+    // Le taux vient de l'historique des pleins, jamais d'une saisie. Sans
+    // reference fiable, on garde l'ancien calcul plutot que d'ecrire un chiffre
+    // invente.
+    const tauxCarburant = await fuelRateFor(orgId, run.vehicle_id);
+    const reparti = allocateFuelCost(km_diff, tauxCarburant);
+    const final_fuel_amount = reparti ?? plein_paye;
+    console.log(`▶ [finishRun] Carburant : ${reparti !== null ? `reparti ${km_diff} km x ${tauxCarburant.costPerKm} (${tauxCarburant.source})` : "repli aux litres"} = ${final_fuel_amount}€ ; plein paye ${plein_paye}€`);
 
     const cost_fleet = base_fleet_cost + variable_fleet_cost + final_fuel_amount;
     console.log(`▶ [finishRun] Calcul cost_fleet: ${cost_fleet}€ (base: ${base_fleet_cost}, variable: ${variable_fleet_cost}, fuel: ${final_fuel_amount})`);
@@ -1120,8 +1133,10 @@ export async function finishRun(formData: FormData) {
     await prisma.$transaction(async (tx) => {
       
       // A. Create Fuel/Financial Entry if provided
-      if (final_fuel_amount > 0) {
-        console.log(`▶ [finishRun] Création FuelLog et FinancialEntry pour ${final_fuel_amount}€`);
+      // Le journal enregistre le PLEIN PAYE, pas la repartition : la depense
+      // reelle est celle de la pompe, et c'est elle qui sert de contre-mesure.
+      if (plein_paye > 0) {
+        console.log(`▶ [finishRun] Création FuelLog et FinancialEntry pour ${plein_paye}€`);
         // 1. Generate Fuel Log
         let receiptUrl = null;
         if (fuel_receipt_file && fuel_receipt_file.size > 0) {
@@ -1133,7 +1148,7 @@ export async function finishRun(formData: FormData) {
             organization_id: run.organization_id,
             vehicle_id: run.vehicle_id,
             run_id: runId,
-            total_cost: final_fuel_amount,
+            total_cost: plein_paye,
             liters: fuel_liters || 0,
             price_per_liter: actual_fuel_price,
             fueled_at: new Date(),
@@ -1148,7 +1163,7 @@ export async function finishRun(formData: FormData) {
             run_id: runId,
             entry_type: 'cost',
             category: 'fuel_cost',
-            amount: final_fuel_amount,
+            amount: plein_paye,
             entry_date: new Date(),
             description: `Fuel end of run ${runId}`
           }
@@ -1614,11 +1629,17 @@ export async function createRun(formData: FormData) {
 
             cost_vehicle = base_fleet_cost + variable_fleet_cost + penalty_cost;
             
+            // Carburant reparti au kilometre (voir fuel-allocation.ts) : le plein
+            // paye reste la depense, la tournee porte sa part. Repli aux litres
+            // si aucune reference fiable n'existe encore.
+            const tauxCarb = await fuelRateFor(orgId, vehicle_id);
+            const repartiCarb = allocateFuelCost(km_diff, tauxCarb);
             if (fuel_liters > 0) {
               const org = await prisma.organization.findUnique({ where: { id: orgId } });
               const actual_fuel_price = fuel_price ? fuel_price : (org?.settings_json ? ((org.settings_json as any).fuel_price_per_liter || 1.80) : 1.80);
               cost_fuel = fuel_liters * actual_fuel_price;
             }
+            if (repartiCarb !== null) cost_fuel = repartiCarb;
         }
         
         margin_net = revenue_calculated - cost_driver - cost_vehicle - cost_fuel;
@@ -2313,6 +2334,10 @@ export async function saveUnifiedDelivery(formData: FormData) {
           actual_fuel_price = fuelPriceInput ? fuelPriceInput : (org?.settings_json ? ((org.settings_json as any).fuel_price_per_liter || 1.80) : 1.80);
           cost_fuel = fuelLiters * actual_fuel_price;
         }
+        // Meme regle que partout : la tournee porte sa part au kilometre.
+        const tauxCarbU = await fuelRateFor(orgId, vehicleId);
+        const repartiCarbU = allocateFuelCost(km_diff, tauxCarbU);
+        if (repartiCarbU !== null) cost_fuel = repartiCarbU;
 
         if (!receiptUrl) {
            const existingFuelLog = await prisma.fuelLog.findFirst({ where: { organization_id: orgId, run_id: id } });
@@ -3655,6 +3680,11 @@ export async function updateRun(formData: FormData) {
              const actual_fuel_price = fuel_price_val ? fuel_price_val : (org?.settings_json ? ((org.settings_json as any).fuel_price_per_liter || 1.80) : 1.80);
              
              cost_fuel = final_fuel_liters * actual_fuel_price;
+             // La tournee porte sa part au kilometre ; le plein paye reste la
+             // depense, enregistree juste apres dans le journal.
+             const tauxCarbM = await fuelRateFor(orgId, activeVehicleId);
+             const repartiCarbM = allocateFuelCost(km_diff, tauxCarbM);
+             if (repartiCarbM !== null) cost_fuel = repartiCarbM;
              dataToUpdate.cost_fuel = cost_fuel;
 
              const existingFuelLog = await prisma.fuelLog.findFirst({ where: { organization_id: orgId, run_id: runId } });

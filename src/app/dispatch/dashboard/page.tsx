@@ -9,6 +9,7 @@ import { TrendingUp, FileText, AlertTriangle, Lightbulb, Zap, Route, PieChart as
 import { AnalyticsChart } from "@/components/dashboard/AnalyticsChart";
 import { countWorkingDays } from "@/lib/calendar";
 import { computeRunRevenue } from "@/lib/finance";
+import { MIN_FILL_UPS_FOR_GAP } from "@/lib/fuel-allocation";
 import { computeChauffeurHeadcount } from "@/lib/headcount";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
@@ -123,6 +124,17 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
     },
     include: { driver: true }
   });
+  // Le carburant REELLEMENT paye sur la periode. Les tournees portent desormais
+  // une REPARTITION au kilometre, qui les rend comparables entre elles ; la
+  // depense, elle, reste celle de la pompe. L'ecart entre les deux n'est pas
+  // une erreur a effacer : c'est le signal — surconsommation, entretien a
+  // faire, ou carburant qui ne sert pas aux tournees.
+  const p_pleinsPeriode = prisma.fuelLog.aggregate({
+    where: { organization_id: orgId, fueled_at: { gte: startDate, lte: endDate } },
+    _count: { _all: true },
+    _sum: { total_cost: true, liters: true },
+  });
+
   const p_grantedBonuses = prisma.hrEvent.findMany({
     where: {
       organization_id: orgId,
@@ -316,6 +328,15 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   const totalRevenue = completedRunsBefore.reduce((sum: number, r: any) => sum + Number(r.revenue_calculated || 0), 0);
   const totalFuelCost = completedRunsBefore.reduce((sum: number, r: any) => sum + Number(r.cost_fuel || 0), 0);
   const totalFuelLiters = completedRunsBefore.reduce((sum: number, r: any) => sum + Number(r.fuel_consumed_liters || 0), 0);
+
+  // Carburant : ce qui a ete reparti sur les tournees face a ce qui a ete paye.
+  const pleinsPeriode = await p_pleinsPeriode;
+  const carburantPaye = Number(pleinsPeriode._sum.total_cost ?? 0);
+  const nbPleins = pleinsPeriode._count._all;
+  // L'ecart ne corrige la marge que s'il y a eu assez de pleins pour qu'il
+  // veuille dire quelque chose. Un seul plein en fin de periode ferait plonger
+  // le mois sans qu'aucun euro n'ait ete perdu.
+  const ecartCarburant = nbPleins >= MIN_FILL_UPS_FOR_GAP ? carburantPaye - totalFuelCost : 0;
   const totalFleetCostActive = completedRunsBefore.reduce((sum: number, r: any) => sum + Number(r.cost_vehicle || 0), 0);
   const totalDriverCostActive = completedRunsBefore.reduce((sum: number, r: any) => sum + Number(r.cost_driver || 0), 0);
   const totalRunsMargin = completedRunsBefore.reduce((sum: number, r: any) => sum + Number(r.margin_net || 0), 0);
@@ -381,13 +402,14 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   const totalIdleDriverCost = Math.max(0, globalDriverFixedParams - activeDriverCostInParams - totalUnpaidSavings);
   const fleetCostLedgerSafe = totalFleetCostActive; 
 
-  const totalMargin = totalRunsMargin - periodAdminFixedCosts - totalIdleDriverCost - idleVehicleFixedCost - totalDamageCost - totalMaintenanceCost - totalBonusCost - totalPenaltyCost;
-  const totalCosts = totalFleetCostActive + totalFuelCost + totalDriverCostActive + periodAdminFixedCosts + totalIdleDriverCost + idleVehicleFixedCost + totalDamageCost + totalMaintenanceCost + totalBonusCost + totalPenaltyCost;
+  const totalMargin = totalRunsMargin - periodAdminFixedCosts - totalIdleDriverCost - idleVehicleFixedCost - totalDamageCost - totalMaintenanceCost - totalBonusCost - totalPenaltyCost - ecartCarburant;
+  const totalCosts = totalFleetCostActive + totalFuelCost + ecartCarburant + totalDriverCostActive + periodAdminFixedCosts + totalIdleDriverCost + idleVehicleFixedCost + totalDamageCost + totalMaintenanceCost + totalBonusCost + totalPenaltyCost;
 
   // --- Decomposition de marge (Waterfall) + recommandation chiffree (donnees reelles) ---
   const fmtEurZero = (n: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
   const marginWaterfallItems = [
-    { label: "Carburant", amount: totalFuelCost },
+    { label: "Carburant (reparti)", amount: totalFuelCost },
+    { label: "Carburant : ecart au reel", amount: ecartCarburant },
     { label: "Chauffeurs (roulants)", amount: totalDriverCostActive },
     { label: "Vehicules (roulants)", amount: totalFleetCostActive },
     { label: "Chauffeurs a l'arret", amount: totalIdleDriverCost },
