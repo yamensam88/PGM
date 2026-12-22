@@ -302,7 +302,11 @@ par un accès API négocié avec le donneur d'ordre.
       n'est pas récupérable.
 - [ ] Bascule Stripe en réel : trois variables à remplacer, section 2.
 
-- [ ] Mesure d'audience sans cookie (Plausible ou Vercel Analytics) et Sentry pour les erreurs
+- [x] Mesure d'audience : **Web Analytics activé le 22/12** (offre gratuite, 50 000 événements
+      par mois, ingestion plafonnée — pas de dépassement facturé). **Speed Insights** était
+      déjà actif : score actuel **68 / 100**, « à améliorer ». Les deux scripts étaient
+      déjà dans `layout.tsx` ; il ne manquait que l'interrupteur côté Vercel.
+- [ ] Sentry (ou équivalent) pour les erreurs serveur
 - [ ] Quatre événements suivis : inscription, coûts paramétrés, première tournée, première simulation
 - [ ] Un formulaire de contact ou un lien de prise de rendez-vous pour l'offre Business
 - [ ] Un prix public au véhicule pour Business — « sur devis » fait fuir un dirigeant de PME
