@@ -1,0 +1,30 @@
+Tournees terminees relues        : 2569
+  cloturees via l'app chauffeur  : 0
+  portant au moins un relais     : 1159  (7708 colis au total)
+
+Sur les tournees avec relais, l'invariant directs + relais + retours + avises :
+  = charges (relais COMPRIS dans le chargement) : 1
+  > charges (relais EN PLUS du chargement)      : 1158
+  < charges (ni l'un ni l'autre, saisie partielle) : 0
+
+=> Le relais s'AJOUTE au chargement.
+   C'est alors l'app chauffeur qui sous-facture.
+
+Dix tournees avec relais, les plus recentes :
+  date        charges directs relais retours avises     CA   ecran
+  2026-12-21       81      76     16       0      5   118.80   dispatch
+  2026-12-21       92      92      1       0      0   138.30   dispatch
+  2026-12-21       76      71     10       0      5   109.50   dispatch
+  2026-12-21       30      29      2       0      1    45.00   dispatch
+  2026-12-21       86      79      3       0      7   119.40   dispatch
+  2026-12-21       89      80      6       0      9   121.80   dispatch
+  2026-12-19      127     120      7       0      7   182.10   dispatch
+  2026-12-19       96      77     11       0     19   118.80   dispatch
+  2026-12-19      108      91      3       0     17   137.40   dispatch
+  2026-12-19      127     115      5       0     12   174.00   dispatch
+
+--- Prix du gasoil retenu pour les couts ---
+  Prix renseigne : 2.300 EUR/L
+  Mesure sur vos 843 pleins : 2,259 EUR/L
+  => ecart : sur-estimation de 1.8 %
+  Pleins enregistres : 32 263 L pour 72 844,95 EUR (2.258 EUR/L reels)
