@@ -1,47 +1,41 @@
+QUI PEUT RECUPERER SON MOT DE PASSE ?
 ================================================================
- LES CHARGES FIXES DES VEHICULES SONT-ELLES COMPTEES DEUX FOIS ?
-================================================================
 
---- 1. LES 7 POSTES SAISIS DANS PARAMETRES ---
-  Loyer du local                 5 000,00 EUR   (cost_rent)
-  Salaires administratifs       10 000,00 EUR   (cost_office_salaries)
-  Assurances                       200,00 EUR   (cost_insurances)
-  Vehicules administratifs       2 000,00 EUR   (cost_admin_vehicles)
-  Logiciels                        350,00 EUR   (cost_software)
-  Honoraires                       900,00 EUR   (cost_fees)
-  Autres                           500,00 EUR   (cost_others)
-  ---------------------------- --------------
-  SOMME                         18 950,00 EUR
-  monthly_total_fixed_costs     18 950,00 EUR
+Comptes au total : 31
+  Avec une vraie adresse e-mail : 14
+  SANS adresse exploitable      : 17  <-- ne peuvent rien recuperer
 
---- 2. LE COUT MENSUEL DE LA FLOTTE, DEJA IMPUTE AUX TOURNEES ---
-  Vehicules actifs : 18
-    9 vehicule(s) a 1 007,00 EUR/mois
-    8 vehicule(s) a 1 000,00 EUR/mois
-    1 vehicule(s) a 0,00 EUR/mois
-  TOTAL FLOTTE : 17 063,00 EUR/mois
-  >>> SANS COUT MENSUEL : HD-204-EB
-  >>> SANS FORFAIT KM (aucune penalite possible) : HD-204-EB
+--- Les comptes sans adresse ---
+   brasseur.pgm               driver       PGM Europe
+   demandre.pgm               driver       PGM Europe
+   florian.pgm                dispatcher   PGM Europe
+   floriandavid.pgm           driver       PGM Europe
+   fuentes.pgm                dispatcher   PGM Europe
+   garmallah.pgm              driver       PGM Europe
+   gimenez.pgm                driver       PGM Europe
+   guedes.pgm                 driver       PGM Europe
+   henry.pgm                  driver       PGM Europe
+   kolaj.pgm                  driver       PGM Europe
+   menconi.pgm                driver       PGM Europe
+   moulin.pgm                 driver       PGM Europe
+   oulerich.pgm               driver       PGM Europe
+   paula.pgm                  driver       PGM Europe
+   rague.pgm                  driver       PGM Europe
+   sami88                     owner        PGM Europe
+   talietti.pgm               driver       PGM Europe
 
---- 3. Y A-T-IL DOUBLON ? ---
-  Charges fixes administratives (Parametres) : 18 950,00 EUR
-  Cout flotte (impute tournee par tournee)   : 17 063,00 EUR
-  Les deux sont soustraits du meme resultat.
-
-  * Assurances = 200,00 EUR
-      (soit 1 % du cout flotte — a confirmer par vous)
-  * Vehicules administratifs = 2 000,00 EUR
-      (soit 12 % du cout flotte — a confirmer par vous)
-  * Autres = 500,00 EUR
-      (soit 3 % du cout flotte — a confirmer par vous)
-
-  Si l'un de ces postes contient la LOCATION DES CAMIONS,
-  alors la flotte est payee deux fois dans le resultat,
-  et le deficit affiche est faux de ce montant chaque mois.
-
---- 4. REPERES ---
-  Tournees terminees : 2555   cout vehicule cumule : 97 712,77 EUR
-  Base journaliere theorique : 673,63 EUR/jour pour toute la flotte
-  Charges admin proratisees  : 748,12 EUR/jour
-
-Fin.
+--- Les comptes avec adresse ---
+   alba.conseil88@gmail.com           owner        alba
+   hg@yahoo.fr                        owner        karine
+   ngba.advice@gmail.com              owner        ngba
+   ngbatransport@gmail.com            owner        NGBA TRANSPORT
+   ahmed.a@chauffeur.transportos.com  driver       PGM Europe
+   amelia.bonapfel@chauffeur.transportos.com driver       PGM Europe
+   aymen.abdennebi@chauffeur.transportos.com driver       PGM Europe
+   edwige.cartigny@chauffeur.transportos.com driver       PGM Europe
+   hicham.elhassard@chauffeur.transportos.com driver       PGM Europe
+   jeanne.berton@chauffeur.transportos.com driver       PGM Europe
+   karine.fuentes@delivertech.fr      admin        PGM Europe
+   kylian.b@chauffeur.transportos.com driver       PGM Europe
+   matheo.suck@chauffeur.transportos.com driver       PGM Europe
+   yamensam@yahoo.fr                  owner        yk
