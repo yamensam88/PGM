@@ -99,8 +99,17 @@ export default async function ControlePage() {
       margin_net: true,
       rate_card_id: true,
       driver_id: true,
+      vehicle_id: true,
       driver: { select: { first_name: true, last_name: true } },
-      vehicle: { select: { plate_number: true } },
+      vehicle: {
+        select: {
+          plate_number: true,
+          ownership_type: true,
+          fixed_monthly_cost: true,
+          insurance_monthly_cost: true,
+          rental_monthly_cost: true,
+        },
+      },
     },
     orderBy: { date: "desc" },
   });
@@ -127,6 +136,15 @@ export default async function ControlePage() {
       driver_id: r.driver_id,
       driver: chauffeurs.get(r.driver_id ?? "") ?? null,
       driver_name: r.driver ? `${r.driver.first_name ?? ""} ${r.driver.last_name ?? ""}`.trim() : null,
+      vehicle_id: r.vehicle_id,
+      vehicle: r.vehicle
+        ? {
+            ownership_type: r.vehicle.ownership_type,
+            fixed_monthly_cost: r.vehicle.fixed_monthly_cost,
+            insurance_monthly_cost: r.vehicle.insurance_monthly_cost,
+            rental_monthly_cost: r.vehicle.rental_monthly_cost,
+          }
+        : null,
       vehicle_plate: r.vehicle?.plate_number ?? null,
     }))
   );

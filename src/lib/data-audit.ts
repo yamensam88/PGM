@@ -1,5 +1,5 @@
 import { MAX_KM_PER_DAY, SUSPICIOUS_KM_PER_DAY } from "./run-validation";
-import { driverCostFor } from "./finance";
+import { driverCostFor, WORKING_DAYS_PER_MONTH } from "./finance";
 import { getFrenchHolidays } from "./calendar";
 
 /**
@@ -32,6 +32,19 @@ export interface AuditDriver {
   cost_per_package?: unknown;
 }
 
+/**
+ * Fiche du vehicule, pour savoir si un cout vehicule nul est anormal.
+ * Seule la part fixe est reconstituee ici : la penalite de depassement de
+ * forfait depend des kilometres du mois, que ce controle ne reconstitue pas.
+ * Le montant annonce est donc un plancher, jamais un maximum.
+ */
+export interface AuditVehicle {
+  ownership_type?: string | null;
+  fixed_monthly_cost?: unknown;
+  insurance_monthly_cost?: unknown;
+  rental_monthly_cost?: unknown;
+}
+
 export interface AuditRun {
   id: string;
   date: Date | string | null;
@@ -39,6 +52,9 @@ export interface AuditRun {
   driver_id?: string | null;
   /** Fiche du chauffeur rattache, si elle existe. */
   driver?: AuditDriver | null;
+  vehicle_id?: string | null;
+  /** Fiche du vehicule rattache, si elle existe. */
+  vehicle?: AuditVehicle | null;
   km_start?: number | null;
   km_end?: number | null;
   km_total?: number | null;
@@ -145,6 +161,29 @@ export function auditRuns(runs: AuditRun[]): AuditResult {
     premiereDuJour.set(r.id, !vus.has(cle));
     vus.add(cle);
   }
+  // Meme raisonnement pour le vehicule : la part fixe du loyer est lissee sur
+  // les jours ouvres et imputee une seule fois par jour. Une 2e tournee du
+  // meme vehicule, ou un dimanche, ne doit donc rien porter.
+  const premiereVehiculeDuJour = new Map<string, boolean>();
+  const vusVehicule = new Set<string>();
+  for (const r of [...completed].sort(
+    (a, b) => (asDate(a.date)?.getTime() ?? 0) - (asDate(b.date)?.getTime() ?? 0)
+  )) {
+    const cle = `${r.vehicle_id ?? "?"}|${fmtDate(r.date)}`;
+    premiereVehiculeDuJour.set(r.id, !vusVehicule.has(cle));
+    vusVehicule.add(cle);
+  }
+  /** Part fixe du loyer imputable a cette tournee. 0 si elle n'en porte pas. */
+  const loyerAttendu = (r: AuditRun): number => {
+    const v = r.vehicle;
+    if (!v) return 0;
+    if (premiereVehiculeDuJour.get(r.id) !== true) return 0;
+    if (!isWorkingDay(r.date)) return 0;
+    const mensuel = n(v.fixed_monthly_cost) + n(v.insurance_monthly_cost) + n(v.rental_monthly_cost);
+    if (mensuel <= 0) return 0;
+    return mensuel / WORKING_DAYS_PER_MONTH;
+  };
+
   const coutAttendu = (r: AuditRun): number => {
     if (!r.driver) return 0;
     try {
@@ -182,6 +221,38 @@ export function auditRuns(runs: AuditRun[]): AuditResult {
       weigh: (r) => coutAttendu(r),
       describe: (r) =>
         `${n(r.revenue_calculated).toFixed(2)} € facturés, 0 € de chauffeur au lieu de ${coutAttendu(r).toFixed(2)} €`,
+    },
+    {
+      id: "cout-vehicule-nul",
+      label: "Tournées sans aucun coût de véhicule",
+      why: "Le véhicule porte un loyer mensuel, mais ces tournées n'en supportent rien. Leur marge contient un camion gratuit. C'est ce qui arrive quand le loyer est renseigné sur la fiche APRES la clôture des tournées : le calcul ne revient jamais en arrière tout seul.",
+      fix: "Relancer le recalcul du coût véhicule sur ces tournées, après avoir vérifié que le loyer actuel valait déjà pour la période concernée.",
+      severity: "fausse",
+      amountLabel: "de loyer non imputé, au minimum",
+      // Un coût nul est LEGITIME sur une 2e tournee du meme vehicule dans la
+      // journee, et un dimanche : la part fixe est deja imputee ailleurs, ou
+      // n'a pas lieu d'etre. loyerAttendu() le sait, et renvoie 0.
+      // Un kilometrage aberrant est ecarte : il relevera de sa propre famille.
+      hit: (r) =>
+        n(r.revenue_calculated) > 0 &&
+        n(r.cost_vehicle) <= 0 &&
+        n(r.km_total) <= SUSPICIOUS_KM_PER_DAY &&
+        loyerAttendu(r) > 0,
+      weigh: (r) => loyerAttendu(r),
+      describe: (r) =>
+        `0 € de véhicule au lieu d'au moins ${loyerAttendu(r).toFixed(2)} €`,
+    },
+    {
+      id: "km-total-aberrant",
+      label: "Kilométrage de tournée aberrant",
+      why: "Le kilométrage saisi pour la tournée elle-même dépasse ce qu'une journée de distribution permet. Contrairement à un simple compteur mal recopié, celui-ci entre directement dans le calcul : il déclenche la pénalité de dépassement de forfait et gonfle le coût du véhicule, parfois de plusieurs milliers d'euros sur une seule journée.",
+      fix: "Reprendre la valeur sur le carnet de bord. La médiane du même véhicule sur le mois donne l'ordre de grandeur, elle ne remplace pas le relevé.",
+      severity: "fausse",
+      amountLabel: "de coût véhicule gonflé",
+      hit: (r) => n(r.km_total) > SUSPICIOUS_KM_PER_DAY,
+      weigh: (r) => n(r.cost_vehicle),
+      describe: (r) =>
+        `${n(r.km_total).toLocaleString("fr-FR")} km sur la tournée, ${n(r.cost_vehicle).toFixed(2)} € de véhicule`,
     },
     {
       id: "km-impossible",

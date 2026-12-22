@@ -353,6 +353,111 @@ const fiche = (o: Partial<AuditDriverRecord> & { id: string }): AuditDriverRecor
   check("les doublons passent avant les fiches sans tarif", r[0].kind === "doublon" && r[1].kind === "sans-tarif");
 }
 
+/* --------------------------------------------------------------------------
+ * Cout vehicule nul, et kilometrage de tournee aberrant.
+ *
+ * Deux familles nees d'un cas reel : HD-204-EB portait 1 000 EUR/mois de
+ * location, mais ses tournees d'aout avaient ete cloturees quand la fiche
+ * etait encore vide. Elles affichaient un camion gratuit, et personne ne le
+ * voyait. En face, un km_total de 15 129 sur une seule journee faisait porter
+ * 3 288,87 EUR de cout vehicule a une tournee de 200 km.
+ * ----------------------------------------------------------------------- */
+
+const camion = (loyer: number) => ({
+  ownership_type: "rented",
+  fixed_monthly_cost: 0,
+  insurance_monthly_cost: 0,
+  rental_monthly_cost: loyer,
+});
+
+const tournee = (o: Partial<AuditRun> & { id: string }): AuditRun => ({
+  date: "2026-08-19", // un mercredi ouvre
+  status: "completed",
+  revenue_calculated: 200,
+  cost_driver: 70,
+  cost_vehicle: 0,
+  cost_fuel: 20,
+  margin_net: 110,
+  km_total: 180,
+  vehicle_id: "v1",
+  vehicle: camion(1000),
+  ...o,
+});
+
+const famille = (r: ReturnType<typeof auditRuns>, id: string) => r.findings.find((f) => f.id === id);
+
+{
+  const r = auditRuns([tournee({ id: "a" })]);
+  const f = famille(r, "cout-vehicule-nul");
+  check("un camion loue sans cout sur la tournee est signale", !!f);
+  // 1 000 / 25,33 jours ouvres = 39,48 EUR
+  check("le loyer impute vaut la mensualite lissee", Math.abs((f!.amount ?? 0) - 1000 / 25.33) < 0.01, String(f!.amount));
+  check("le montant est annonce comme un plancher", /au minimum/.test(f!.amountLabel ?? ""));
+}
+
+{
+  // 2e tournee du meme vehicule le meme jour : la part fixe est deja imputee.
+  const r = auditRuns([
+    tournee({ id: "a", cost_vehicle: 39.48 }),
+    tournee({ id: "b" }),
+  ]);
+  check("la 2e tournee du meme vehicule dans la journee n'est pas accusee", !famille(r, "cout-vehicule-nul"));
+}
+
+{
+  // Dimanche : la mensualite est lissee sur les jours ouvres, rien n'est du.
+  const r = auditRuns([tournee({ id: "a", date: "2026-08-23" })]);
+  check("un dimanche ne porte aucune part fixe", !famille(r, "cout-vehicule-nul"));
+}
+
+{
+  const r = auditRuns([tournee({ id: "a", vehicle: camion(0) })]);
+  check("un vehicule sans loyer n'est pas accuse", !famille(r, "cout-vehicule-nul"));
+}
+
+{
+  const r = auditRuns([tournee({ id: "a", vehicle: null })]);
+  check("une tournee sans fiche vehicule n'est pas accusee", !famille(r, "cout-vehicule-nul"));
+}
+
+{
+  const r = auditRuns([tournee({ id: "a", cost_vehicle: 39.48 })]);
+  check("une tournee qui porte deja son loyer n'est pas accusee", !famille(r, "cout-vehicule-nul"));
+}
+
+{
+  // Le cas HJ-361-WC du 14/09 : 15 129 km et 3 288,87 EUR de vehicule.
+  const r = auditRuns([tournee({ id: "a", km_total: 15129, cost_vehicle: 3288.87 })]);
+  const f = famille(r, "km-total-aberrant");
+  check("un km_total de 15 129 est signale", !!f);
+  check("le montant en jeu est le cout vehicule gonfle", Math.abs((f!.amount ?? 0) - 3288.87) < 0.01);
+  check("l'exemple cite le kilometrage", f!.samples[0].label.includes("15"));
+}
+
+{
+  // Un km_total aberrant ne doit pas ETRE AUSSI accuse de cout vehicule nul :
+  // sur un kilometrage faux, le loyer attendu n'a aucun sens.
+  const r = auditRuns([tournee({ id: "a", km_total: 15129, cost_vehicle: 0 })]);
+  check("un kilometrage aberrant releve de sa famille, pas du cout nul", !famille(r, "cout-vehicule-nul"));
+  check("et il est bien signale comme aberrant", !!famille(r, "km-total-aberrant"));
+}
+
+{
+  const r = auditRuns([tournee({ id: "a", km_total: 600 })]);
+  check("600 km exactement reste acceptable", !famille(r, "km-total-aberrant"));
+  const r2 = auditRuns([tournee({ id: "b", km_total: 601 })]);
+  check("601 km bascule en aberrant", !!famille(r2, "km-total-aberrant"));
+}
+
+{
+  // Deux vehicules differents le meme jour : chacun porte sa part fixe.
+  const r = auditRuns([
+    tournee({ id: "a", vehicle_id: "v1" }),
+    tournee({ id: "b", vehicle_id: "v2" }),
+  ]);
+  check("deux vehicules distincts sont accuses chacun", famille(r, "cout-vehicule-nul")!.count === 2);
+}
+
 console.log("");
 if (failures.length) {
   console.log(`❌ ${failures.length} ECHEC(S) :`);
