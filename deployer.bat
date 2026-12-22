@@ -13,12 +13,16 @@ REM 2. Se placer sur la branche de production
 git checkout main
 if errorlevel 1 goto erreur
 
-REM 3. Ajouter toutes les modifications preparees (Mobilic, docs, etc.)
+REM 3. Ajouter toutes les modifications preparees
 git add -A
 if errorlevel 1 goto erreur
 
-REM 4. Enregistrer (si rien a committer, on continue quand meme vers le push)
-git commit -m "feat: onglet Mobilic (acces par utilisateur) + docs agence"
+REM 4. Enregistrer ce qui n'a pas deja ete committe a la main.
+REM    Le message porte la date, pour ne pas reetiqueter du travail deja decrit
+REM    ailleurs : les vrais messages sont ecrits au moment du commit, pas ici.
+REM    Si tout est deja committe, git commit echoue sans consequence et on pousse.
+for /f "tokens=1-3 delims=/ " %%a in ("%date%") do set LEJOUR=%%a-%%b-%%c
+git commit -m "chore: fichiers de travail (deploiement du %LEJOUR%)"
 
 REM 5. Envoyer vers GitHub -> Vercel deploie automatiquement
 git push
