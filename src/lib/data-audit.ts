@@ -329,3 +329,129 @@ export function auditRuns(runs: AuditRun[]): AuditResult {
     clean: findings.length === 0,
   };
 }
+
+/* -------------------------------------------------------------------------
+ * Controle des FICHES salarie.
+ *
+ * auditRuns relit les tournees. Mais une partie des anomalies de tournees a sa
+ * cause dans la fiche, pas dans la tournee : deux fiches au meme nom, et les
+ * tournees se repartissent entre les deux ; une fiche sans tarif, et toutes
+ * ses tournees paraissent gratuites.
+ *
+ * Ce controle-la ne chiffre pas un montant : il nomme la cause, pour qu'on
+ * arrete de corriger des symptomes.
+ * ---------------------------------------------------------------------- */
+
+export interface AuditDriverRecord {
+  id: string;
+  first_name?: string | null;
+  last_name?: string | null;
+  status?: string | null;
+  employment_type?: string | null;
+  worker_type?: string | null;
+  pay_mode?: string | null;
+  daily_base_cost?: unknown;
+  cost_per_package?: unknown;
+  hourly_cost?: unknown;
+  user_id?: string | null;
+  deleted_at?: Date | string | null;
+  /** Nombre de tournees rattachees a CETTE fiche. */
+  run_count?: number | null;
+}
+
+export interface DriverIssue {
+  kind: "doublon" | "sans-tarif";
+  /** Nom affiche, tel qu'il apparait dans l'effectif. */
+  name: string;
+  /** Une ligne par fiche concernee. */
+  records: {
+    id: string;
+    detail: string;
+    runs: number;
+    hasRate: boolean;
+  }[];
+  why: string;
+  fix: string;
+  severity: AuditSeverity;
+}
+
+const nom = (d: AuditDriverRecord): string =>
+  `${(d.first_name ?? "").trim()} ${(d.last_name ?? "").trim()}`.trim() || "sans nom";
+
+const cle = (d: AuditDriverRecord): string =>
+  `${(d.first_name ?? "").trim().toLowerCase()}|${(d.last_name ?? "").trim().toLowerCase()}`;
+
+/** Une fiche porte un tarif des qu'un des trois modes de remuneration est renseigne. */
+export function hasRate(d: AuditDriverRecord): boolean {
+  return n(d.daily_base_cost) > 0 || n(d.cost_per_package) > 0 || n(d.hourly_cost) > 0;
+}
+
+const detail = (d: AuditDriverRecord): string => {
+  const bits = [
+    d.status ?? "statut inconnu",
+    d.employment_type ?? "contrat inconnu",
+    d.worker_type ?? "",
+    d.pay_mode === "per_package" ? "au colis" : d.pay_mode === "daily" ? "forfait jour" : "",
+  ].filter(Boolean);
+  const tarif = hasRate(d)
+    ? `tarif renseigne (${n(d.daily_base_cost) > 0 ? `${n(d.daily_base_cost)} EUR/jour` : `${n(d.cost_per_package)} EUR/colis`})`
+    : "AUCUN tarif";
+  return `${bits.join(" · ")} — ${tarif}`;
+};
+
+/**
+ * Relit l'effectif et nomme les fiches qui expliquent des anomalies de tournees.
+ * Les fiches archivees (deleted_at) sont ignorees : elles ne faussent plus rien.
+ */
+export function auditDrivers(drivers: AuditDriverRecord[]): DriverIssue[] {
+  const vivantes = drivers.filter((d) => !d.deleted_at);
+  const issues: DriverIssue[] = [];
+
+  // --- deux fiches pour une meme personne ---------------------------------
+  const groupes = new Map<string, AuditDriverRecord[]>();
+  for (const d of vivantes) {
+    const k = cle(d);
+    if (!groupes.has(k)) groupes.set(k, []);
+    groupes.get(k)!.push(d);
+  }
+  for (const fiches of groupes.values()) {
+    if (fiches.length < 2) continue;
+    const avecTarif = fiches.filter(hasRate).length;
+    issues.push({
+      kind: "doublon",
+      name: nom(fiches[0]),
+      records: fiches.map((d) => ({
+        id: d.id,
+        detail: detail(d),
+        runs: n(d.run_count),
+        hasRate: hasRate(d),
+      })),
+      why:
+        avecTarif === fiches.length
+          ? "Deux fiches actives pour la meme personne, toutes deux tarifees. Ses tournees se repartissent entre les deux : chaque classement de rentabilite la compte deux fois, avec la moitie de son activite chacun."
+          : "Deux fiches actives pour la meme personne, dont une sans tarif. Les tournees tombees sur la fiche vide paraissent gratuites, et leur marge est surevaluee d'autant.",
+      fix:
+        avecTarif === fiches.length
+          ? "Decidez laquelle fait foi, puis reaffectez les tournees de l'autre avant de l'archiver."
+          : "Reaffectez les tournees de la fiche vide vers la fiche tarifee, puis archivez la fiche vide. Ne supprimez pas : archivez.",
+      severity: "fausse",
+    });
+  }
+
+  // --- une fiche sans tarif, qui sert pourtant ----------------------------
+  const doublonnees = new Set(issues.flatMap((i) => i.records.map((r) => r.id)));
+  for (const d of vivantes) {
+    if (hasRate(d) || doublonnees.has(d.id)) continue;
+    if (n(d.run_count) <= 0) continue;
+    issues.push({
+      kind: "sans-tarif",
+      name: nom(d),
+      records: [{ id: d.id, detail: detail(d), runs: n(d.run_count), hasRate: false }],
+      why: `${n(d.run_count)} tournee(s) rattachee(s) a cette fiche n'ont aucun cout chauffeur, faute de tarif sur la fiche. Leur marge est surevaluee de tout le salaire.`,
+      fix: "Renseignez le forfait journalier ou le prix au colis sur la fiche, puis relancez la correction des tournees.",
+      severity: "fausse",
+    });
+  }
+
+  return issues.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "doublon" ? -1 : 1));
+}

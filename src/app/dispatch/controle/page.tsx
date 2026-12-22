@@ -3,10 +3,10 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { ShieldCheck, AlertTriangle, Scale, Eye, ArrowRight } from "lucide-react";
+import { ShieldCheck, AlertTriangle, Scale, Eye, ArrowRight, Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell, SurfaceCard } from "@/components/layout/PageShell";
-import { auditRuns, type AuditSeverity } from "@/lib/data-audit";
+import { auditRuns, auditDrivers, type AuditSeverity } from "@/lib/data-audit";
 
 export const dynamic = "force-dynamic";
 
@@ -47,9 +47,37 @@ export default async function ControlePage() {
   const orgId = session.user.organization_id;
 
   const chauffeurs = new Map<string, any>();
-  for (const d of await prisma.driver.findMany({ where: { organization_id: orgId } })) {
-    chauffeurs.set(d.id, d);
+  const fiches = await prisma.driver.findMany({ where: { organization_id: orgId } });
+  for (const d of fiches) chauffeurs.set(d.id, d);
+
+  // Combien de tournees portent chaque fiche : c'est ce qui dit si un doublon
+  // est inoffensif ou s'il coupe l'activite d'une personne en deux.
+  const parFiche = new Map<string, number>();
+  for (const g of await prisma.dailyRun.groupBy({
+    by: ["driver_id"],
+    where: { organization_id: orgId },
+    _count: { _all: true },
+  })) {
+    if (g.driver_id) parFiche.set(g.driver_id, g._count._all);
   }
+
+  const fichesEnDefaut = auditDrivers(
+    fiches.map((d: any) => ({
+      id: d.id,
+      first_name: d.first_name,
+      last_name: d.last_name,
+      status: d.status,
+      employment_type: d.employment_type,
+      worker_type: d.worker_type,
+      pay_mode: d.pay_mode,
+      daily_base_cost: d.daily_base_cost,
+      cost_per_package: d.cost_per_package,
+      hourly_cost: d.hourly_cost,
+      user_id: d.user_id,
+      deleted_at: d.deleted_at,
+      run_count: parFiche.get(d.id) ?? 0,
+    }))
+  );
 
   const rows = await prisma.dailyRun.findMany({
     where: { organization_id: orgId, status: "completed" },
@@ -230,6 +258,65 @@ export default async function ControlePage() {
           })}
         </ul>
       )}
+
+      {fichesEnDefaut.length > 0 ? (
+        <>
+          <div className="flex items-center gap-2 pt-2">
+            <Users className="h-4 w-4 text-slate-400" aria-hidden />
+            <h2 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+              Fiches salarié à l&apos;origine de ces anomalies
+            </h2>
+          </div>
+          <p className="-mt-1 text-[13px] text-slate-500">
+            Corriger une tournée sans corriger la fiche, c&apos;est traiter le symptôme : la
+            prochaine tournée repartira fausse.
+          </p>
+          <ul className="grid gap-3">
+            {fichesEnDefaut.map((issue) => (
+              <SurfaceCard
+                key={`${issue.kind}-${issue.records[0].id}`}
+                as="li"
+                className="p-5 border-l-4 border-l-red-400 bg-red-50/40"
+              >
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <h3 className="text-[15px] font-semibold text-slate-900">{issue.name}</h3>
+                      <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700">
+                        {issue.kind === "doublon" ? "Fiche en double" : "Fiche sans tarif"}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-[13px] leading-relaxed text-slate-600">{issue.why}</p>
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-slate-500">
+                      <span className="font-semibold text-slate-600">À faire :</span> {issue.fix}
+                    </p>
+                    <ul className="mt-3 grid gap-1 border-t border-slate-100 pt-3">
+                      {issue.records.map((r) => (
+                        <li key={r.id} className="flex items-baseline gap-2 text-[12px] text-slate-500">
+                          <span
+                            className={`font-mono tabular-nums ${r.hasRate ? "text-slate-400" : "font-semibold text-red-600"}`}
+                          >
+                            {r.runs.toLocaleString("fr-FR")} t.
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">{r.detail}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <Link
+                      href="/dispatch/hr"
+                      className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-indigo-600 hover:text-indigo-700"
+                    >
+                      Ouvrir les fiches salarié
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                    </Link>
+                  </div>
+                </div>
+              </SurfaceCard>
+            ))}
+          </ul>
+        </>
+      ) : null}
 
       <p className="text-[12px] leading-relaxed text-slate-400">
         Cette page ne modifie rien. Elle relit vos tournées terminées à chaque ouverture : une

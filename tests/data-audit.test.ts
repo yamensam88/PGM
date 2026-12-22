@@ -3,7 +3,12 @@
  * dans la base NGBA le 21/12/2026.
  * Lancer : npx tsx tests/data-audit.test.ts
  */
-import { auditRuns, type AuditRun } from "../src/lib/data-audit";
+import {
+  auditRuns,
+  auditDrivers,
+  type AuditRun,
+  type AuditDriverRecord,
+} from "../src/lib/data-audit";
 
 let passed = 0;
 const failures: string[] = [];
@@ -243,6 +248,109 @@ const find = (runs: AuditRun[], id: string) => auditRuns(runs).findings.find((f)
   const fc = auColis.findings.find((f) => f.id === "cout-chauffeur-nul")!;
   check("le chauffeur au colis est signale", fc !== undefined);
   check("avec 90 colis a 1,10 EUR", Math.abs(fc.amount! - 99) < 0.01, String(fc.amount));
+}
+
+
+/* --------------------------------------------------------------------------
+ * Controle des FICHES salarie.
+ *
+ * Le cas reel qui a motive ce controle : deux fiches au meme nom, l'une
+ * tarifee, l'autre vide, et les tournees qui se repartissent entre les deux.
+ * Le script de correction voyait << fiche sans tarif >> et renvoyait le
+ * probleme au client, alors que la fiche existait, bien remplie, a cote.
+ * ----------------------------------------------------------------------- */
+
+const fiche = (o: Partial<AuditDriverRecord> & { id: string }): AuditDriverRecord => ({
+  first_name: "jean",
+  last_name: "dupont",
+  status: "active",
+  employment_type: "CDI",
+  worker_type: "salarie",
+  pay_mode: "daily",
+  daily_base_cost: 0,
+  cost_per_package: 0,
+  hourly_cost: 0,
+  run_count: 0,
+  ...o,
+});
+
+{
+  const r = auditDrivers([
+    fiche({ id: "a", daily_base_cost: 120, run_count: 200 }),
+    fiche({ id: "b", run_count: 2 }),
+  ]);
+  check("deux fiches au meme nom sont signalees comme doublon", r.length === 1 && r[0].kind === "doublon");
+  check("le doublon porte les deux fiches", r[0].records.length === 2);
+  check("la fiche vide est marquee sans tarif", r[0].records.find((x) => x.id === "b")?.hasRate === false);
+  check("la fiche tarifee est marquee avec tarif", r[0].records.find((x) => x.id === "a")?.hasRate === true);
+  check("le remede dit de reaffecter puis d'archiver", /archivez/i.test(r[0].fix));
+  check("le remede dit de ne pas supprimer", /Ne supprimez pas/i.test(r[0].fix));
+}
+
+{
+  // Deux fiches tarifees : le remede change, on ne sait pas laquelle fait foi.
+  const r = auditDrivers([
+    fiche({ id: "a", daily_base_cost: 120, run_count: 100 }),
+    fiche({ id: "b", cost_per_package: 1.2, run_count: 100 }),
+  ]);
+  check("deux fiches tarifees restent un doublon", r.length === 1);
+  check("le remede demande de trancher laquelle fait foi", /laquelle fait foi/i.test(r[0].fix));
+  check("l'explication parle du double comptage", /deux fois/i.test(r[0].why));
+}
+
+{
+  // Une fiche archivee ne fausse plus rien : elle ne doit pas etre comptee.
+  const r = auditDrivers([
+    fiche({ id: "a", daily_base_cost: 120, run_count: 200 }),
+    fiche({ id: "b", run_count: 2, deleted_at: new Date("2026-01-01") }),
+  ]);
+  check("une fiche archivee ne cree pas de doublon", r.length === 0);
+}
+
+{
+  // Fiche seule, sans tarif, mais qui porte des tournees.
+  const r = auditDrivers([fiche({ id: "a", last_name: "seul", run_count: 7 })]);
+  check("une fiche sans tarif qui sert est signalee", r.length === 1 && r[0].kind === "sans-tarif");
+  check("le nombre de tournees apparait dans l'explication", r[0].why.includes("7"));
+}
+
+{
+  // Fiche sans tarif mais sans aucune tournee : rien n'est fausse, on se tait.
+  const r = auditDrivers([fiche({ id: "a", last_name: "inutilise", run_count: 0 })]);
+  check("une fiche sans tarif et sans tournee n'est pas signalee", r.length === 0);
+}
+
+{
+  // Une fiche deja signalee comme doublon ne doit pas etre signalee deux fois.
+  const r = auditDrivers([
+    fiche({ id: "a", daily_base_cost: 120, run_count: 200 }),
+    fiche({ id: "b", run_count: 2 }),
+  ]);
+  check("la fiche vide d'un doublon n'est pas signalee une seconde fois", r.length === 1);
+}
+
+{
+  // La casse et les espaces ne doivent pas empecher de voir le doublon.
+  const r = auditDrivers([
+    fiche({ id: "a", first_name: "  Florian ", last_name: "MENCONI", daily_base_cost: 99, run_count: 50 }),
+    fiche({ id: "b", first_name: "florian", last_name: "menconi ", run_count: 2 }),
+  ]);
+  check("le doublon est vu malgre la casse et les espaces", r.length === 1 && r[0].kind === "doublon");
+}
+
+{
+  // Le taux horaire compte comme un tarif.
+  const r = auditDrivers([fiche({ id: "a", last_name: "horaire", hourly_cost: 14, run_count: 5 })]);
+  check("un taux horaire vaut tarif renseigne", r.length === 0);
+}
+
+{
+  const r = auditDrivers([
+    fiche({ id: "a", last_name: "seul", run_count: 7 }),
+    fiche({ id: "b", first_name: "x", last_name: "double", daily_base_cost: 50, run_count: 1 }),
+    fiche({ id: "c", first_name: "x", last_name: "double", run_count: 1 }),
+  ]);
+  check("les doublons passent avant les fiches sans tarif", r[0].kind === "doublon" && r[1].kind === "sans-tarif");
 }
 
 console.log("");
