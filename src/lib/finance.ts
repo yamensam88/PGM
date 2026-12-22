@@ -42,6 +42,20 @@ export function resolveRateCard(run: any): RateLike | null {
   return null;
 }
 
+/**
+ * ATTENTION — fonction NON APPELEE, et qui contredit la formule en vigueur.
+ *
+ * Elle pose le relais comme un SOUS-ENSEMBLE des livres (relayDelivered =
+ * min(delivered, relay)). computeRunRevenue, lui, recoit des directs DEJA NETS
+ * et y ajoute les relais. Les deux ecrans de cloture ne derivent d'ailleurs pas
+ * ces nombres de la meme facon : l'app chauffeur retire les relais du
+ * chargement, la cloture dispatch les ajoute. Sur 100 charges / 5 retours /
+ * 20 relais, cela fait 118,50 EUR d'un cote et 148,50 EUR de l'autre.
+ *
+ * Tant que la regle metier n'est pas tranchee, cette fonction reste ici comme
+ * temoin de la troisieme lecture possible — mais elle ne doit pas etre appelee :
+ * ce serait introduire une quatrieme facon de compter les memes colis.
+ */
 export function computeDeliveredPackages(run: any): {
   directDelivered: number;
   relayDelivered: number;
