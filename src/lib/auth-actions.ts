@@ -36,6 +36,8 @@ export async function requestPasswordReset(
     const identifier = ((formData.get("email") as string) || "").trim();
     if (!identifier) throw new Error("Identifiant requis.");
 
+    // isolation-ok : recherche du compte a la connexion, avant toute session.
+    // C'est cette requete qui ETABLIT l'organisation ; elle ne peut pas en dependre.
     const user = await prisma.user.findUnique({ where: { email: identifier } });
 
     // Compte inconnu : meme reponse qu'un envoi reussi, pour ne pas reveler

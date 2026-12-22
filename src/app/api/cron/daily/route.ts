@@ -16,6 +16,7 @@ export async function GET(request: Request) {
     const now = new Date();
     
     // --- TASK 1: J-2 TRIAL WARNINGS ---
+    // isolation-ok : balayage de tous les espaces, c'est l'objet meme de la tache.
     const trialingOrgs = await prisma.organization.findMany({
       where: { subscription_status: 'trialing' },
       include: { users: { where: { role: 'owner' } } }
@@ -47,6 +48,7 @@ export async function GET(request: Request) {
     // Garde de sécurité : on ne touche QUE les orgs réellement en trialing dont created_at
     // est dépassé — jamais une org active/past_due/canceled.
     const trialCutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    // isolation-ok : expiration des essais, tous espaces confondus.
     const expiredTrials = await prisma.organization.updateMany({
       where: {
         subscription_status: 'trialing',
@@ -57,6 +59,7 @@ export async function GET(request: Request) {
     const trialsExpired = expiredTrials.count;
 
     // --- TASK 2: J-7 RENEWAL WARNINGS ---
+    // isolation-ok : alertes de renouvellement, tous espaces confondus.
     const activeOrgs = await prisma.organization.findMany({
       where: { subscription_status: 'active' },
       include: { users: { where: { role: 'owner' } } }

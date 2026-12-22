@@ -58,8 +58,35 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => null);
     if (!body) return NextResponse.json({ error: "Payload invalide." }, { status: 400 });
 
-    const orgId = process.env.PORTAL_ALERTS_ORG_ID
-      || (await prisma.organization.findFirst({ orderBy: { created_at: "asc" }, select: { id: true } }))?.id;
+    // Cet endpoint est mono-client par conception : un seul secret partage
+    // (PGM_WEBHOOK_SECRET) et un seul espace de destination. Tant qu'il n'y a
+    // qu'une organisation, le repli sur la plus ancienne est sans danger.
+    //
+    // Des qu'il y en a deux, il ne l'est plus : l'agent d'un client ecrirait
+    // dans l'espace d'un autre, et il n'existe aucun moyen de distinguer les
+    // deux agents puisqu'ils partagent le meme secret. On REFUSE plutot que de
+    // choisir au hasard : une erreur bruyante se corrige, une alerte ecrite
+    // chez le concurrent ne se rattrape pas.
+    let orgId = process.env.PORTAL_ALERTS_ORG_ID?.trim() || null;
+    if (!orgId) {
+      // isolation-ok : resolution de l'espace de destination, verifiee juste apres.
+      const espaces = await prisma.organization.findMany({
+        orderBy: { created_at: "asc" },
+        select: { id: true },
+        take: 2,
+      });
+      if (espaces.length > 1) {
+        return NextResponse.json(
+          {
+            error:
+              "Plusieurs espaces existent : definissez PORTAL_ALERTS_ORG_ID pour designer " +
+              "celui qui recoit ces alertes. Tant que ce n'est pas fait, rien n'est ecrit.",
+          },
+          { status: 409 }
+        );
+      }
+      orgId = espaces[0]?.id ?? null;
+    }
     if (!orgId) return NextResponse.json({ error: "Aucune organisation." }, { status: 404 });
 
     const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings_json: true } });

@@ -41,6 +41,10 @@ export async function registerOrganization(formData: FormData) {
       throw new Error("Vous devez accepter les conditions générales pour créer votre espace.");
     }
 
+    // isolation-ok : unicite de l'identifiant a l'inscription, avant toute session.
+    // L'adresse est unique sur toute la table : la verification ne PEUT pas etre
+    // restreinte a un espace, sinon deux espaces accepteraient le meme identifiant
+    // et la connexion deviendrait ambigue.
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) throw new Error("Cet email est déjà utilisé sur la plateforme.");
 
@@ -334,6 +338,7 @@ export async function createEmployee(formData: FormData) {
        if (customEmail && customEmail.trim() !== "") {
           createdEmail = customEmail.trim();
           // Verify if custom email already exists
+          // isolation-ok : meme raison, l'identifiant est unique sur toute la table.
           if (await prisma.user.findUnique({ where: { email: createdEmail } })) {
              throw new Error("Cet email est déjà pris. Veuillez en choisir un autre.");
           }
@@ -342,6 +347,7 @@ export async function createEmployee(formData: FormData) {
           // Handle duplicate emails in this fallback format
           let uniqueEmail = createdEmail;
           let counter = 1;
+          // isolation-ok : recherche d'un identifiant libre, unicite globale.
           while (await prisma.user.findUnique({ where: { email: uniqueEmail } })) {
              uniqueEmail = `${firstName.toLowerCase().replace(/[^a-z0-9]/g, '')}.${lastName.toLowerCase().replace(/[^a-z0-9]/g, '')}${counter}@chauffeur.transportos.com`;
              counter++;

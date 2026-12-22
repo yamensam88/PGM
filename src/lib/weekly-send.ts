@@ -57,6 +57,8 @@ export async function envoyerPointHebdomadaire(reference?: Date): Promise<number
     margin: nombre(r.margin_net),
   });
 
+  // isolation-ok : on parcourt tous les espaces pour envoyer a CHACUN le sien.
+  // Le contenu de chaque message, lui, est filtre par org.id a chaque requete.
   const organisations = await prisma.organization.findMany({
     where: { subscription_status: { in: ["active", "trialing"] } },
     include: { users: { where: { role: { in: ["owner", "admin"] } } } },
