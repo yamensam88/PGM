@@ -180,14 +180,29 @@ et 98 arrondis de marge. Fichier d'annulation conservé
 (`annulation-tournees-2026-12-21-20-08-07.json`). Contrôle après exécution :
 **0 marge incohérente**.
 
+Appliqué par `correction-vehicule.cjs` le 22/12 : **107 tournées sur 18 véhicules**
+portaient un coût véhicule de 0,00 € alors que leur fiche porte un loyer. Le loyer
+avait été saisi après leur clôture, et le calcul ne revient jamais en arrière tout
+seul : leur marge contenait un camion gratuit. **4 086,20 € de loyer imputé**, autant
+de marge en moins. Le contexte exact a été reconstitué (part fixe une seule fois par
+jour, jamais un dimanche ou un férié, pénalité de forfait selon les kilomètres déjà
+faits dans le mois). Contrôle après exécution : **0 marge incohérente**.
+
+Deux familles de contrôle ont été ajoutées dans l'écran *Contrôle des données* pour
+que ces deux trous se voient désormais tout seuls : **coût véhicule nul sur un camion
+loué**, et **kilométrage de tournée aberrant** (c'est `km_total` qui entre dans le
+calcul, pas les compteurs de début et de fin — 15 129 km saisis le 14/09 ont fait
+porter 3 288,87 € à une tournée de 200 km). S'y ajoute le contrôle des **fiches
+salarié** : fiches en double, et fiches sans aucun tarif qui portent des tournées.
+
 ### Ce qui reste, volontairement non corrigé
 
 | Point | Pourquoi |
 |---|---|
-| 36 relevés de compteur aberrants | 34 sont sans effet (`km_total` cohérent). **2 gonflent les coûts** : HJ-361-WC du 14/09 (15 129 km → 3 288,87 €) et HB-966-CY du 13/05 (2 166 km → 93,50 €). À reprendre à la main, la bonne valeur n'est pas déductible. |
+| 4 kilométrages de tournée aberrants | Ce sont les `km_total`, ceux qui entrent dans le calcul : HJ-361-WC du 14/09 (**15 129 km → 3 288,87 €**), GZ-336-GD du 23/05 (987 km → 211,22 €), HB-966-CY du 13/05 (2 166 km → 93,50 €), Hk-214-cr du 08/12 (622 km → 39,76 €). La médiane du même véhicule sur le mois donne l'ordre de grandeur (208, 280, 250 et 196 km), elle ne remplace pas le carnet de bord. Les compteurs de début et de fin mal recopiés, eux, sont sans effet sur les coûts. |
 | 38 incohérences de colis | Même raison : aucune valeur de remplacement sûre. |
 | Estimation gasoil 0,23 €/km | Mesure réelle sur 843 pleins : **0,138 €/km** (2,259 €/L, 6,09 L/100 km). L'écart de +67 % ne touche **que le simulateur d'appels d'offres**, jamais les marges. Vous avez choisi de la rectifier vous-même. |
-| Véhicule `HD-204-EB` | Ni coût mensuel ni forfait km : environ 1 000 €/mois invisibles dans les charges. |
+| 18 salaires bruts | Le champ existe en RH. Tant qu'il manque, aucune retenue pour absence n'est proposée — mieux vaut rien qu'un chiffre injustifiable sur un bulletin. |
 | 5 espaces de test vides | Les supprimer supprime aussi 5 comptes propriétaires. Décision à prendre. |
 
 ---
