@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const base = process.env.NEXT_PUBLIC_APP_URL || "https://pgm-ruddy.vercel.app";
+const base = process.env.NEXT_PUBLIC_APP_URL || "https://pgm.supply";
 
 export default function robots(): MetadataRoute.Robots {
   return {

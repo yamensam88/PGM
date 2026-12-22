@@ -43,6 +43,6 @@ export function fleetPriceId(interval: "monthly" | "annual"): string | null {
 }
 
 export function appBaseUrl(): string {
-  const u = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "https://pgm-ruddy.vercel.app";
+  const u = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "https://pgm.supply";
   return u.replace(/\/$/, "");
 }

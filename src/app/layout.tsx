@@ -22,7 +22,7 @@ const PGM_TAGLINE =
   "Savoir si un contrat est rentable avant de le signer — pour les transporteurs et sous-traitants du dernier kilomètre.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://pgm-ruddy.vercel.app"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://pgm.supply"),
   title: {
     default: "PGM | Pilotage • Gestion • Maîtrise",
     template: "%s",

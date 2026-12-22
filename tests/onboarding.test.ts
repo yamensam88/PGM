@@ -114,6 +114,22 @@ check("la duree d'essai vient de la constante, pas d'un texte fige",
     !/TransportOS/.test(emails));
 }
 
+// --- Le domaine officiel ---------------------------------------------------
+// pgm.supply achete le 22/12/2026. Le repli code en dur pointait encore sur
+// pgm-ruddy.vercel.app : un plan de site, une balise og: ou une redirection
+// Stripe qui annoncent une adresse qui n'est plus la votre.
+{
+  for (const f of ["src/app/layout.tsx", "src/app/robots.ts", "src/app/sitemap.ts", "src/lib/stripe.ts"]) {
+    const src = read(f);
+    check(`${f} n'annonce plus l'ancienne adresse Vercel`, !src.includes("pgm-ruddy"));
+    check(`${f} se replie sur le domaine officiel`, src.includes("https://pgm.supply"));
+  }
+  // La variable reste prioritaire : un domaine se change sans redeploiement.
+  const sm = read("src/app/sitemap.ts");
+  check("la variable d'environnement passe avant le repli",
+    sm.indexOf("NEXT_PUBLIC_APP_URL") < sm.indexOf("https://pgm.supply"));
+}
+
 console.log("");
 if (failures.length) {
   console.log(`❌ ${failures.length} ECHEC(S) :`);

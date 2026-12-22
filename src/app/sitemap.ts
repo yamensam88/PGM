@@ -1,6 +1,9 @@
 import type { MetadataRoute } from "next";
 
-const base = process.env.NEXT_PUBLIC_APP_URL || "https://pgm-ruddy.vercel.app";
+// Repli sur le domaine officiel : un plan de site qui annonce une adresse
+// morte vaut moins que pas de plan du tout. La variable reste la source de
+// verite — elle seule suit un changement de domaine sans redeploiement.
+const base = process.env.NEXT_PUBLIC_APP_URL || "https://pgm.supply";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();

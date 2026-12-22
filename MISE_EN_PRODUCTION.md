@@ -208,7 +208,33 @@ par un accès API négocié avec le donneur d'ordre.
 
 ## 7. Avant de démarcher
 
-- [ ] Nom de domaine propre (`pgm-ruddy.vercel.app` dit « projet personnel »)
+- [x] Nom de domaine : **pgm.supply**, acheté le 22/12/2026.
+
+### Chaîne à terminer pour que les e-mails partent
+
+Dans cet ordre — chaque étape dépend de la précédente :
+
+1. **Vercel → Settings → Domains** : ajouter `pgm.supply` (et `www.pgm.supply`).
+   Vercel affiche les enregistrements DNS à poser chez le registrar.
+2. **Resend → Domains → Add Domain** : utiliser un **sous-domaine**,
+   par exemple `notifications.pgm.supply`. Resend le recommande pour isoler
+   la réputation d'envoi du domaine principal. Poser les enregistrements
+   générés (DKIM et SPF, en TXT / MX / CNAME) **exactement** tels qu'affichés ;
+   ne pas activer de proxy sur un CNAME. Vérification souvent faite en moins
+   de 15 minutes, jusqu'à 72 h dans le pire cas.
+3. **Resend** : une fois vérifié, ajouter l'enregistrement **DMARC**.
+4. **Vercel → Environment Variables** :
+   - `NEXT_PUBLIC_APP_URL` = `https://pgm.supply`
+   - `NEXTAUTH_URL` = `https://pgm.supply`
+   - `RESEND_FROM` = `PGM <contact@notifications.pgm.supply>`
+   puis redéployer.
+5. **Tester pour de vrai** : créer un compte d'essai avec une adresse
+   personnelle et vérifier que le message de bienvenue arrive. Aucun test
+   automatisé ne peut remplacer celui-là.
+
+> Attention : changer `NEXTAUTH_URL` lie l'authentification au nouveau domaine.
+> Les connexions via l'ancienne adresse `pgm-ruddy.vercel.app` peuvent alors
+> échouer. Prévoir la bascule quand personne n'est connecté.
 - [ ] Mesure d'audience sans cookie (Plausible ou Vercel Analytics) et Sentry pour les erreurs
 - [ ] Quatre événements suivis : inscription, coûts paramétrés, première tournée, première simulation
 - [ ] Un formulaire de contact ou un lien de prise de rendez-vous pour l'offre Business
