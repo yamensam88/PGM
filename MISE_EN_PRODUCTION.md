@@ -148,6 +148,35 @@ Sur Vercel : `RESEND_FROM = PGM <contact@notifications.pgm.supply>`.
 journal Resend « Delivered », arrivé dans la **boîte de réception** Gmail
 (pas en indésirables), expéditeur `PGM <contact@notifications.pgm.supply>`.
 
+### La panne muette des tâches planifiées — trouvée et réparée le 22/12
+
+`CRON_SECRET` n'existait pas dans les variables Vercel. Or `/api/cron/daily`
+refuse tout appel dont l'en-tête n'est pas `Bearer <CRON_SECRET>`, et Vercel
+n'envoie cet en-tête que si la variable est définie. **La tâche de minuit était
+donc rejetée en 401 toutes les nuits** : ni les alertes de fin d'essai, ni les
+alertes de renouvellement ne sont jamais parties. Un prospect dont l'essai
+expirait n'était pas prévenu.
+
+La variable est posée (type *Secret*, environnement *Production*). À vérifier
+dans les journaux Vercel après le prochain passage à minuit UTC : la tâche doit
+renvoyer **200** au lieu de 401.
+
+### Le point hebdomadaire
+
+Depuis le 22/12, un message part le lundi à chaque Direction : marge de la
+semaine rapportée au chiffre d'affaires et à la semaine précédente, tournées
+dans le rouge, véhicules qui dépasseront leur forfait kilométrique avec la
+consigne en kilomètres par jour pour l'éviter, anomalies de saisie en attente.
+
+Il est déclenché par la tâche quotidienne, pas par une entrée à lui dans
+`vercel.json` : **l'offre Hobby n'autorise que deux tâches planifiées**, et les
+deux sont prises. Une troisième aurait été refusée au déploiement, et le
+message ne serait jamais parti sans que rien ne le signale.
+
+Il ne part pas dans le vide : un espace sans tournée sur la semaine ne reçoit
+rien. `/api/cron/weekly` reste comme déclencheur manuel protégé, pour relire un
+message avant qu'il n'aille à des clients.
+
 ### Ce qui reste à prouver
 
 Le modèle de **bienvenue** n'est jamais parti : il n'est déclenché que par une
