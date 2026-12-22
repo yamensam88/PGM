@@ -160,3 +160,30 @@ export async function sendDeliveryAlertEmail(to: string, alert: { portal?: strin
     signaler("Alerte livraison", to, error);
   }
 }
+
+/**
+ * Le point hebdomadaire. Contrairement aux autres messages, celui-ci part sans
+ * qu'on l'ait demande : il doit donc etre irreprochable sur deux points.
+ * D'abord ne jamais partir dans le vide — buildDigest le dit par worthSending,
+ * et l'appelant s'y tient. Ensuite offrir une sortie, qui est dans le pied du
+ * message. Un envoi automatique sans porte de sortie se termine en plainte.
+ */
+export async function sendWeeklyDigest(
+  to: string,
+  digest: { worthSending: boolean; orgName: string },
+  subject: string,
+  html: string
+) {
+  if (!estUneAdresse(to)) {
+    console.error("[email] Point hebdomadaire non envoye : l'identifiant du compte n'est pas une adresse e-mail.");
+    return false;
+  }
+  if (!digest.worthSending) return false;
+  try {
+    await resend.emails.send({ from: fromEmail, to, subject, html });
+    return true;
+  } catch (error) {
+    signaler("Point hebdomadaire", to, error);
+    return false;
+  }
+}
