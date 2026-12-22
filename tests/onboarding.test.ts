@@ -91,6 +91,29 @@ check("la duree d'essai vient de la constante, pas d'un texte fige",
     register.includes("29 €") && register.includes("22 €") && register.includes("16 €"));
 }
 
+// --- L'envoi des e-mails ---------------------------------------------------
+// Constate le 22/12/2026 : RESEND_API_KEY etait bien pose, mais emails.ts
+// codait son expediteur en dur sur onboarding@resend.dev, l'adresse de bac a
+// sable de Resend, qui n'accepte d'ecrire qu'au proprietaire du compte. Tous
+// les messages aux clients partaient donc dans le vide, et l'echec finissait
+// dans un console.error que personne ne lit.
+{
+  const emails = read("src/lib/emails.ts");
+  check("l'expediteur vient de la configuration", emails.includes("process.env.RESEND_FROM"));
+  check("aucun expediteur n'est code en dur",
+    !/const fromEmail = "[^"]*@/.test(emails), "une adresse figee subsiste");
+  check("le repli dit explicitement que c'est un bac a sable",
+    /bac a sable|bac \u00e0 sable/i.test(emails));
+  check("un echec nomme ce qui n'est pas parti", emails.includes("signaler("));
+  check("et rappelle RESEND_FROM quand il manque", emails.includes("EMAIL_SANDBOX"));
+  check("un identifiant qui n'est pas une adresse n'est pas tente",
+    emails.includes("estUneAdresse"));
+  check("la duree d'essai n'est plus figee dans le texte",
+    !/essai de 7 jours/.test(emails) && emails.includes("TRIAL_DURATION_DAYS"));
+  check("plus aucune trace de l'ancien nom de projet",
+    !/TransportOS/.test(emails));
+}
+
 console.log("");
 if (failures.length) {
   console.log(`❌ ${failures.length} ECHEC(S) :`);

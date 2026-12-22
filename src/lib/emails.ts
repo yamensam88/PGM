@@ -1,10 +1,48 @@
 import { Resend } from "resend";
+import { TRIAL_DURATION_DAYS } from "@/lib/plans";
 
 const resend = new Resend(process.env.RESEND_API_KEY || "re_missing_api_key");
-const fromEmail = "TransportOS <onboarding@resend.dev>"; 
-// Note: onboarding@resend.dev can only send to the verified Resend account email for testing.
+
+/**
+ * Expediteur des messages sortants.
+ *
+ * L'adresse de repli `onboarding@resend.dev` est l'adresse de bac a sable de
+ * Resend : elle n'accepte d'envoyer qu'au proprietaire du compte. Tout message
+ * destine a un client part donc dans le vide, sans erreur visible nulle part.
+ * Pour que les e-mails partent reellement, il faut verifier un domaine chez
+ * Resend et poser RESEND_FROM sur Vercel.
+ */
+const fromEmail = process.env.RESEND_FROM || "PGM <onboarding@resend.dev>";
+
+/** Vrai tant que l'expediteur est l'adresse de bac a sable de Resend. */
+export const EMAIL_SANDBOX = !process.env.RESEND_FROM;
+
+/**
+ * Un envoi rate ne doit jamais faire echouer l'action en cours, mais il ne doit
+ * pas disparaitre non plus : sans trace, personne ne sait que les clients ne
+ * recoivent rien. C'est exactement la panne qui court aujourd'hui.
+ */
+function signaler(quoi: string, destinataire: string, erreur: unknown) {
+  const detail = erreur instanceof Error ? erreur.message : String(erreur);
+  const domaine = destinataire.includes("@") ? destinataire.split("@")[1] : "?";
+  console.error(
+    `[email] ${quoi} NON ENVOYE vers @${domaine} : ${detail}` +
+      (EMAIL_SANDBOX
+        ? " — RESEND_FROM n'est pas defini : l'expediteur de bac a sable n'ecrit qu'au proprietaire du compte Resend."
+        : "")
+  );
+}
+
+/** Un identifiant de connexion n'est pas forcement une adresse e-mail. */
+function estUneAdresse(v: string): boolean {
+  return typeof v === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+}
 
 export async function sendWelcomeEmail(to: string, ownerName: string, orgName: string) {
+  if (!estUneAdresse(to)) {
+    console.error("[email] Bienvenue non envoye : l'identifiant du compte n'est pas une adresse e-mail.");
+    return;
+  }
   try {
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || 'http://localhost:3000';
     await resend.emails.send({
@@ -16,7 +54,7 @@ export async function sendWelcomeEmail(to: string, ownerName: string, orgName: s
            <h2 style="color: #0A2540;">Bienvenue sur PGM (Pilotage Gestion Maîtrise)</h2>
            <p>Bonjour ${ownerName},</p>
            <p>Nous sommes ravis d'accueillir <strong>${orgName}</strong> sur notre plateforme.</p>
-           <p>Votre période d'essai de 7 jours vient de commencer. Vous avez maintenant accès à l'ensemble de nos fonctionnalités d'exploitation, de suivi RH et de pilotage financier.</p>
+           <p>Votre période d'essai de ${TRIAL_DURATION_DAYS} jours vient de commencer. Vous avez maintenant accès à l'ensemble de nos fonctionnalités d'exploitation, de suivi RH et de pilotage financier.</p>
            <div style="margin: 30px 0;">
              <a href="${appUrl}/login" style="background-color: #4f46e5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Accéder à mon espace</a>
            </div>
@@ -26,7 +64,7 @@ export async function sendWelcomeEmail(to: string, ownerName: string, orgName: s
       `
     });
   } catch (error) {
-    console.error("Erreur sendWelcomeEmail:", error);
+    signaler("Message de bienvenue", to, error);
   }
 }
 
@@ -50,7 +88,7 @@ export async function sendTrialWarningEmail(to: string, ownerName: string) {
       `
     });
   } catch (error) {
-    console.error("Erreur sendTrialWarningEmail:", error);
+    signaler("Alerte fin d'essai", to, error);
   }
 }
 
@@ -74,7 +112,7 @@ export async function sendRenewalWarningEmail(to: string, ownerName: string, day
       `
     });
   } catch (error) {
-    console.error("Erreur sendRenewalWarningEmail:", error);
+    signaler("Alerte renouvellement", to, error);
   }
 }
 
@@ -95,7 +133,7 @@ export async function sendInvoiceEmail(to: string, ownerName: string, amount: nu
       `
     });
   } catch (error) {
-    console.error("Erreur sendInvoiceEmail:", error);
+    signaler("Facture", to, error);
   }
 }
 
@@ -119,6 +157,6 @@ export async function sendDeliveryAlertEmail(to: string, alert: { portal?: strin
       `
     });
   } catch (error) {
-    console.error("Erreur sendDeliveryAlertEmail:", error);
+    signaler("Alerte livraison", to, error);
   }
 }
