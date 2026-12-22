@@ -2260,9 +2260,10 @@ export async function saveUnifiedDelivery(formData: FormData) {
       const price_parcel = Number(rateCardToUse?.unit_price_package || 0);
       const bonus_relay = Number(rateCardToUse?.bonus_relay_point || 0);
       
-      // Meme derivation que la cloture dispatch, depuis finance.ts. Le resultat
-      // est identique a l'ancien calcul de cet ecran : c'etait deja la bonne
-      // regle, elle n'etait simplement pas partagee.
+      // Meme derivation que la cloture dispatch, depuis finance.ts. Cet ecran
+      // prelevait les relais sur le chargement : il SOUS-facturait de 20 % des
+      // que des relais etaient saisis. Il n'a jamais servi (0 tournee sur 2 569),
+      // mais le premier qui s'en serait servi ne l'aurait pas vu.
       const { directDelivered: direct_delivered, relayDelivered: relay_delivered } =
         deriveDeliveredPackages({ loaded, relayPlanned: relay, returned });
       const revenue_calculated = computeRunRevenue({ rate_card: { base_daily_flat: base_flat, unit_price_stop: price_stop, unit_price_package: price_parcel, bonus_relay_point: bonus_relay }, packages_delivered: direct_delivered, packages_relay: relay_delivered, packages_advised_relay: 0, stops_completed: collected });
