@@ -87,7 +87,7 @@ const isWorkingDay = (d) => {
   }
 
   const aCorriger = [];
-  const horsPortee = { km: [], colis: [], sansTarif: [], deuxiemeTournee: [] };
+  const horsPortee = { km: [], colis: [], sansTarif: [], deuxiemeTournee: [], nonOuvre: [] };
 
   for (const r of runs) {
     const ca = num(r.revenue_calculated);
@@ -112,6 +112,14 @@ const isWorkingDay = (d) => {
       const calcule = F.driverCostFor(r.driver, num(r.packages_delivered), r.__premiere, isWorkingDay(r.date));
       if (calcule > 0) { cdNouveau = calcule; cd = calcule; }
       else if (!r.__premiere) horsPortee.deuxiemeTournee.push(r);
+      // Un SALARIE au forfait ne coute rien un dimanche ou un jour ferie : son
+      // salaire est deja lisse sur les jours ouvres. Sa fiche est parfaitement
+      // renseignee ; c'est le jour qui ne porte pas de forfait. Confondre les
+      // deux, c'est envoyer le client verifier une fiche qui n'a rien.
+      else if (!isWorkingDay(r.date) && r.driver && r.driver.worker_type !== "independant"
+               && r.driver.pay_mode !== "per_package" && num(r.driver.daily_base_cost) > 0) {
+        horsPortee.nonOuvre.push(r);
+      }
       else horsPortee.sansTarif.push(r);
     }
 
@@ -193,7 +201,14 @@ const isWorkingDay = (d) => {
   Object.entries(parChauffeur0).sort((a, b) => b[1] - a[1]).slice(0, 10)
     .forEach(([k, v]) => say(`     ${String(v).padStart(4)} tournee(s)  ${k}`));
 
-  say(`\nE. Cout chauffeur nul ET fiche reellement sans tarif : ${horsPortee.sansTarif.length}`);
+  say(`\nE1. Cout chauffeur nul A BON DROIT : ${horsPortee.nonOuvre.length}`);
+  say("    Dimanche ou jour ferie, salarie au forfait : le salaire est deja lisse");
+  say("    sur les jours ouvres. La fiche est bien renseignee, le jour ne porte rien.");
+  horsPortee.nonOuvre.slice(0, 10).forEach((r) =>
+    say(`     ${ymd(r.date)}  ${r.driver ? `${r.driver.first_name || ""} ${r.driver.last_name || ""}`.trim() : "?"}`));
+  if (horsPortee.nonOuvre.length > 10) say(`     ... et ${horsPortee.nonOuvre.length - 10} autre(s)`);
+
+  say(`\nE2. Cout chauffeur nul ET fiche reellement sans tarif : ${horsPortee.sansTarif.length}`);
   const parChauffeur = {};
   horsPortee.sansTarif.forEach((r) => {
     const k = r.driver ? `${r.driver.first_name || ""} ${r.driver.last_name || ""}`.trim() : "sans chauffeur";
