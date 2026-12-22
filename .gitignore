@@ -66,3 +66,5 @@ correction-ca-*.txt
 annulation-ca-*.json
 sortie-enquete.txt
 enquete-finitions.txt
+sortie-finir.txt
+annulation-doublons-*.json
