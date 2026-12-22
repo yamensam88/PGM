@@ -8,16 +8,38 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { finishRun } from "@/lib/actions";
+import { ControlesSaisie } from "@/components/forms/ControlesSaisie";
 
 interface FinishRunFormProps {
   runId: string;
   initialKmStart: number | null;
+  /** Chargement de la tournee, porte par la tournee et non par ce formulaire. */
+  packagesLoaded?: number | null;
 }
 
-export function FinishRunForm({ runId, initialKmStart }: FinishRunFormProps) {
+export function FinishRunForm({ runId, initialKmStart, packagesLoaded = null }: FinishRunFormProps) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+
+  // Les quantites sont suivies en etat pour pouvoir etre controlees PENDANT la
+  // saisie. C'est toujours le FormData du formulaire qui part au serveur, et
+  // c'est le serveur qui refuse : ceci ne fait que montrer, au bon moment.
+  const [saisie, setSaisie] = useState({
+    km_start: initialKmStart !== null ? String(initialKmStart) : "",
+    km_end: "",
+    advised_parcels_direct: "0",
+    packages_returned: "0",
+  });
+  const maj = (champ: keyof typeof saisie) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setSaisie((s) => ({ ...s, [champ]: e.target.value }));
+
+  const nb = (v: string) => (v === "" ? 0 : Number(v));
+  const charges = packagesLoaded ?? 0;
+  const livresEstimes = Math.max(
+    0,
+    charges - nb(saisie.advised_parcels_direct) - nb(saisie.packages_returned)
+  );
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -57,7 +79,8 @@ export function FinishRunForm({ runId, initialKmStart }: FinishRunFormProps) {
             type="number" 
             step="0.1" 
             required 
-            defaultValue={initialKmStart ?? ""}
+            value={saisie.km_start}
+            onChange={maj("km_start")}
             placeholder="ex: 125000"
           />
         </div>
@@ -70,6 +93,8 @@ export function FinishRunForm({ runId, initialKmStart }: FinishRunFormProps) {
             type="number" 
             step="0.1" 
             required 
+            value={saisie.km_end}
+            onChange={maj("km_end")}
             placeholder="ex: 125430"
           />
         </div>
@@ -87,7 +112,7 @@ export function FinishRunForm({ runId, initialKmStart }: FinishRunFormProps) {
 
         <div className="space-y-2">
           <Label htmlFor="advised_parcels_direct">Colis Directs Avisés</Label>
-          <Input id="advised_parcels_direct" name="advised_parcels_direct" type="number" min="0" required defaultValue="0" />
+          <Input id="advised_parcels_direct" name="advised_parcels_direct" type="number" min="0" required value={saisie.advised_parcels_direct} onChange={maj("advised_parcels_direct")} />
         </div>
 
         <div className="space-y-2">
@@ -97,7 +122,7 @@ export function FinishRunForm({ runId, initialKmStart }: FinishRunFormProps) {
 
         <div className="space-y-2 col-span-2">
           <Label htmlFor="packages_returned">Colis Retournés (Dépôt)</Label>
-          <Input id="packages_returned" name="packages_returned" type="number" min="0" required defaultValue="0" />
+          <Input id="packages_returned" name="packages_returned" type="number" min="0" required value={saisie.packages_returned} onChange={maj("packages_returned")} />
         </div>
       </div>
 
@@ -141,6 +166,35 @@ export function FinishRunForm({ runId, initialKmStart }: FinishRunFormProps) {
       </div>
 
       <input type="hidden" name="runId" value={runId} />
+
+      {/* Ce que la tournee va facturer, et ce qui cloche, avant d'envoyer. */}
+      {charges > 0 && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+          <div className="flex items-baseline justify-between">
+            <span className="text-slate-500">Colis chargés</span>
+            <span className="font-mono font-semibold tabular-nums">{charges}</span>
+          </div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="text-slate-500">Livrés en direct (calculé)</span>
+            <span className="font-mono font-semibold tabular-nums">{livresEstimes}</span>
+          </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+            Chargés moins avisés moins retours. Les colis relais se facturent à part, ils ne
+            sont pas pris sur ce chargement.
+          </p>
+        </div>
+      )}
+
+      <ControlesSaisie
+        entry={{
+          km_start: saisie.km_start === "" ? null : Number(saisie.km_start),
+          km_end: saisie.km_end === "" ? null : Number(saisie.km_end),
+          packages_loaded: charges,
+          packages_delivered: livresEstimes,
+          packages_advised: nb(saisie.advised_parcels_direct),
+          packages_returned: nb(saisie.packages_returned),
+        }}
+      />
 
       {error && (
         <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-sm text-red-600 dark:text-red-400">

@@ -52,7 +52,11 @@ export default async function FinishRunPage({
             </div>
           </div>
 
-          <FinishRunForm runId={run.id} initialKmStart={run.km_start ? Number(run.km_start) : null} />
+          <FinishRunForm
+            runId={run.id}
+            initialKmStart={run.km_start ? Number(run.km_start) : null}
+            packagesLoaded={run.packages_loaded ?? null}
+          />
         </div>
 
       </div>

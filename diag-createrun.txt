@@ -1,0 +1,20 @@
+
+=================================================================
+  QUELLE FORMULE A PRODUIT LE CA ENREGISTRE ?
+=================================================================
+
+  Tournees terminees portant des relais : 1159
+  Sans grille tarifaire exploitable     : 0
+
+  Compatibles avec LES DEUX formules    : 0   (relais = 0 facture identique)
+  Formule ADDITIVE seule                : 1157
+  Formule PRELEVEE seule  (createRun)   : 0
+  Aucune des deux                       : 2
+
+  Aucune tournee n'a ete calculee avec la formule prelevee.
+  Le formulaire de creation n'a jamais servi a clore une tournee
+  portant des relais, ou il a toujours ete corrige ensuite.
+
+=================================================================
+
+  LECTURE SEULE — rien n'a ete modifie.

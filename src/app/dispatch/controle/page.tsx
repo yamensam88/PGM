@@ -3,10 +3,11 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { ShieldCheck, AlertTriangle, Scale, Eye, ArrowRight, Users } from "lucide-react";
+import { ShieldCheck, AlertTriangle, Scale, Eye, ArrowRight, Users, Share2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell, SurfaceCard } from "@/components/layout/PageShell";
 import { auditRuns, auditDrivers, type AuditSeverity } from "@/lib/data-audit";
+import { auditRelayRule } from "@/lib/relay-rule";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +93,8 @@ export default async function ControlePage() {
       packages_delivered: true,
       packages_advised: true,
       packages_returned: true,
+      // Indispensable a l'auto-verification de la regle des relais.
+      packages_relay: true,
       revenue_calculated: true,
       cost_driver: true,
       cost_vehicle: true,
@@ -146,6 +149,20 @@ export default async function ControlePage() {
           }
         : null,
       vehicle_plate: r.vehicle?.plate_number ?? null,
+    }))
+  );
+
+  // La regle de facturation des relais, confrontee aux releves de CETTE societe.
+  // Elle est codee en dur dans PGM, mais elle a ete etablie sur les donnees
+  // d'une seule entreprise : chez un client qui travaille autrement, chaque
+  // tournee avec relais serait facturee de travers sans que rien ne le dise.
+  const regleRelais = auditRelayRule(
+    rows.map((r) => ({
+      loaded: r.packages_loaded,
+      direct: r.packages_delivered,
+      advised: r.packages_advised,
+      returned: r.packages_returned,
+      relay: (r as { packages_relay?: number | null }).packages_relay,
     }))
   );
 
@@ -206,6 +223,40 @@ export default async function ControlePage() {
           )}
         </p>
       </SurfaceCard>
+
+      {/* La regle des relais, verifiee sur les releves plutot que supposee. */}
+      {regleRelais.verdict === "sans-relais" ? null : (
+        <SurfaceCard
+          className={`p-5 ${
+            regleRelais.verdict === "contraire"
+              ? "border-l-4 border-l-red-400 bg-red-50/40"
+              : regleRelais.verdict === "incoherent"
+                ? "border-l-4 border-l-amber-400 bg-amber-50/40"
+                : ""
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <Share2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[15px] font-semibold text-slate-900">
+                Règle de facturation des colis relais
+              </h3>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-slate-700">{regleRelais.message}</p>
+              {regleRelais.action ? (
+                <p className="mt-2 text-[13px] leading-relaxed text-slate-600">
+                  <span className="font-semibold text-slate-800">À faire :</span> {regleRelais.action}
+                </p>
+              ) : null}
+              {regleRelais.examined > 0 ? (
+                <p className="mt-2 font-mono text-[11px] tabular-nums text-slate-400">
+                  {regleRelais.additive} en plus du chargement · {regleRelais.deducted} prélevés dessus ·{" "}
+                  {regleRelais.neither} ni l&apos;un ni l&apos;autre
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </SurfaceCard>
+      )}
 
       {report.clean ? null : (
         <ul className="grid gap-3">

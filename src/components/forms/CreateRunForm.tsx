@@ -6,6 +6,7 @@ import { createRun } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ControlesSaisie } from "@/components/forms/ControlesSaisie";
 
 type BaseDoc = { id: string; [key: string]: any };
 
@@ -28,6 +29,10 @@ export function CreateRunForm({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  // Le kilometrage est suivi en etat, uniquement pour pouvoir le controler
+  // pendant la frappe. C'est toujours le FormData qui est envoye.
+  const [kmStart, setKmStart] = useState<string>("");
+  const [kmEnd, setKmEnd] = useState<string>("");
   const [clientsData, setClientsData] = useState<any[]>([{
     id: crypto.randomUUID(),
     client_id: "",
@@ -190,8 +195,42 @@ export function CreateRunForm({
                      <div className="space-y-1">
                         <Label className="text-[10px] uppercase text-slate-500 font-semibold">Relais</Label>
                         <Input type="number" value={clientData.packages_relay} onChange={(e) => updateClientField(clientData.id, "packages_relay", Number(e.target.value))} className="h-8 text-sm bg-white" />
+                        <p className="text-[10px] text-slate-400 leading-tight">En plus du chargement.</p>
                      </div>
                   </div>
+
+                  {/* Ce qui sera reellement facture, affiche a cote de la saisie.
+                      La facturation se deduit du CHARGEMENT, pas de la case
+                      << Livres >> : les deux conventions possibles de cette case
+                      donnent alors le meme resultat. */}
+                  {Number(clientData.direct_parcels || 0) > 0 && (
+                     <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
+                        Facturé :{" "}
+                        <span className="font-semibold text-slate-900">
+                           {Math.max(0, Number(clientData.direct_parcels || 0) - Number(clientData.packages_returned || 0))} colis directs
+                        </span>{" "}
+                        ({clientData.direct_parcels} chargés − {clientData.packages_returned || 0} avisés)
+                        {Number(clientData.packages_relay || 0) > 0 ? (
+                           <>
+                              {" "}+{" "}
+                              <span className="font-semibold text-slate-900">
+                                 {clientData.packages_relay} en relais
+                              </span>
+                           </>
+                        ) : null}
+                        .
+                     </div>
+                  )}
+
+                  {/* Le controle s'affiche pendant la frappe, pas apres l'envoi. */}
+                  <ControlesSaisie
+                     className="mt-3"
+                     entry={{
+                        packages_loaded: Number(clientData.direct_parcels || 0) + Number(clientData.packages_relay || 0),
+                        packages_delivered: Number(clientData.packages_delivered || 0),
+                        packages_returned: Number(clientData.packages_returned || 0),
+                     }}
+                  />
                </div>
             ))}
          </div>
@@ -203,11 +242,11 @@ export function CreateRunForm({
            <div className="grid grid-cols-2 md:grid-cols-6 gap-4 items-end">
               <div className="space-y-2">
                 <Label htmlFor="km_start" className="text-xs font-semibold text-slate-500 uppercase">KM Départ</Label>
-                <Input id="km_start" name="km_start" type="number" placeholder="Ex: 50000" className="h-10" />
+                <Input id="km_start" name="km_start" type="number" placeholder="Ex: 50000" className="h-10" value={kmStart} onChange={(e) => setKmStart(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="km_end" className="text-xs font-semibold text-slate-500 uppercase">KM Arrivée</Label>
-                <Input id="km_end" name="km_end" type="number" placeholder="Ex: 50150" className="h-10" />
+                <Input id="km_end" name="km_end" type="number" placeholder="Ex: 50150" className="h-10" value={kmEnd} onChange={(e) => setKmEnd(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="fuel_liters" className="text-xs font-semibold text-slate-500 uppercase">Gasoil (Litres)</Label>
@@ -228,6 +267,17 @@ export function CreateRunForm({
                  </div>
               </div>
            </div>
+
+           {/* Une faute de frappe sur le compteur declenche la penalite de
+               depassement kilometrique : un cas reel a produit 3 288,87 EUR de
+               cout vehicule fantome sur une seule tournee. */}
+           <ControlesSaisie
+              className="mt-3"
+              entry={{
+                 km_start: kmStart === "" ? null : Number(kmStart),
+                 km_end: kmEnd === "" ? null : Number(kmEnd),
+              }}
+           />
         </div>
 
 

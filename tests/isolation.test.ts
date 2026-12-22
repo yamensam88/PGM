@@ -79,13 +79,7 @@ function callArgs(src: string, from: number): string {
  * appels-la. On suit donc la variable : si `where` est un identifiant, on cherche
  * ses affectations dans le fichier et on verifie qu'au moins une pose le filtre.
  */
-function isScoped(src: string, args: string): boolean {
-  if (/organization/i.test(args)) return true;
-
-  const ref = args.match(/where\s*:\s*([A-Za-z_$][\w$]*)\s*[,}]/);
-  if (!ref) return false;
-  const name = ref[1];
-
+function porteLeFiltre(src: string, name: string): boolean {
   // declaration (const x = { ... }) et affectations ulterieures (x.organization_id = ...,
   // Object.assign(x, ...), x = { ...x, organization_id })
   const decl = new RegExp(
@@ -95,7 +89,27 @@ function isScoped(src: string, args: string): boolean {
   if (d && /organization/i.test(d[1])) return true;
 
   const assign = new RegExp(`${name}\\s*(?:\\.|\\[['"\`])organization`, "i");
-  if (assign.test(src)) return true;
+  return assign.test(src);
+}
+
+function isScoped(src: string, args: string): boolean {
+  if (/organization/i.test(args)) return true;
+
+  // L'argument entier est une variable : prisma.driver.findMany(ou).
+  const direct = args.match(/^\(\s*([A-Za-z_$][\w$]*)\s*\)$/);
+  if (direct && porteLeFiltre(src, direct[1])) return true;
+
+  // Une variable est etalee dans l'objet : { ...ou, select: ... } ou bien
+  // where: { ...ou, date: ... }. C'est la forme employee par l'export et par
+  // les agregats carburant, et elle etait signalee a tort : dix-huit appels
+  // parfaitement filtres faisaient echouer ce controle. Un test de securite qui
+  // crie au loup finit par ne plus etre lu — c'est la pire issue pour celui-ci.
+  for (const m of args.matchAll(/\.\.\.\s*([A-Za-z_$][\w$]*)/g)) {
+    if (porteLeFiltre(src, m[1])) return true;
+  }
+
+  const ref = args.match(/where\s*:\s*([A-Za-z_$][\w$]*)\s*[,}]/);
+  if (ref && porteLeFiltre(src, ref[1])) return true;
 
   return false;
 }

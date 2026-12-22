@@ -116,6 +116,9 @@ export default async function SuperAdminPage() {
     take: 8,
     select: { id: true, event_timestamp: true, organization_id: true, metadata_json: true },
   });
+  // Console super-admin : l'acces est verrouille plus haut (role owner ou
+  // super_admin, sinon redirection) et ce compteur ne renvoie qu'un nombre.
+  // isolation-ok : volontairement inter-organisations.
   const errorCount = await prisma.eventsLog.count({
     where: { event_type: ERROR_EVENT_TYPE, event_timestamp: { gte: since } },
   });

@@ -205,3 +205,97 @@ export function computeRunFinancials(run: any, ctx: RunFinancialContext): RunFin
   const marginNet = revenue - costDriver - costVehicle - costFuel;
   return { revenue, costDriver, costVehicle, costFuel, marginNet };
 }
+
+/**
+ * DECOMPOSITION DU CA, ligne a ligne.
+ *
+ * Pourquoi : un total de 118,80 EUR ne se verifie pas. 76 x 1,50 + 16 x 0,30,
+ * si. Tant que le calcul reste un nombre, personne ne peut le contredire — ni
+ * l'exploitant qui connait sa tournee, ni le client dont la grille est peut-etre
+ * mal saisie, ni le developpeur qui a cru comprendre la regle. Affiche en clair,
+ * il se fait corriger le premier jour au lieu du troisieme mois.
+ *
+ * C'est aussi le controle que je n'avais pas : la regle des relais aurait saute
+ * aux yeux sur une seule fiche.
+ *
+ * La fonction compare en outre le total RECALCULE au CA ENREGISTRE. Un ecart
+ * signifie qu'une autre formule a produit ce chiffre — un ecran de cloture qui
+ * ne suit pas la meme regle, ou une grille modifiee depuis. Dans les deux cas,
+ * c'est exactement ce qu'il faut voir.
+ */
+export interface RevenueLine {
+  label: string;
+  /** Le calcul litteral, ex. « 76 x 1,50 € ». Vide pour un forfait. */
+  detail: string;
+  amount: number;
+}
+
+export interface RevenueExplanation {
+  lines: RevenueLine[];
+  /** Somme des lignes. */
+  total: number;
+  /** CA enregistre en base, s'il y en a un. */
+  stored: number | null;
+  /** stored - total. Non nul = une autre formule a produit le CA enregistre. */
+  drift: number | null;
+  /** Aucune grille tarifaire resolue : le CA ne peut pas etre explique. */
+  missingRateCard: boolean;
+}
+
+const money = (x: number): string =>
+  `${x.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+export function explainRunRevenue(run: any): RevenueExplanation {
+  const rc = resolveRateCard(run);
+  const stored = run?.revenue_calculated === null || run?.revenue_calculated === undefined
+    ? null
+    : num(run.revenue_calculated);
+
+  if (!rc) {
+    return { lines: [], total: 0, stored, drift: null, missingRateCard: true };
+  }
+
+  const baseFlat = num(rc.base_daily_flat);
+  const priceStop = num(rc.unit_price_stop);
+  const priceParcel = num(rc.unit_price_package);
+  const bonusRelay = num(rc.bonus_relay_point);
+
+  const collected = Math.max(0, num(run?.stops_completed));
+  const directDelivered = Math.max(0, num(run?.packages_delivered));
+  const relayDelivered = Math.max(
+    0,
+    num(run?.packages_relay) - num(run?.packages_advised_relay)
+  );
+
+  const lines: RevenueLine[] = [];
+  if (baseFlat !== 0) {
+    lines.push({ label: "Forfait journalier", detail: "", amount: baseFlat });
+  }
+  if (collected > 0 || priceStop > 0) {
+    lines.push({
+      label: "Colis collectés",
+      detail: `${collected} × ${money(priceStop)}`,
+      amount: Math.round(collected * priceStop * 100) / 100,
+    });
+  }
+  lines.push({
+    label: "Colis livrés en direct",
+    detail: `${directDelivered} × ${money(priceParcel)}`,
+    amount: Math.round(directDelivered * priceParcel * 100) / 100,
+  });
+  if (relayDelivered > 0 || bonusRelay > 0) {
+    lines.push({
+      label: "Colis déposés en relais",
+      detail: `${relayDelivered} × ${money(bonusRelay)}`,
+      amount: Math.round(relayDelivered * bonusRelay * 100) / 100,
+    });
+  }
+
+  const total = Math.round(lines.reduce((s, l) => s + l.amount, 0) * 100) / 100;
+  const drift = stored === null ? null : Math.round((stored - total) * 100) / 100;
+
+  return { lines, total, stored, drift, missingRateCard: false };
+}
+
+/** Au-dela, l'ecart n'est plus un arrondi et merite d'etre montre. */
+export const REVENUE_DRIFT_TOLERANCE = 0.02;

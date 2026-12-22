@@ -5,6 +5,7 @@ import { redirect, notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { BackButton } from "@/components/ui/BackButton";
 import { AiProfitabilityCard } from "@/components/dashboard/AiProfitabilityCard";
+import { explainRunRevenue, REVENUE_DRIFT_TOLERANCE } from "@/lib/finance";
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +30,10 @@ export default async function RunDetailsPage({
     include: {
       driver: true,
       vehicle: true,
-      client: true,
+      // La grille est indispensable pour DECOMPOSER le CA : sans elle, la fiche
+      // ne pourrait afficher qu'un total, c'est-a-dire un chiffre invérifiable.
+      rate_card: true,
+      client: { include: { rate_cards: true } },
       zone: true,
       incidents: {
           orderBy: { created_at: 'asc' }
@@ -62,6 +66,14 @@ export default async function RunDetailsPage({
   const driverCost = run.cost_driver ? Number(run.cost_driver) : 0;
   const fleetCost = run.cost_vehicle ? Number(run.cost_vehicle) : 0;
   const marginNet = run.margin_net ? Number(run.margin_net) : (revenue - driverCost - fleetCost);
+
+  // Le detail du CA, ligne a ligne. Un total ne se verifie pas ; un calcul, si.
+  const caDetail = explainRunRevenue(run);
+  const caEcart = caDetail.drift !== null && Math.abs(caDetail.drift) > REVENUE_DRIFT_TOLERANCE
+    ? caDetail.drift
+    : null;
+  const eur2 = (x: number) =>
+    x.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-[#f8f9fc] p-6 md:p-12 font-sans text-zinc-900 dark:text-zinc-50">
@@ -138,6 +150,48 @@ export default async function RunDetailsPage({
                            <div>
                                <p className="text-slate-500 text-sm">Coût Flotte</p>
                                <p className="text-lg font-medium">{fleetCost.toFixed(2)} €</p>
+                           </div>
+
+                           {/* Le CA, ligne a ligne. C'est ce qui permet a un
+                               exploitant de contredire le calcul le jour meme,
+                               au lieu de le decouvrir en fin de trimestre. */}
+                           <div className="col-span-2 pt-4 mt-2 border-t border-slate-200">
+                               <p className="text-slate-500 text-xs uppercase tracking-wide font-semibold mb-2">
+                                   Détail du chiffre d&apos;affaires
+                               </p>
+                               {caDetail.missingRateCard ? (
+                                   <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                                       Aucune grille tarifaire n&apos;est rattachée à cette tournée : le chiffre
+                                       d&apos;affaires ne peut pas être expliqué, ni vérifié.
+                                   </p>
+                               ) : (
+                                   <>
+                                       <table className="w-full text-sm">
+                                           <tbody>
+                                               {caDetail.lines.map((l) => (
+                                                   <tr key={l.label} className="border-b border-slate-100 last:border-0">
+                                                       <td className="py-1.5 text-slate-600">{l.label}</td>
+                                                       <td className="py-1.5 text-slate-400 font-mono text-xs text-right pr-4">{l.detail}</td>
+                                                       <td className="py-1.5 text-right font-medium tabular-nums">{eur2(l.amount)}</td>
+                                                   </tr>
+                                               ))}
+                                               <tr>
+                                                   <td className="pt-2 font-semibold text-slate-700">Total</td>
+                                                   <td></td>
+                                                   <td className="pt-2 text-right font-bold tabular-nums">{eur2(caDetail.total)}</td>
+                                               </tr>
+                                           </tbody>
+                                       </table>
+                                       {caEcart !== null && (
+                                           <p className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                                               Le chiffre d&apos;affaires enregistré ({eur2(caDetail.stored ?? 0)}) s&apos;écarte
+                                               de {eur2(Math.abs(caEcart))} de ce que donne la grille actuelle. Soit la grille a
+                                               changé depuis la clôture, soit cette tournée a été calculée autrement. À vérifier
+                                               avant de facturer.
+                                           </p>
+                                       )}
+                                   </>
+                               )}
                            </div>
                        </div>
                    ) : (

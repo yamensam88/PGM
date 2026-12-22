@@ -982,10 +982,13 @@ export async function finishRun(formData: FormData) {
       throw new Error("Les quantités (stops, colis) doivent être positives ou nulles.");
     }
 
-    // Garde-fou de saisie. Une faute de frappe sur le compteur declenche la
+    // Garde-fou de saisie, premiere passe : le kilometrage, avant meme d'aller
+    // chercher la tournee. Une faute de frappe sur le compteur declenche la
     // penalite de depassement kilometrique du contrat de location : un cas reel
     // a produit 3 288,87 EUR de cout vehicule sur une seule tournee, pour
     // 15 129 km saisis en une journee.
+    // Le controle des COLIS a besoin du chargement, qui est porte par la
+    // tournee : il a lieu plus bas, une fois celle-ci chargee.
     const kmBlocage = blockingMessage({ km_start, km_end });
     if (kmBlocage) throw new Error(kmBlocage);
 
@@ -1019,6 +1022,20 @@ export async function finishRun(formData: FormData) {
       throw new Error(`Le kilométrage de fin (${km_end}) ne peut être inférieur au kilométrage de départ (${final_km_start}).`);
     }
 
+    // Garde-fou de saisie, seconde passe : les COLIS. Le chargement n'etait
+    // connu qu'ici, et ce controle ne tournait donc pas sur cet ecran : 38
+    // tournees de la base portent plus de colis sortis (livres + avises +
+    // retours) qu'il n'en a ete charge. Ce chemin les laissait passer.
+    const colisBlocage = blockingMessage({
+      km_start: final_km_start,
+      km_end,
+      packages_loaded: Number(run.packages_loaded || 0),
+      packages_delivered: Math.max(0, Number(run.packages_loaded || 0) - advised_parcels_direct - packages_returned),
+      packages_advised: advised_parcels_direct,
+      packages_returned,
+    });
+    if (colisBlocage) throw new Error(colisBlocage);
+
     // 2. Formulate Cost & Revenue based on fetched parameters
     const base_flat = Number(run.rate_card?.base_daily_flat || 0);
     const price_stop = Number(run.rate_card?.unit_price_stop || 0);
@@ -1026,10 +1043,9 @@ export async function finishRun(formData: FormData) {
     const bonus_relay = Number(run.rate_card?.bonus_relay_point || 0);
     
     // La facturation se fait au colis livre, avec un tarif distinct pour le
-    // relais. La derivation est commune aux deux ecrans de cloture depuis
-    // deriveDeliveredPackages : ici, les relais n'etaient PAS retires des
-    // directs, si bien que les memes colis etaient factures 1,50 EUR en direct
-    // puis 0,30 EUR en relais.
+    // relais. La derivation est commune a tous les ecrans de cloture depuis
+    // deriveDeliveredPackages : les relais s'AJOUTENT au chargement, les deux
+    // flux sont independants. C'est ce que disent les 1 158 tournees de la base.
     const { directDelivered: direct_delivered, relayDelivered: relay_delivered } =
       deriveDeliveredPackages({
         loaded: run.packages_loaded,
@@ -1493,6 +1509,12 @@ export async function createRun(formData: FormData) {
     throw new Error("Veuillez remplir tous les champs obligatoires (date, zone, chauffeur, véhicule).");
   }
 
+  // Garde-fou de saisie. Ce formulaire est le plus utilise des trois et il
+  // n'etait pas controle : c'est par lui qu'est entree la tournee a 15 129 km,
+  // qui a produit 3 288,87 EUR de cout vehicule fantome en une journee.
+  const kmBlocageCreation = blockingMessage({ km_start, km_end });
+  if (kmBlocageCreation) throw new Error(kmBlocageCreation);
+
   // fix P0-07 : tout id reçu du client doit appartenir à l'organisation, quel que soit le statut du run.
   await assertBelongsToOrg("driver", driver_id, orgId);
   await assertBelongsToOrg("vehicle", vehicle_id, orgId);
@@ -1540,6 +1562,24 @@ export async function createRun(formData: FormData) {
       const packages_returned = Number(clientRow.packages_returned || 0);
       const packages_relay = Number(clientRow.packages_relay || 0);
 
+      // Ligne par ligne : un formulaire multi-clients peut etre juste sur une
+      // ligne et faux sur la suivante. Le controle doit donc porter sur chacune.
+      //
+      // Le plafond retenu est << charges + relais >>, et non les seuls charges.
+      // Tant que la convention de la case << Livres >> de cet ecran n'est pas
+      // tranchee sur les donnees (total relais compris, ou directs seuls), un
+      // plafond plus serre refuserait une saisie parfaitement legitime. Un
+      // garde-fou qui bloque a tort un exploitant a 20 h fait plus de degats
+      // qu'une faute de frappe : il apprend a contourner l'outil.
+      const colisBlocageCreation = blockingMessage({
+        packages_loaded: direct_parcels + packages_relay,
+        packages_delivered,
+        packages_returned,
+      });
+      if (colisBlocageCreation) {
+        throw new Error(`Client ${clientsData.indexOf(clientRow) + 1} : ${colisBlocageCreation}`);
+      }
+
       const isCompleted = isGlobalCompleted || packages_delivered > 0;
 
       let revenue_calculated = 0;
@@ -1569,12 +1609,48 @@ export async function createRun(formData: FormData) {
         const price_parcel = Number(rateCard?.unit_price_package || 0);
         const bonus_relay = Number(rateCard?.bonus_relay_point || 0);
 
-        // Ce formulaire donne directement le TOTAL livre, pas le chargement : on
-        // y preleve les relais d'abord. Meme regle que deriveDeliveredPackages
-        // (un colis relais est facture a son prix, jamais en plus du direct),
-        // exprimee sur l'autre jeu d'entrees.
-        const relay_delivered = Math.min(packages_delivered, packages_relay);
-        const direct_delivered = Math.max(0, packages_delivered - relay_delivered);
+        // Les colis factures sont deduits du CHARGEMENT, comme sur les deux
+        // autres ecrans de cloture, et non de la case << Livres >>.
+        //
+        // Pourquoi : la case << Livres >> est ambigue et le restera. Cet ecran
+        // en retirait les relais (relais = min(livres, relais) ; directs =
+        // livres - relais), ce qui n'est juste que si l'exploitant y tape le
+        // TOTAL livre, relais compris. S'il y tape les directs seuls, la meme
+        // ligne sous-facture 24 EUR par tournee. Le code ne tranche pas : le
+        // commentaire d'origine affirmait le total, les libelles des cinq cases
+        // disent les directs. Les donnees ne tranchent pas davantage, les deux
+        // lectures produisant les memes valeurs stockees.
+        //
+        // La question disparait si l'on cesse de facturer sur cette case :
+        //
+        //     directs = charges - avises
+        //     relais  = relais
+        //
+        // Sur la tournee du 21/12 (81 charges, 5 avises, 16 relais), les deux
+        // lectures donnent le meme resultat : 81 - 5 = 76 directs, que la case
+        // << Livres >> porte 76 ou 92. La colonne << Charges >>, elle, n'est
+        // ambigue dans aucune des deux : les 1 158 tournees qui verifient
+        // directs + avises + retours = charges etablissent qu'elle EXCLUT les
+        // relais.
+        //
+        // La case << Livres >> devient un controle de coherence, affiche a cote
+        // du calcul retenu, au lieu d'etre la base d'une facture.
+        //
+        // Note : dans ce formulaire, la case intitulee << Avises >> est
+        // enregistree dans packages_returned. Le libelle a ete renomme
+        // (89014a9), le champ ne l'a pas suivi.
+        const derivation = deriveDeliveredPackages({
+          loaded: direct_parcels,
+          relayPlanned: packages_relay,
+          advisedDirect: packages_returned,
+        });
+        // Sans chargement renseigne, il n'y a rien a deduire : on retient la
+        // saisie telle quelle plutot que d'inventer un chiffre, et le controle
+        // des donnees signalera la tournee.
+        const direct_delivered = direct_parcels > 0
+          ? derivation.directDelivered
+          : Math.max(0, packages_delivered);
+        const relay_delivered = derivation.relayDelivered;
         stored_direct = direct_delivered;
         stored_relay_delivered = relay_delivered;
 
@@ -2224,6 +2300,13 @@ export async function saveUnifiedDelivery(formData: FormData) {
       }
     }
 
+    // Garde-fou de saisie. Ce chemin n'en avait aucun : ni kilometrage, ni colis.
+    // Les deux fautes qui ont le plus coute a la base (un compteur saisi en
+    // entier au lieu de la difference, un total de colis superieur au
+    // chargement) entraient ici sans que rien ne les arrete.
+    const kmBlocageUnified = blockingMessage({ km_start: kmStart, km_end: kmEnd });
+    if (kmBlocageUnified) throw new Error(kmBlocageUnified);
+
     let isFirstIteration = true;
 
     for (const id of runIds) {
@@ -2233,6 +2316,13 @@ export async function saveUnifiedDelivery(formData: FormData) {
       const relay = Number(stats.relay) || 0;
       const collected = Number(stats.collected) || 0;
       const delivered = Math.max(0, loaded - returned);
+
+      const colisBlocageUnified = blockingMessage({
+        packages_loaded: loaded,
+        packages_delivered: delivered,
+        packages_returned: returned,
+      });
+      if (colisBlocageUnified) throw new Error(colisBlocageUnified);
 
       const notes = `Détails saisis via UnifiedApp: ${loaded}C/${delivered}L/${returned}R - Relais:${relay} - Collectes:${collected}`;
       const routeNumber = formData.get("route_number") as string | null;
