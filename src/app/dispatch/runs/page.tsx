@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Plus, MoreHorizontal, Edit, Wrench, Trash2, AlertTriangle, History, Fuel, Truck } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UrlTabs } from "@/components/layout/UrlTabs";
+import { projectKmForfait, kmForfaitMessage } from "@/lib/km-forfait";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -108,7 +109,7 @@ export default async function DispatchRunsPage({ searchParams }: { searchParams:
     include: {
       daily_runs: {
         where: { date: { gte: currentMonthStart, lte: currentMonthEnd } },
-        select: { km_start: true, km_end: true }
+        select: { km_start: true, km_end: true, km_total: true }
       },
       maintenance_logs: { 
         where: { service_date: { gte: startDate, lte: endDate } },
@@ -137,7 +138,15 @@ export default async function DispatchRunsPage({ searchParams }: { searchParams:
      rental_monthly_cost: v.rental_monthly_cost ? Number(v.rental_monthly_cost) : 0,
      extra_km_cost: v.extra_km_cost ? Number(v.extra_km_cost) : 0.18,
      monthly_km_limit: v.monthly_km_limit ? Number(v.monthly_km_limit) : null,
-     km_this_month: (v.daily_runs || []).reduce((sum: number, run: any) => sum + Math.max(0, (run.km_end || 0) - (run.km_start ?? run.km_end ?? 0)), 0),
+     // Les kilometres du mois se comptent sur km_total, la valeur que le calcul
+     // des couts utilise. La difference des compteurs servait ici : elle derive
+     // des que l'un d'eux est mal recopie, et l'ecran annoncait alors un forfait
+     // consomme qui ne correspondait a aucune facture.
+     km_this_month: (v.daily_runs || []).reduce((sum: number, run: any) => {
+       const total = Number(run.km_total ?? 0);
+       if (Number.isFinite(total) && total > 0) return sum + total;
+       return sum + Math.max(0, (run.km_end || 0) - (run.km_start ?? run.km_end ?? 0));
+     }, 0),
      maintenance_logs: v.maintenance_logs.map((m: any) => ({ ...m, cost: Number(m.cost) })),
      incidents: v.incidents.map((i: any) => ({ 
          ...i, 
@@ -663,22 +672,38 @@ export default async function DispatchRunsPage({ searchParams }: { searchParams:
                           {tab.data.map((vehicle: any) => {
                             const limit = vehicle.monthly_km_limit;
                             const currentMonthKm = vehicle.km_this_month;
+                            // Projection au rythme constate, plutot qu'un seuil a 90 %.
+                            // A 90 % le 12 du mois il est deja trop tard pour agir ;
+                            // a 90 % le 28 il n'y a rien a signaler. Seul le rapport
+                            // au temps restant rend l'avertissement actionnable.
                             const isRented = vehicle.ownership_type === 'rented';
-                            let kmStatusColor = "text-zinc-600";
-                            let warningText = null;
-                            let penaltyCost = 0;
-                            
-                            if (isRented && limit > 0) {
-                               if (currentMonthKm >= limit) {
-                                  kmStatusColor = "text-red-600 font-bold";
-                                  const excess = currentMonthKm - limit;
-                                  penaltyCost = excess * vehicle.extra_km_cost;
-                                  warningText = <div className="text-xs text-red-500 font-semibold mt-1">Dépassement: +{excess}km (~{penaltyCost.toFixed(2)}€)</div>;
-                               } else if (currentMonthKm >= limit * 0.9) {
-                                  kmStatusColor = "text-indigo-500 font-semibold";
-                                  warningText = <div className="text-xs text-indigo-500 mt-1">Attention: Proche limite ({limit - currentMonthKm}km restants)</div>;
-                               }
-                            }
+                            const forfait = projectKmForfait({
+                              limit,
+                              extraKmCost: vehicle.extra_km_cost,
+                              kmSoFar: currentMonthKm,
+                              ownershipType: vehicle.ownership_type,
+                            });
+                            const message = kmForfaitMessage(forfait);
+                            const penaltyCost = forfait.penalty;
+                            const kmStatusColor =
+                              forfait.status === "depasse"
+                                ? "text-red-600 font-bold"
+                                : forfait.status === "risque"
+                                  ? "text-amber-600 font-semibold"
+                                  : "text-zinc-600";
+                            const warningText = message ? (
+                              <div
+                                className={`text-xs mt-1 ${
+                                  forfait.status === "depasse"
+                                    ? "text-red-500 font-semibold"
+                                    : forfait.status === "risque"
+                                      ? "text-amber-600 font-semibold"
+                                      : "text-zinc-400"
+                                }`}
+                              >
+                                {message}
+                              </div>
+                            ) : null;
 
                             return (
                             <TableRow key={vehicle.id} className="hover:bg-zinc-50 dark:hover:bg-white/30 transition-colors">
