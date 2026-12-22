@@ -1,131 +1,173 @@
 # Mise en production — ce qu'il reste à faire
 
-Les correctifs de code sont livrés sur la branche `fix/audit-bloc1-securite-fiabilite`.
-Ce document liste ce qui ne peut pas être fait depuis le code : vos données, vos clés, vos décisions.
+Dernière mise à jour : **22 décembre 2026**.
+
+Ce document liste ce qui ne peut pas être fait depuis le code : vos données, vos clés,
+vos décisions. Ce qui est marqué **fait** l'a été et vérifié ; le reste vous attend.
+Le détail technique de l'application est dans `README.md`.
 
 ---
 
-## 1. Compléter votre identité légale — **bloquant**
+## 1. Identité légale — **faite**
 
-Ouvrez `src/lib/legal.ts` et remplacez chaque valeur marquée `TODO`.
-Elles alimentent `/mentions-legales`, `/cgv`, `/confidentialite` et `/sous-traitance`.
+`src/lib/legal.ts` ne contient plus aucun `TODO`. Les valeurs renseignées
+(NGBA, 6 chemin de la Godelle, 88390 Uxegney, SIRET 912471752,
+TVA FR93912471752, contact `ngba.advice@gmail.com`) alimentent
+`/mentions-legales`, `/cgv`, `/confidentialite` et `/sous-traitance`.
 
-| Champ | Où le trouver |
-|---|---|
-| `denomination`, `formeJuridique`, `capitalSocial` | Extrait Kbis |
-| `siren`, `rcs` | Extrait Kbis |
-| `tvaIntracom` | Votre espace professionnel impots.gouv.fr |
-| `adresse` | Siège social au Kbis |
-| `directeurPublication` | Représentant légal |
-| `email`, `CONTACT_DONNEES` | Une adresse sur un domaine que **vous** contrôlez |
+L'adresse `contact@pgm.fr`, codée en dur à deux endroits et pointant sur un domaine
+qui n'est pas le vôtre, a été retirée : les demandes de devis arrivent désormais chez vous.
 
-> `contact@pgm.fr` était utilisé en dur à deux endroits. Si ce domaine n'est pas le vôtre,
-> les demandes de devis de vos plus gros prospects partaient chez quelqu'un d'autre.
-
-**Faites relire les CGV par un avocat avant mise en ligne.** Le texte livré couvre les points
-usuels d'un SaaS B2B (plafond de responsabilité, réversibilité, résiliation, sous-traitance
-RGPD), mais il n'a pas été rédigé par un juriste et n'engage que vous.
+> **Reste à faire, hors code : faites relire les CGV par un avocat.** Le texte livré
+> couvre les points usuels d'un SaaS B2B (plafond de responsabilité, réversibilité,
+> résiliation, sous-traitance RGPD), mais il n'a pas été rédigé par un juriste
+> et n'engage que vous.
 
 ---
 
-## 2. Activer l'encaissement Stripe — **bloquant**
+## 2. Encaissement Stripe — **ce qui est fait, ce qui reste**
 
 Toute la plomberie existe (`src/lib/stripe.ts`, `/api/stripe/webhook`, bouton Checkout,
-portail client). Il ne manque que les clés. Dans Stripe :
+portail client). Le barème est au véhicule actif, en **paliers progressifs (graduated)**,
+en **hors taxes**, dans les deux modes.
 
-**Depuis le passage à la tarification au véhicule, il n'y a plus que 2 tarifs à créer,
-et ils doivent être en mode « paliers » (graduated), pas en prix fixe.**
+### Déjà créé — mode TEST
 
-1. Créez **un produit** : « PGM — abonnement ».
-2. Créez-lui **2 tarifs récurrents**, tous deux en *Tarification par paliers →
-   Progressive (graduated)*, unité = véhicule, devise EUR, HT :
+| Élément | Identifiant |
+|---|---|
+| Produit | `prod_VrBGEAPgxvKoSc` |
+| Tarif mensuel | `price_1UpSuJIEdDtilhbOhzfBXfpd` |
+| Tarif annuel | `price_1UpSwwIEdDtilhbO8g1aVp9C` |
+| Webhook | `we_1UpT0sIEdDtilhbOFTaCSWaP` → `https://www.pgm.supply/api/stripe/webhook` |
 
-   **Tarif mensuel** (`STRIPE_PRICE_FLEET_MONTHLY`), période : mensuelle
+Le webhook de test a été prouvé de bout en bout : `stripe trigger` → **HTTP 200**,
+réponse `{"received": true}`. La signature est donc bien validée par l'application.
 
-   | De | À | Prix par unité |
-   |---:|---:|---:|
-   | 1 | 5 | 29,00 € |
-   | 6 | 15 | 22,00 € |
-   | 16 | ∞ | 16,00 € |
+### Déjà créé — mode RÉEL (live)
 
-   **Tarif annuel** (`STRIPE_PRICE_FLEET_ANNUAL`), période : annuelle,
-   mêmes paliers × 10 (deux mois offerts) :
+| Élément | Identifiant |
+|---|---|
+| Produit | `prod_VrC4RfMMhFl5GH` |
+| Tarif mensuel | `price_1UpTgDIEdDtilhbOAlMuNvMq` |
+| Tarif annuel | `price_1UpTibIEdDtilhbOQqQD1ihR` |
+| Webhook | `we_1TdcuAIEdDtilhbOVb5SkbWP` → `https://www.pgm.supply/api/stripe/webhook` |
 
-   | De | À | Prix par unité |
-   |---:|---:|---:|
-   | 1 | 5 | 290,00 € |
-   | 6 | 15 | 220,00 € |
-   | 16 | ∞ | 160,00 € |
+Le webhook réel existait déjà mais pointait encore sur `pgm-ruddy.vercel.app` ;
+son URL a été corrigée le 22/12/2026. Ses 5 événements sont les bons :
+`checkout.session.completed`, `customer.subscription.created`,
+`customer.subscription.updated`, `customer.subscription.deleted`,
+`invoice.payment_failed`.
 
-   ⚠️ Ces montants doivent correspondre **exactement** à `src/lib/pricing.ts`.
-   Si vous changez le barème dans Stripe sans le changer dans le code (ou l'inverse),
-   le prix affiché au client ne sera pas celui qui lui est prélevé.
+### Le barème, identique dans les deux modes
 
-3. Créez un endpoint webhook vers `https://VOTRE-DOMAINE/api/stripe/webhook`, abonné à :
-   `checkout.session.completed`, `customer.subscription.updated`,
-   `customer.subscription.deleted`, `invoice.payment_failed`.
+| De | À | Mensuel | Annuel |
+|---:|---:|---:|---:|
+| 1 | 5 | 29,00 € HT | 290,00 € HT |
+| 6 | 15 | 22,00 € HT | 220,00 € HT |
+| 16 | ∞ | 16,00 € HT | 160,00 € HT |
 
-Puis renseignez ces variables d'environnement sur Vercel :
+⚠️ Ces montants doivent correspondre **exactement** à `src/lib/pricing.ts`.
+Si le barème change d'un côté sans l'autre, le prix affiché au client ne sera pas
+celui qui lui est prélevé.
+
+⚠️ « Progressive » et non « Au volume » : au volume, **toute** la flotte serait
+facturée au tarif du dernier palier atteint — 18 véhicules à 16 €, soit 288 € au lieu de 413 €.
+
+### Ce qui reste à faire — par vous
+
+1. **Le test de quantité, en mode TEST, avant toute bascule.**
+   Ouvrir `https://www.pgm.supply/dispatch/settings/billing`, lancer un Checkout
+   et vérifier le montant annoncé : pour 18 véhicules actifs, il doit afficher
+   **413,00 € HT** (5×29 + 10×22 + 3×16). C'est la seule chose que le HTTP 200
+   du webhook ne prouve pas : il prouve la signature, pas la quantité facturée.
+2. **Basculer en réel**, une fois le point 1 vérifié. Trois variables sur Vercel :
 
 ```
-STRIPE_SECRET_KEY=sk_live_...
-STRIPE_WEBHOOK_SECRET=whsec_...
-STRIPE_PRICE_FLEET_MONTHLY=price_...
-STRIPE_PRICE_FLEET_ANNUAL=price_...
-NEXT_PUBLIC_APP_URL=https://votre-domaine.fr
+STRIPE_SECRET_KEY=sk_live_...                       (depuis Stripe, mode réel)
+STRIPE_WEBHOOK_SECRET=whsec_...                     (celui de we_1TdcuAIEdDtilhbOVb5SkbWP)
+STRIPE_PRICE_FLEET_MONTHLY=price_1UpTgDIEdDtilhbOAlMuNvMq
+STRIPE_PRICE_FLEET_ANNUAL=price_1UpTibIEdDtilhbOQqQD1ihR
 ```
 
-Les anciennes variables `STRIPE_PRICE_STARTER_*` et `STRIPE_PRICE_PRO_*` ne sont plus lues :
-vous pouvez les supprimer de Vercel.
+   Les deux clés secrètes ne doivent transiter par personne d'autre que vous :
+   on les copie depuis Stripe et on les colle dans Vercel, sans les écrire ailleurs.
+   Puis **redéployer** — une variable d'environnement n'est lue qu'au build.
 
-Testez d'abord en mode test avec la carte `4242 4242 4242 4242`, et vérifiez qu'après paiement
-le statut de l'organisation passe bien à `active` dans le Super Admin.
+3. Les anciennes variables `STRIPE_PRICE_STARTER_*` et `STRIPE_PRICE_PRO_*`
+   ne sont plus lues par le code : vous pouvez les supprimer de Vercel.
+
+> Tant que `STRIPE_SECRET_KEY` commence par `sk_test_`, aucun euro réel n'est encaissé,
+> quels que soient les tarifs live créés. C'est cette clé, et elle seule, qui décide du mode.
 
 ---
 
-## 2 bis. E-mails — **aucun message ne part aujourd'hui**
+## 2 bis. E-mails — **en service depuis le 22/12/2026**
 
-Le service d'envoi utilise l'adresse de bac à sable de Resend
-(`onboarding@resend.dev`), qui ne distribue qu'au titulaire du compte Resend.
-Autrement dit : **aucun de vos clients ne reçoit son lien de réinitialisation**,
-même ceux dont l'identifiant est une vraie adresse.
+Le domaine d'envoi `notifications.pgm.supply` est **vérifié chez Resend**
+(région Irlande, `eu-west-1`). Les quatre enregistrements DNS ont été posés à la main
+dans Vercel DNS, chacun avec un commentaire « ne pas supprimer » :
 
-Pour que les e-mails partent :
+| Type | Nom | Rôle |
+|---|---|---|
+| TXT | `resend._domainkey.notifications` | clé DKIM (signature) |
+| CNAME | `send.notifications` | chemin de retour (Return-Path) |
+| CNAME | `rsend.notifications` | suivi Resend |
+| TXT | `_dmarc` | `v=DMARC1; p=none;` |
 
-1. Vérifiez un domaine dans Resend (celui que vous utiliserez pour PGM).
-2. Ajoutez sur Vercel :
+Sur Vercel : `RESEND_FROM = PGM <contact@notifications.pgm.supply>`.
 
-```
-RESEND_FROM=PGM <ne-pas-repondre@votre-domaine.fr>
-```
+**Preuve de bout en bout** : un message de réinitialisation est parti le 22/12/2026,
+journal Resend « Delivered », arrivé dans la **boîte de réception** Gmail
+(pas en indésirables), expéditeur `PGM <contact@notifications.pgm.supply>`.
 
-Tant que cette variable est absente, l'application le dit honnêtement à
-l'utilisateur au lieu d'afficher « e-mail envoyé ».
+### Ce qui reste à prouver
 
-**Et surtout** : sur votre base, **17 comptes sur 31** ont pour identifiant un nom
-d'utilisateur (`sami`, `fuentes.pgm`) et non une adresse. Pour ceux-là, aucun
-e-mail n'est possible : l'écran « Mot de passe oublié » les renvoie désormais vers
-Paramètres → Utilisateurs, où la Direction peut leur attribuer un mot de passe
-provisoire. À terme, il faudra séparer l'identifiant de connexion de l'adresse de
-contact.
+Le modèle de **bienvenue** n'est jamais parti : il n'est déclenché que par une
+inscription. Créer un compte d'essai sur `https://www.pgm.supply/register` avec une
+vraie adresse reste le seul moyen de le vérifier.
 
----
+### La limite qui demeure
 
-## 3. Corriger vos données de démonstration — **avant toute démo**
-
-- Votre organisation porte `tax_id = FR123456789`, un numéro de TVA **fictif**, affiché sur
-  l'écran Abonnement. Corrigez-le dans Paramètres → Profil Organisation.
-- Des salariés portent des adresses `@chauffeur.transportos.com` : reliquat d'un autre projet.
-- Un chauffeur apparaît au classement de rentabilité sans exister dans l'effectif
-  (enregistrement orphelin à purger).
-- Cinq fiches RH portent simultanément « CDI » et « Indépendant » — voir point 6.
+Sur votre base, **17 comptes sur 31** ont pour identifiant un nom d'utilisateur
+(`sami88`, `fuentes.pgm`) et non une adresse. Pour ceux-là, aucun e-mail n'est
+possible, **y compris pour le compte propriétaire `sami88`** : l'écran « Mot de passe
+oublié » les renvoie vers Paramètres → Utilisateurs, où la Direction attribue un mot
+de passe provisoire. Ajouter une adresse au compte propriétaire est la première
+chose à faire : sans elle, il n'existe aucun moyen de récupérer cet accès.
 
 ---
 
-## 4. Index de base de données — recommandé
+## 3. Données de démonstration — **corrigées le 21/12/2026**
 
-Le compteur de tentatives de connexion interroge `session_logs`. À votre volume actuel c'est
-indolore, mais posez l'index avant de dépasser quelques milliers de lignes :
+Appliqué par `appliquer-base.bat` (statuts et TVA seulement, aucune suppression) :
+
+- TVA `FR123456789` (fictive) → **`FR93912471752`**.
+- Deux fiches « CDI » + « Indépendant » remises en sous-traitance, une remise en CDI.
+- Index anti-force-brute sur `session_logs` créé (voir section 4).
+- Contrôle après exécution : **0 anomalie restante**.
+
+Appliqué par `appliquer-tournees.bat` : **226 tournées sur 2 558** corrigées —
+128 coûts chauffeur recalculés (**+12 103,35 €** de coût réel, autant de marge en moins)
+et 98 arrondis de marge. Fichier d'annulation conservé
+(`annulation-tournees-2026-12-21-20-08-07.json`). Contrôle après exécution :
+**0 marge incohérente**.
+
+### Ce qui reste, volontairement non corrigé
+
+| Point | Pourquoi |
+|---|---|
+| 36 relevés de compteur aberrants | 34 sont sans effet (`km_total` cohérent). **2 gonflent les coûts** : HJ-361-WC du 14/09 (15 129 km → 3 288,87 €) et HB-966-CY du 13/05 (2 166 km → 93,50 €). À reprendre à la main, la bonne valeur n'est pas déductible. |
+| 38 incohérences de colis | Même raison : aucune valeur de remplacement sûre. |
+| Estimation gasoil 0,23 €/km | Mesure réelle sur 843 pleins : **0,138 €/km** (2,259 €/L, 6,09 L/100 km). L'écart de +67 % ne touche **que le simulateur d'appels d'offres**, jamais les marges. Vous avez choisi de la rectifier vous-même. |
+| Véhicule `HD-204-EB` | Ni coût mensuel ni forfait km : environ 1 000 €/mois invisibles dans les charges. |
+| 5 espaces de test vides | Les supprimer supprime aussi 5 comptes propriétaires. Décision à prendre. |
+
+---
+
+## 4. Index de base de données — **posé le 21/12/2026**
+
+Le compteur de tentatives de connexion interroge `session_logs`. L'index a été créé
+par `appliquer-base.bat` ; la commande est conservée ici pour mémoire :
 
 ```sql
 CREATE INDEX IF NOT EXISTS idx_session_logs_user_action_date
@@ -208,33 +250,30 @@ par un accès API négocié avec le donneur d'ordre.
 
 ## 7. Avant de démarcher
 
-- [x] Nom de domaine : **pgm.supply**, acheté le 22/12/2026.
+### La chaîne domaine + e-mail est terminée
 
-### Chaîne à terminer pour que les e-mails partent
+- [x] Nom de domaine **pgm.supply**, acheté le 22/12/2026 via Vercel
+      (donc DNS géré par Vercel ; expire le 22/12/2027).
+- [x] `pgm.supply` redirige en 308 vers `www.pgm.supply`, qui est le domaine de production.
+- [x] Domaine d'envoi `notifications.pgm.supply` vérifié chez Resend, DMARC posé.
+- [x] Variables Vercel : `NEXT_PUBLIC_APP_URL` et `NEXTAUTH_URL` = `https://www.pgm.supply`,
+      `RESEND_FROM` = `PGM <contact@notifications.pgm.supply>`.
+- [x] Envoi réel prouvé : message reçu en boîte de réception, pas en indésirables.
 
-Dans cet ordre — chaque étape dépend de la précédente :
+> Le changement de `NEXTAUTH_URL` a invalidé les sessions ouvertes sur l'ancienne
+> adresse. C'est normal et sans gravité : il suffit de se reconnecter sur
+> `https://www.pgm.supply`.
 
-1. **Vercel → Settings → Domains** : ajouter `pgm.supply` (et `www.pgm.supply`).
-   Vercel affiche les enregistrements DNS à poser chez le registrar.
-2. **Resend → Domains → Add Domain** : utiliser un **sous-domaine**,
-   par exemple `notifications.pgm.supply`. Resend le recommande pour isoler
-   la réputation d'envoi du domaine principal. Poser les enregistrements
-   générés (DKIM et SPF, en TXT / MX / CNAME) **exactement** tels qu'affichés ;
-   ne pas activer de proxy sur un CNAME. Vérification souvent faite en moins
-   de 15 minutes, jusqu'à 72 h dans le pire cas.
-3. **Resend** : une fois vérifié, ajouter l'enregistrement **DMARC**.
-4. **Vercel → Environment Variables** :
-   - `NEXT_PUBLIC_APP_URL` = `https://pgm.supply`
-   - `NEXTAUTH_URL` = `https://pgm.supply`
-   - `RESEND_FROM` = `PGM <contact@notifications.pgm.supply>`
-   puis redéployer.
-5. **Tester pour de vrai** : créer un compte d'essai avec une adresse
-   personnelle et vérifier que le message de bienvenue arrive. Aucun test
-   automatisé ne peut remplacer celui-là.
+### Ce qui reste avant le premier client payant
 
-> Attention : changer `NEXTAUTH_URL` lie l'authentification au nouveau domaine.
-> Les connexions via l'ancienne adresse `pgm-ruddy.vercel.app` peuvent alors
-> échouer. Prévoir la bascule quand personne n'est connecté.
+- [ ] **Test de quantité Stripe en mode test** : 18 véhicules actifs doivent donner
+      **413,00 € HT**. Voir la section 2.
+- [ ] **Compte d'essai réel** sur `https://www.pgm.supply/register` pour prouver
+      le message de bienvenue (le seul modèle jamais envoyé).
+- [ ] **Adresse e-mail sur le compte propriétaire `sami88`** — sans elle, cet accès
+      n'est pas récupérable.
+- [ ] Bascule Stripe en réel : trois variables à remplacer, section 2.
+
 - [ ] Mesure d'audience sans cookie (Plausible ou Vercel Analytics) et Sentry pour les erreurs
 - [ ] Quatre événements suivis : inscription, coûts paramétrés, première tournée, première simulation
 - [ ] Un formulaire de contact ou un lien de prise de rendez-vous pour l'offre Business
