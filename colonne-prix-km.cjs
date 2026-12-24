@@ -14,28 +14,37 @@
  * A LANCER AVANT LE DEPLOIEMENT. Le code deploye lira cette colonne : si elle
  * n'existe pas encore, chaque requete sur les grilles tarifaires echouerait.
  */
+const fs = require("fs");
 const { PrismaClient } = require("@prisma/client");
 const p = new PrismaClient();
 
+// La trace est ecrite dans un fichier : c'est elle qui autorise le deploiement.
+// Deployer un code qui lit une colonne absente ferait tomber toutes les
+// requetes sur les grilles tarifaires.
+const L = [];
+const dire = (s) => { L.push(s); dire(s); };
+
 (async () => {
-  console.log("");
-  console.log("=================================================================");
-  console.log("  AJOUT DE LA COLONNE unit_price_km (prix au kilometre)");
-  console.log("=================================================================");
-  console.log("");
+  dire("");
+  dire("=================================================================");
+  dire("  AJOUT DE LA COLONNE unit_price_km (prix au kilometre)");
+  dire("=================================================================");
+  dire("");
 
   const avant = await p.$queryRawUnsafe(`
     SELECT column_name FROM information_schema.columns
      WHERE table_name = 'rate_cards' AND column_name = 'unit_price_km'
   `);
   if (avant.length > 0) {
-    console.log("  La colonne existe deja. Rien a faire.");
-    console.log("");
+    dire("  La colonne existe deja. Rien a faire.");
+    dire("");
+    dire("  VERDICT : PRETE — le deploiement peut avoir lieu.");
+    fs.writeFileSync("colonne-prix-km.txt", L.join("\n"), "utf8");
     await p.$disconnect();
     return;
   }
 
-  console.log("  Ajout en cours...");
+  dire("  Ajout en cours...");
   await p.$executeRawUnsafe(`
     ALTER TABLE rate_cards
       ADD COLUMN IF NOT EXISTS unit_price_km NUMERIC(10,2) DEFAULT 0
@@ -49,18 +58,21 @@ const p = new PrismaClient();
 
   const grilles = await p.$queryRawUnsafe(`SELECT COUNT(*)::int AS n FROM rate_cards`);
 
-  console.log("");
+  dire("");
   if (apres.length === 1) {
-    console.log("  OK — colonne creee :", apres[0].column_name, "(", apres[0].data_type, ", defaut", apres[0].column_default, ")");
-    console.log(`  ${grilles[0].n} grille(s) tarifaire(s) existante(s), toutes a 0,00 EUR/km.`);
-    console.log("  Aucune facturation n'est modifiee : un prix au kilometre nul");
-    console.log("  n'ajoute rien au chiffre d'affaires.");
+    dire("  OK — colonne creee :", apres[0].column_name, "(", apres[0].data_type, ", defaut", apres[0].column_default, ")");
+    dire(`  ${grilles[0].n} grille(s) tarifaire(s) existante(s), toutes a 0,00 EUR/km.`);
+    dire("  Aucune facturation n'est modifiee : un prix au kilometre nul");
+    dire("  n'ajoute rien au chiffre d'affaires.");
   } else {
-    console.log("  ECHEC : la colonne n'a pas ete creee. Ne deployez pas.");
+    dire("  ECHEC : la colonne n'a pas ete creee. Ne deployez pas.");
     process.exitCode = 1;
   }
-  console.log("");
-  console.log("=================================================================");
-  console.log("");
+  dire("");
+  dire(apres.length === 1 ? "  VERDICT : PRETE — le deploiement peut avoir lieu." : "  VERDICT : ABSENTE — ne deployez pas.");
+  dire("=================================================================");
+  dire("");
+  fs.writeFileSync("colonne-prix-km.txt", L.join("\n"), "utf8");
+  dire("  Rapport ecrit dans : colonne-prix-km.txt");
   await p.$disconnect();
 })().catch(async (e) => { console.error(e); await p.$disconnect(); process.exit(1); });

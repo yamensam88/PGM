@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { registerOrganization } from "@/lib/actions";
 import { PASSWORD_MIN_LENGTH, checkPasswordRules } from "@/lib/password-rules";
+import { genererPhraseDePasse, solidite } from "@/lib/passphrase";
 import { TRIAL_DURATION_DAYS } from "@/lib/plans";
-import { Truck, ArrowLeft, ArrowRight, ShieldCheck, Mail, Lock, Building, User } from "lucide-react";
+import { Truck, ArrowLeft, ArrowRight, ShieldCheck, Mail, Lock, Building, User, Eye, EyeOff, Wand2 } from "lucide-react";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -18,6 +19,22 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [identity, setIdentity] = useState({ email: "", firstName: "", lastName: "", companyName: "" });
   const passwordCheck = password.length > 0 ? checkPasswordRules(password, identity) : null;
+  // Une phrase de passe proposee doit pouvoir etre LUE : sinon personne ne la
+  // note, et le premier echec de connexion suit.
+  const [visible, setVisible] = useState(false);
+  const [propose, setPropose] = useState(false);
+  const force = solidite(password);
+
+  const proposer = () => {
+    try {
+      setPassword(genererPhraseDePasse());
+      setVisible(true);
+      setPropose(true);
+      setError(null);
+    } catch {
+      setError("Votre navigateur ne permet pas de générer une phrase de passe sûre. Saisissez-la vous-même.");
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -102,16 +119,66 @@ export default function RegisterPage() {
                </div>
 
                <div className="space-y-2">
-                  <label className="text-sm font-medium text-zinc-300">Mot de passe robuste</label>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <label className="text-sm font-medium text-zinc-300">Mot de passe robuste</label>
+                    <button
+                      type="button"
+                      onClick={proposer}
+                      className="flex items-center gap-1.5 text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors"
+                    >
+                      <Wand2 className="w-3.5 h-3.5" /> Proposer une phrase de passe
+                    </button>
+                  </div>
                   <div className="relative">
                      <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                     <input required name="password" type="password" placeholder="••••••••"
+                     <input required name="password" type={visible ? "text" : "password"} placeholder="••••••••"
                             minLength={PASSWORD_MIN_LENGTH}
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
+                            onChange={(e) => { setPassword(e.target.value); setPropose(false); }}
+                            autoComplete="new-password"
                             aria-describedby="regles-mdp"
-                            className="w-full bg-zinc-900 border border-zinc-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white rounded-xl h-12 pl-10 pr-4 transition-colors placeholder:text-zinc-600 outline-none" />
+                            className="w-full bg-zinc-900 border border-zinc-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white rounded-xl h-12 pl-10 pr-11 transition-colors placeholder:text-zinc-600 outline-none font-mono text-[13px]" />
+                     <button
+                       type="button"
+                       onClick={() => setVisible((v) => !v)}
+                       aria-label={visible ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                       className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors"
+                     >
+                       {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                     </button>
                   </div>
+
+                  {/* Quatre segments : on montre ou on en est AVANT d'envoyer. */}
+                  {password.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <div className="flex gap-1 flex-1">
+                        {[0, 1, 2, 3].map((i) => (
+                          <span
+                            key={i}
+                            className={`h-1 flex-1 rounded-full transition-colors ${
+                              i < force.niveau
+                                ? force.ton === "vert"
+                                  ? "bg-emerald-500"
+                                  : force.ton === "ambre"
+                                    ? "bg-amber-400"
+                                    : force.ton === "orange"
+                                      ? "bg-orange-500"
+                                      : "bg-rose-500"
+                                : "bg-zinc-800"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[11px] font-medium text-zinc-400 w-20 text-right">{force.label}</span>
+                    </div>
+                  )}
+
+                  {propose && (
+                    <p className="text-xs text-emerald-400 leading-relaxed">
+                      Phrase de passe générée au hasard : notez-la maintenant, elle ne sera plus
+                      affichée. Elle n&apos;a jamais pu fuiter, puisqu&apos;elle vient d&apos;être créée.
+                    </p>
+                  )}
                   <p id="regles-mdp" className={`text-xs leading-relaxed ${
                     passwordCheck === null ? "text-zinc-500" : passwordCheck.ok ? "text-emerald-400" : "text-amber-400"
                   }`}>
