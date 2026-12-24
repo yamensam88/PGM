@@ -137,6 +137,73 @@ export async function sendInvoiceEmail(to: string, ownerName: string, amount: nu
   }
 }
 
+/**
+ * Confirmation d'abonnement.
+ *
+ * Le webhook Stripe mettait l'organisation en << actif >> et c'est tout :
+ * personne n'etait prevenu. Le client venait de payer, et le produit ne lui
+ * disait rien. C'est le moment ou la relation commerciale commence, et PGM le
+ * passait sous silence.
+ *
+ * Le montant annonce est recalcule depuis NOTRE grille, pas repris de Stripe :
+ * c'est le seul moyen d'etre certain qu'il correspond a ce qui etait affiche
+ * avant le paiement. Il est dit HT, parce qu'il l'est.
+ */
+export async function sendSubscriptionConfirmation(
+  to: string,
+  ownerName: string,
+  details: { orgName: string; vehicles: number; interval: "monthly" | "annual"; amountHT: number }
+) {
+  if (!estUneAdresse(to)) {
+    console.error("[email] Confirmation d'abonnement non envoyee : identifiant sans adresse e-mail.");
+    return;
+  }
+  try {
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000";
+    const euros = (x: number) =>
+      `${x.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € HT`;
+    const periode = details.interval === "annual" ? "par an" : "par mois";
+    const vehicules = `${details.vehicles} véhicule${details.vehicles > 1 ? "s" : ""}`;
+
+    await resend.emails.send({
+      from: fromEmail,
+      to,
+      subject: `Votre abonnement PGM est actif — ${vehicules}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+           <h2 style="color: #0A2540;">Votre abonnement est actif</h2>
+           <p>Bonjour ${ownerName},</p>
+           <p>L'abonnement de <strong>${details.orgName}</strong> est en place. Toutes les fonctions
+              de PGM sont ouvertes, sans limite de tournées ni de véhicules.</p>
+           <table style="width:100%; border-collapse:collapse; margin:24px 0; font-size:14px;">
+             <tr style="border-bottom:1px solid #e5e7eb;">
+               <td style="padding:10px 0; color:#64748b;">Flotte couverte</td>
+               <td style="padding:10px 0; text-align:right; font-weight:600;">${vehicules}</td>
+             </tr>
+             <tr style="border-bottom:1px solid #e5e7eb;">
+               <td style="padding:10px 0; color:#64748b;">Périodicité</td>
+               <td style="padding:10px 0; text-align:right; font-weight:600;">${details.interval === "annual" ? "Annuelle (deux mois offerts)" : "Mensuelle"}</td>
+             </tr>
+             <tr>
+               <td style="padding:10px 0; color:#64748b;">Montant</td>
+               <td style="padding:10px 0; text-align:right; font-weight:700;">${euros(details.amountHT)} ${periode}</td>
+             </tr>
+           </table>
+           <p style="font-size:13px; color:#64748b;">Votre facture et votre moyen de paiement se gèrent
+              depuis Abonnement &gt; Gérer mon abonnement. Si votre flotte change, le montant suit :
+              un véhicule qui sort de la flotte sort de la facture.</p>
+           <div style="margin: 28px 0;">
+             <a href="${appUrl}/dispatch/settings/billing" style="background-color: #4f46e5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Voir mon abonnement</a>
+           </div>
+           <p>Merci de votre confiance.</p>
+        </div>
+      `,
+    });
+  } catch (error) {
+    signaler("Confirmation d'abonnement", to, error);
+  }
+}
+
 export async function sendDeliveryAlertEmail(to: string, alert: { portal?: string; title: string; message?: string }) {
   try {
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000";

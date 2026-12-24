@@ -74,6 +74,43 @@ export async function POST(req: Request) {
           subscriptionId: obj.subscription,
           billedVehicles: Number.isFinite(billed) && billed > 0 ? billed : null,
         });
+
+        // Le client vient de payer : c'est le moment ou la relation commence,
+        // et PGM le passait entierement sous silence. L'envoi ne doit jamais
+        // faire echouer le webhook — Stripe reessaierait, et l'organisation
+        // serait traitee deux fois — mais un echec ne doit pas disparaitre non
+        // plus : sans trace, personne ne sait que les clients ne recoivent rien.
+        void (async () => {
+          try {
+            const org = await prisma.organization.findUnique({
+              where: { id: orgId },
+              select: {
+                name: true,
+                users: {
+                  where: { role: { in: ["owner", "admin"] }, deleted_at: null },
+                  select: { email: true, first_name: true },
+                  orderBy: { created_at: "asc" },
+                  take: 1,
+                },
+              },
+            });
+            const destinataire = org?.users?.[0];
+            if (!destinataire?.email) return;
+
+            const { priceFor } = await import("@/lib/pricing");
+            const { sendSubscriptionConfirmation } = await import("@/lib/emails");
+            const vehicules = Number.isFinite(billed) && billed > 0 ? billed : 1;
+
+            await sendSubscriptionConfirmation(destinataire.email, destinataire.first_name || "", {
+              orgName: org?.name || "votre organisation",
+              vehicles: vehicules,
+              interval: interval as "monthly" | "annual",
+              amountHT: priceFor(vehicules, interval as "monthly" | "annual"),
+            });
+          } catch (e) {
+            console.error("[email] Confirmation d'abonnement non envoyee :", e);
+          }
+        })();
       }
     } else if (event.type.startsWith("customer.subscription.")) {
       const orgId = await orgIdFromCustomer(obj.customer);
