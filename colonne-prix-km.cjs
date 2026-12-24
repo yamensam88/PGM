@@ -22,7 +22,7 @@ const p = new PrismaClient();
 // Deployer un code qui lit une colonne absente ferait tomber toutes les
 // requetes sur les grilles tarifaires.
 const L = [];
-const dire = (s) => { L.push(s); dire(s); };
+const dire = (s) => { L.push(s); console.log(s); };
 
 (async () => {
   dire("");

@@ -1,0 +1,8 @@
+
+=================================================================
+  AJOUT DE LA COLONNE unit_price_km (prix au kilometre)
+=================================================================
+
+  La colonne existe deja. Rien a faire.
+
+  VERDICT : PRETE — le deploiement peut avoir lieu.
