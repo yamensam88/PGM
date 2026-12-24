@@ -65,6 +65,7 @@ export interface ReadinessInput {
     unit_price_stop?: unknown;
     unit_price_package?: unknown;
     base_daily_flat?: unknown;
+    unit_price_km?: unknown;
   }>;
   completedRunsCount: number;
   /** Charges fixes d'exploitation mensuelles (loyer, bureau, logiciels...). */
@@ -93,9 +94,21 @@ export function driverHasCost(d: ReadinessInput["drivers"][number]): boolean {
   return d.pay_mode === "per_package" ? n(d.cost_per_package) > 0 : n(d.daily_base_cost) > 0;
 }
 
-/** Une grille porte-t-elle au moins un prix, selon son mode de facturation ? */
+/**
+ * Une grille porte-t-elle au moins un prix, selon son mode de facturation ?
+ *
+ * Le prix au kilometre en fait partie : un donneur d'ordre qui paie la distance
+ * a une grille parfaitement complete sans aucun prix au colis. L'omettre ici
+ * aurait signale sa grille comme << sans tarif >> dans la Mise en route, et un
+ * controle qui crie au loup cesse d'etre lu.
+ */
 export function rateCardHasPrice(r: ReadinessInput["rateCards"][number]): boolean {
-  return n(r.unit_price_package) > 0 || n(r.unit_price_stop) > 0 || n(r.base_daily_flat) > 0;
+  return (
+    n(r.unit_price_package) > 0 ||
+    n(r.unit_price_stop) > 0 ||
+    n(r.base_daily_flat) > 0 ||
+    n(r.unit_price_km) > 0
+  );
 }
 
 export function computeReadiness(input: ReadinessInput): ReadinessReport {

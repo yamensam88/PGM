@@ -150,7 +150,7 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
   const p_clientsCount = prisma.client.count({ where: { organization_id: orgId } });
   const p_rateCards = prisma.rateCard.findMany({
     where: { organization_id: orgId },
-    select: { status: true, pricing_mode: true, unit_price_stop: true, unit_price_package: true, base_daily_flat: true },
+    select: { status: true, pricing_mode: true, unit_price_stop: true, unit_price_package: true, base_daily_flat: true, unit_price_km: true },
   });
   void Promise.all([p_rawRuns, p_interventionCostsRaw, p_hrEvents, p_grantedBonuses, p_activeVehicles, p_allActiveEmployees, p_maintenanceVehiclesList, p_inactiveVehiclesList, p_clientsCount, p_rateCards]).catch(() => {});
 
@@ -175,7 +175,10 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
     const displayedRevenue = run.revenue_calculated ? Number(run.revenue_calculated) : 0;
     const realRate = realRates[run.client_id];
     const revenue = priceMode === "real" && realRate
-      ? computeRunRevenue({ rate_card: realRate, packages_delivered: run.packages_delivered, packages_relay: run.packages_relay, packages_advised_relay: run.packages_advised_relay, stops_completed: run.stops_completed })
+      // km_total est indispensable ici : sans lui, un client paye au kilometre
+      // verrait son chiffre d'affaires s'effondrer des qu'on bascule en prix
+      // reels, sans qu'aucun ecran n'explique pourquoi.
+      ? computeRunRevenue({ rate_card: realRate, packages_delivered: run.packages_delivered, packages_relay: run.packages_relay, packages_advised_relay: run.packages_advised_relay, stops_completed: run.stops_completed, km_total: run.km_total })
       : displayedRevenue;
     const fleetCost = run.cost_vehicle ? Number(run.cost_vehicle) : 0;
     const driverCost = run.cost_driver ? Number(run.cost_driver) : 0;

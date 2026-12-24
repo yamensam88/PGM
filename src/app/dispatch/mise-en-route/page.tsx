@@ -48,7 +48,7 @@ export default async function MiseEnRoutePage() {
     prisma.client.count({ where: { organization_id: orgId } }),
     prisma.rateCard.findMany({
       where: { organization_id: orgId },
-      select: { status: true, pricing_mode: true, unit_price_stop: true, unit_price_package: true, base_daily_flat: true },
+      select: { status: true, pricing_mode: true, unit_price_stop: true, unit_price_package: true, base_daily_flat: true, unit_price_km: true },
     }),
     prisma.dailyRun.count({ where: { organization_id: orgId, status: "completed" } }),
     prisma.dailyRun.aggregate({

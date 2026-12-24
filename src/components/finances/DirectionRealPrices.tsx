@@ -44,14 +44,16 @@ export function DirectionRealPrices({
                 Affiche (equipe) : forfait {Number(disp.base_daily_flat || 0).toFixed(2)}&euro; &middot; colis{" "}
                 {Number(disp.unit_price_package || 0).toFixed(2)}&euro; &middot; collecte{" "}
                 {Number(disp.unit_price_stop || 0).toFixed(2)}&euro; &middot; relais{" "}
-                {Number(disp.bonus_relay_point || 0).toFixed(2)}&euro;
+                {Number(disp.bonus_relay_point || 0).toFixed(2)}&euro; &middot; km{" "}
+                {Number(disp.unit_price_km || 0).toFixed(3)}&euro;
               </span>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               <RealField name="base_daily_flat" label="Vrai forfait jour &euro;" def={v("base_daily_flat")} />
               <RealField name="unit_price_package" label="Vrai prix colis &euro;" def={v("unit_price_package")} />
               <RealField name="unit_price_stop" label="Vraie collecte &euro;" def={v("unit_price_stop")} />
               <RealField name="bonus_relay_point" label="Vrai colis relais &euro;" def={v("bonus_relay_point")} />
+              <RealField name="unit_price_km" label="Vrai prix au km &euro;" def={v("unit_price_km")} />
             </div>
             <button
               type="submit"

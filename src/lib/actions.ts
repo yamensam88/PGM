@@ -4202,6 +4202,7 @@ export async function updateRealRate(formData: FormData) {
       unit_price_stop: Number(formData.get("unit_price_stop") || 0),
       unit_price_package: Number(formData.get("unit_price_package") || 0),
       bonus_relay_point: Number(formData.get("bonus_relay_point") || 0),
+      unit_price_km: Number(formData.get("unit_price_km") || 0),
     };
     const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings_json: true } });
     const settings: any = (org?.settings_json as any) || {};

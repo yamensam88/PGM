@@ -95,6 +95,13 @@ export function ClientRateCardsManager({ clients }: { clients: any[] }) {
                               <span>Colis relais:</span>
                               <span className="font-medium text-slate-900">{Number(rc.bonus_relay_point || 0).toFixed(2)}€</span>
                             </div>
+                            {/* Le prix au kilometre entre dans le CA comme les autres lignes :
+                                l'omettre ici donnerait une grille d'apparence complete et un
+                                chiffre d'affaires inexplicable. */}
+                            <div className="flex justify-between">
+                              <span>Prix au km:</span>
+                              <span className="font-medium text-slate-900">{Number(rc.unit_price_km || 0).toFixed(3)}€</span>
+                            </div>
                           </div>
                           <DeleteRateCardForm rateCardId={rc.id} />
                         </div>
