@@ -69,13 +69,44 @@ const PAID_STATUSES = ["active", "past_due"] as const;
  */
 export const TRIAL_LIMITS = { vehicles: 1, runs: 15 } as const;
 
-/** Duree de l'essai gratuit, alignee sur la promesse commerciale et les CGV. */
-export const TRIAL_DURATION_DAYS = 7;
+/**
+ * Duree de l'essai gratuit.
+ *
+ * SOURCE UNIQUE. Cette valeur est affichee a huit endroits — page d'accueil,
+ * calculateur, page d'inscription, e-mail de bienvenue, message de fin
+ * d'essai, ecran super-admin — et elle ENGAGE : l'article 2 des CGV la cite
+ * en toutes lettres. Tous ces endroits la lisent ici ; aucun ne doit la
+ * reecrire en dur, sous peine de promettre une duree et d'en appliquer une
+ * autre.
+ *
+ * La date de fin est figee dans settings_json.trial_ends_at a l'inscription :
+ * raccourcir l'essai ne coupe donc jamais celui d'un client deja inscrit.
+ *
+ * Passee de 7 a 5 jours le 24/12/2026 : une semaine de travail suffit a
+ * cloturer quelques tournees reelles et a voir sa marge, sans laisser trainer.
+ */
+export const TRIAL_DURATION_DAYS = 5;
+
+/**
+ * La meme duree en toutes lettres, pour les CGV : un contrat ecrit un nombre
+ * en lettres ET en chiffres. Le texte juridique lit cette table au lieu de
+ * figer un mot qui cesserait d'etre vrai au premier changement.
+ */
+const EN_LETTRES: Record<number, string> = {
+  1: "un", 2: "deux", 3: "trois", 4: "quatre", 5: "cinq", 6: "six",
+  7: "sept", 8: "huit", 9: "neuf", 10: "dix", 11: "onze", 12: "douze",
+  13: "treize", 14: "quatorze", 15: "quinze", 21: "vingt-et-un", 30: "trente",
+};
+
+export function joursEnLettres(n: number = TRIAL_DURATION_DAYS): string {
+  return EN_LETTRES[n] ?? String(n);
+}
 
 /**
  * Date de fin d'essai.
  * Source prioritaire : settings_json.trial_ends_at, pose a l'inscription.
- * Repli pour les organisations creees avant cette regle : created_at + 7 jours.
+ * Repli pour les organisations creees avant cette regle :
+ * created_at + TRIAL_DURATION_DAYS.
  */
 export function trialEndsAt(org: OrgLike): Date | null {
   if (!org) return null;

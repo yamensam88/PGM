@@ -43,7 +43,7 @@ export async function GET(request: Request) {
     }
 
     // --- TASK 1b: EXPIRE LES ESSAIS DÉPASSÉS (fix P0-04) ---
-    // L'essai dure 7 jours (created_at + 7j). Au-delà, si l'org est ENCORE "trialing"
+    // L'essai dure TRIAL_DURATION_DAYS jours (cf. lib/plans.ts). Au-delà, si l'org est ENCORE "trialing"
     // (donc jamais convertie en payante), on bascule son statut sur "expired" (non-payant).
     // Garde de sécurité : on ne touche QUE les orgs réellement en trialing dont created_at
     // est dépassé — jamais une org active/past_due/canceled.

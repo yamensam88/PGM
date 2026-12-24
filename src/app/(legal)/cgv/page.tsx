@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { EDITEUR } from "@/lib/legal";
+import { TRIAL_DURATION_DAYS, joursEnLettres } from "@/lib/plans";
 
 export const metadata: Metadata = {
   title: "Conditions générales | PGM",
@@ -26,8 +27,8 @@ export default function CgvPage() {
 
       <h2>2. Souscription et période d&apos;essai</h2>
       <p>
-        La création d&apos;un espace ouvre une période d&apos;essai gratuite de sept (7) jours,
-        sans saisie de moyen de paiement. À son terme, l&apos;accès est suspendu à défaut de
+        La création d&apos;un espace ouvre une période d&apos;essai gratuite de{" "}
+        {joursEnLettres()} ({TRIAL_DURATION_DAYS}) jours, sans saisie de moyen de paiement. À son terme, l&apos;accès est suspendu à défaut de
         souscription d&apos;un abonnement payant. Les données saisies pendant l&apos;essai sont
         conservées trente (30) jours, puis supprimées.
       </p>

@@ -126,7 +126,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ o
   const isMaster = org.id === masterOrgId;
   const isSuspended = status === "suspended";
 
-  // Fin d'essai : created_at + 7 jours (si trialing).
+  // Fin d'essai : created_at + TRIAL_DURATION_DAYS (cf. lib/plans.ts), si trialing.
   let trialEnd: string | null = null;
   if (status === "trialing" && org.created_at) {
     const end = new Date(new Date(org.created_at).getTime() + 7 * 24 * 60 * 60 * 1000);

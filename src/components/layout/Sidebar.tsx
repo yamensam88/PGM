@@ -138,7 +138,11 @@ function SidebarContent({ userRole, isSuperAdmin, userPermissions = {}, planFeat
           // La mise en route reste ouverte pendant l'essai : c'est exactement la
           // periode ou un client en a besoin, et elle n'expose aucune donnee —
           // seulement l'etat de remplissage de son propre espace.
-          const trialAlwaysOpen = ["/dispatch/dashboard", "/dispatch/runs", "/dispatch/settings/billing", "/dispatch/mise-en-route", "/dispatch/controle"];
+          // Les Parametres restent ouverts pendant l'essai, mais la page n'y
+          // laisse voir que l'onglet << Tarifs & Couts >>. Sans cela, le
+          // prospect ne pouvait creer ni client ni grille tarifaire — donc
+          // aucune tournee, donc aucune marge : l'essai ne montrait rien.
+          const trialAlwaysOpen = ["/dispatch/dashboard", "/dispatch/runs", "/dispatch/settings", "/dispatch/settings/billing", "/dispatch/mise-en-route", "/dispatch/controle"];
           const trialLocked = isTrialing && !trialAlwaysOpen.includes(item.href);
           const planLocked = !!reqFeat && !planFeatures.includes(reqFeat);
           const locked = trialLocked || planLocked;

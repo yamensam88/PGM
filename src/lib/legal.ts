@@ -11,7 +11,17 @@
  * reelle du projet : toute nouvelle integration doit y etre ajoutee.
  */
 
-export const LEGAL_LAST_UPDATED = "2026-12-20";
+/**
+ * Date de derniere revision des textes juridiques.
+ *
+ * Elle est enregistree dans cgv_version a chaque inscription : c'est la preuve
+ * de QUELLE version le client a acceptee. Toute modification du contenu des
+ * CGV doit donc la faire avancer, sinon deux clients ayant accepte des textes
+ * differents porteraient la meme reference.
+ *
+ * 24/12/2026 : duree de l'essai ramenee de sept a cinq jours (article 2).
+ */
+export const LEGAL_LAST_UPDATED = "2026-12-24";
 
 export const EDITEUR = {
   /** Denomination sociale au RNE. Enseigne commerciale : ADVICE. SIRET du siege : 912 471 752 00051. */

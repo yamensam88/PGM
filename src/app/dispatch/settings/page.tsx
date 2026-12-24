@@ -22,7 +22,7 @@ import { ChangeUserPasswordButton } from "@/components/settings/ChangeUserPasswo
 import { ManageUserPermissions } from "@/components/settings/ManageUserPermissions";
 import { OrganizationProfileForm } from "@/components/settings/OrganizationProfileForm";
 import prisma from "@/lib/prisma";
-import { isSectionBlocked } from "@/lib/access";
+import { sectionAccess } from "@/lib/access";
 import { LockedFeatureScreen } from "@/components/plans/LockedFeatureScreen";
 import { HrSettingsForm } from "@/components/settings/HrSettingsForm";
 import { hrSettingsFor } from "@/lib/hr-settings";
@@ -37,7 +37,7 @@ export default async function SettingsPage({
 }) {
   const sp = (await searchParams) || {};
   const SETTINGS_TABS = ["general", "users", "finances", "social", "security"] as const;
-  const initialTab = SETTINGS_TABS.includes((sp.tab || "") as (typeof SETTINGS_TABS)[number])
+  const tabDemande = SETTINGS_TABS.includes((sp.tab || "") as (typeof SETTINGS_TABS)[number])
     ? (sp.tab as string)
     : "general";
   const session = await getServerSession(authOptions);
@@ -46,9 +46,21 @@ export default async function SettingsPage({
     redirect("/login");
   }
 
-  if (await isSectionBlocked(null)) {
+  // Pendant l'essai, cette page n'est pas fermee : elle n'ouvre que l'onglet
+  // << Tarifs & Couts >>. C'est le seul endroit de l'application ou se creent
+  // les clients et les grilles tarifaires, et une tournee exige un client :
+  // fermer la page entierement rendait l'essai inerte, tableau de bord a 0 EUR.
+  // L'anti-resquille reste le plafond de volume (1 vehicule, 15 tournees).
+  const acces = await sectionAccess(null);
+  if (acces === "bloque") {
     return <LockedFeatureScreen />;
   }
+  const enEssai = acces === "essai";
+
+  // Pendant l'essai, un lien pointant vers un autre onglet (la Mise en route en
+  // vise plusieurs) retombe sur le seul qui soit ouvert, plutot que sur un ecran vide.
+  const ongletsOuverts: readonly string[] = enEssai ? ["finances"] : SETTINGS_TABS;
+  const initialTab = ongletsOuverts.includes(tabDemande) ? tabDemande : "finances";
 
   const organization = await prisma.organization.findUnique({
     where: { id: session.user.organization_id }
@@ -105,15 +117,31 @@ export default async function SettingsPage({
           description="Gérez la configuration de votre organisation de transport."
         />
 
-        <UrlTabs serverValue={initialTab} allowed={SETTINGS_TABS} className="w-full">
-          <TabsList className="grid w-full lg:w-[760px] grid-cols-5 mb-6 bg-zinc-100 dark:bg-white h-11">
-            <TabsTrigger value="general" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">Général</TabsTrigger>
-            <TabsTrigger value="users" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">Utilisateurs</TabsTrigger>
-            <TabsTrigger value="finances" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white text-indigo-600 font-medium">Tarifs & Coûts</TabsTrigger>
-            <TabsTrigger value="social" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">RH &amp; Social</TabsTrigger>
-            <TabsTrigger value="security" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">Sécurité</TabsTrigger>
-          </TabsList>
+        <UrlTabs serverValue={initialTab} allowed={ongletsOuverts} className="w-full">
+          {enEssai ? (
+            <>
+              <TabsList className="grid w-full lg:w-[240px] grid-cols-1 mb-3 bg-zinc-100 dark:bg-white h-11">
+                <TabsTrigger value="finances" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white text-indigo-600 font-medium">Tarifs & Coûts</TabsTrigger>
+              </TabsList>
+              <p className="mb-6 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-[13px] leading-relaxed text-slate-700">
+                Pendant votre essai, vous renseignez ici vos clients, vos grilles tarifaires et vos
+                charges fixes — tout ce qu&apos;il faut pour que votre marge soit juste dès la
+                première tournée. Le profil de l&apos;organisation, la gestion des utilisateurs, les
+                paramètres RH et la sécurité s&apos;ouvriront à la souscription.
+              </p>
+            </>
+          ) : (
+            <TabsList className="grid w-full lg:w-[760px] grid-cols-5 mb-6 bg-zinc-100 dark:bg-white h-11">
+              <TabsTrigger value="general" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">Général</TabsTrigger>
+              <TabsTrigger value="users" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">Utilisateurs</TabsTrigger>
+              <TabsTrigger value="finances" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white text-indigo-600 font-medium">Tarifs & Coûts</TabsTrigger>
+              <TabsTrigger value="social" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">RH &amp; Social</TabsTrigger>
+              <TabsTrigger value="security" className="data-[state=active]:bg-white dark:data-[state=active]:bg-white">Sécurité</TabsTrigger>
+            </TabsList>
+          )}
           
+          {/* Fermes pendant l'essai : rien n'est rendu, pas meme en arriere-plan. */}
+          {!enEssai && (<>
           <TabsContent value="general" className="space-y-4">
             <Card className="border-zinc-200 shadow-sm dark:border-slate-200 dark:bg-white/50">
               <CardHeader>
@@ -187,6 +215,7 @@ export default async function SettingsPage({
               </CardContent>
             </Card>
           </TabsContent>
+          </>)}
 
           <TabsContent value="finances" className="space-y-4">
              <ClientRateCardsManager clients={JSON.parse(JSON.stringify(clients))} />
@@ -196,6 +225,8 @@ export default async function SettingsPage({
              />
           </TabsContent>
 
+          {/* Fermes pendant l'essai : rien n'est rendu, pas meme en arriere-plan. */}
+          {!enEssai && (<>
           <TabsContent value="social" className="space-y-4">
             <Card className="border-zinc-200 shadow-sm dark:border-slate-200 dark:bg-white/50">
               <CardHeader>
@@ -262,6 +293,7 @@ export default async function SettingsPage({
               </CardContent>
             </Card>
           </TabsContent>
+          </>)}
         </UrlTabs>
     </PageShell>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { TRIAL_DURATION_DAYS } from "@/lib/plans";
 
 const C = {
   bg: "#070b16", panel: "#121a30", panel2: "#0e1628", line: "#243456",
@@ -187,7 +188,7 @@ export default function CalculateurPage() {
             Coût de revient et marge calculés automatiquement, tournée par tournée et véhicule par véhicule — en temps réel, sur vos données. Et une alerte dès qu&apos;une tournée passe sous le seuil.
           </p>
           <a href="/register" style={{ display: "block", background: C.accent, color: "#fff", textDecoration: "none", fontWeight: 800, fontSize: 15, padding: 15, borderRadius: 12 }}>
-            Essayer gratuitement 7 jours →
+            Essayer gratuitement {TRIAL_DURATION_DAYS} jours →
           </a>
           <div style={{ fontSize: 11.5, color: C.muted, marginTop: 10 }}>Sans carte bancaire · sans engagement · hébergé en Europe</div>
         </div>

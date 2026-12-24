@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Check, ArrowRight, Minus, Plus } from "lucide-react";
+import { TRIAL_DURATION_DAYS } from "@/lib/plans";
 import {
   PRICING_BANDS,
   priceBreakdown,
@@ -180,7 +181,7 @@ export function PricingSection() {
             href="/register"
             className="group mt-8 flex h-12 items-center justify-center gap-2 rounded-full bg-white text-zinc-950 text-sm font-bold transition-all hover:bg-zinc-200 shadow-[0_0_40px_-12px_rgba(99,102,241,0.6)]"
           >
-            Démarrer l&apos;essai — 7 jours, sans carte bancaire
+            Démarrer l&apos;essai — {TRIAL_DURATION_DAYS} jours, sans carte bancaire
             <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
