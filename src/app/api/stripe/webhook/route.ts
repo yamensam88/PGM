@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+// La traduction des statuts Stripe vit dans un module pur et teste
+// (tests/stripe-status.test.ts) : une erreur ici resilie des clients qui
+// viennent de payer. C'est arrive le 24/12/2026.
+import { statutPourEvenement } from "@/lib/stripe-status";
 
 export const dynamic = "force-dynamic";
-
-// Statut Stripe -> statut interne (PAID_STATUSES = active|past_due dans lib/plans.ts).
-function mapStatus(s: string): string {
-  if (s === "active" || s === "trialing") return "active";
-  if (s === "past_due" || s === "unpaid") return "past_due";
-  return "canceled";
-}
 
 export async function POST(req: Request) {
   const { stripe } = await import("@/lib/stripe");
@@ -123,13 +120,30 @@ export async function POST(req: Request) {
     } else if (event.type.startsWith("customer.subscription.")) {
       const orgId = await orgIdFromCustomer(obj.customer);
       if (orgId) {
-        const status = event.type === "customer.subscription.deleted" ? "canceled" : mapStatus(obj.status);
-        const qty = Number(obj.items?.data?.[0]?.quantity);
+        // On ne se fie pas a la photo transportee par l'evenement : elle peut
+        // dater de plusieurs secondes et arriver dans le desordre. On redemande
+        // l'abonnement a Stripe, qui repond toujours l'etat courant. Si l'appel
+        // echoue, on retombe sur la photo, c'est mieux que rien.
+        let vue: any = obj;
+        if (obj?.id && event.type !== "customer.subscription.deleted") {
+          try {
+            vue = await stripe!.subscriptions.retrieve(obj.id);
+          } catch (e) {
+            console.error("[stripe] Abonnement non relu, on garde la photo de l'evenement :", e);
+          }
+        }
+
+        const status = statutPourEvenement(event.type, vue?.status);
+        const item = vue?.items?.data?.[0];
+        const qty = Number(item?.quantity);
+        // API 2025-03-31 : la fin de periode a migre sur la ligne d'abonnement.
+        const periodEnd = vue?.current_period_end ?? item?.current_period_end ?? null;
+
         await applyToOrg(orgId, {
-          status,
+          status: status || undefined,
           customerId: obj.customer,
-          subscriptionId: obj.id,
-          periodEnd: obj.current_period_end,
+          subscriptionId: vue?.id || obj.id,
+          periodEnd,
           billedVehicles: Number.isFinite(qty) && qty > 0 ? qty : null,
         });
       }
