@@ -6,13 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { CreditCard, Receipt, Truck, AlertTriangle, Check } from "lucide-react";
 import { updateBillingInterval } from "@/lib/actions";
 import { CheckoutButton } from "@/components/billing/CheckoutButton";
+import { FleetSizeChooser } from "@/components/billing/FleetSizeChooser";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { ALL_FEATURES } from "@/lib/plans";
 import {
   priceBreakdown,
-  annualPriceForVehicles,
-  annualMonthlyEquivalent,
   nextVehiclePrice,
   formatEuros,
 } from "@/lib/pricing";
@@ -52,8 +51,6 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
   const isAnnual = (organization.subscription_plan || "").endsWith("-annual");
 
   const monthly = breakdown.monthlyTotal;
-  const annualTotal = annualPriceForVehicles(activeVehicles);
-  const displayMonthly = isAnnual ? annualMonthlyEquivalent(activeVehicles) : monthly;
   const nextPrice = nextVehiclePrice(activeVehicles);
 
   // Quantite reellement facturee par Stripe, posee par le webhook ou la synchronisation.
@@ -156,73 +153,15 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
               </form>
             </div>
 
-            {/* Montant */}
-            <div className="mb-8">
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">
-                Montant {isAnnual ? "annuel" : "mensuel"} hors taxes
-              </p>
-              <div className="flex items-baseline gap-2">
-                <span className="text-6xl font-black text-slate-900 tracking-tight">{displayMonthly}</span>
-                <span className="text-2xl font-bold text-slate-400">&euro; / mois</span>
-              </div>
-              {isAnnual && (
-                <p className="text-sm text-indigo-600 font-medium mt-2">
-                  Facturé annuellement : <strong>{formatEuros(annualTotal)} / an</strong> (deux mois offerts).
-                </p>
-              )}
-            </div>
-
-            {/* Detail du calcul */}
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-5 py-3 bg-slate-50/80 border-b border-slate-100 flex items-center gap-2">
-                <Truck className="w-4 h-4 text-indigo-500" />
-                <h4 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                  Détail du calcul
-                </h4>
-              </div>
-              <table className="w-full text-sm">
-                <tbody>
-                  {breakdown.lines.map((line) => (
-                    <tr key={line.label} className="border-b border-slate-100 last:border-0">
-                      <td className="px-5 py-3 text-slate-700">{line.label}</td>
-                      <td className="px-5 py-3 text-right text-slate-500 whitespace-nowrap">
-                        {line.count} × {line.unitPrice} &euro;
-                      </td>
-                      <td className="px-5 py-3 text-right font-semibold text-slate-900 whitespace-nowrap">
-                        {formatEuros(line.subtotal)}
-                      </td>
-                    </tr>
-                  ))}
-                  <tr className={isAnnual ? "" : "bg-slate-50/80"}>
-                    <td className={`px-5 py-3 ${isAnnual ? "text-slate-700" : "font-bold text-slate-900"}`}>
-                      Total mensuel HT
-                    </td>
-                    <td />
-                    <td
-                      className={`px-5 py-3 text-right whitespace-nowrap ${isAnnual ? "text-slate-700" : "font-black text-slate-900"}`}
-                    >
-                      {formatEuros(monthly)}
-                    </td>
-                  </tr>
-                  {isAnnual && (
-                    <>
-                      <tr className="border-t border-slate-100">
-                        <td className="px-5 py-3 text-indigo-600">Remise annuelle</td>
-                        <td />
-                        <td className="px-5 py-3 text-right text-indigo-600 whitespace-nowrap">− 2 mois (−17 %)</td>
-                      </tr>
-                      <tr className="bg-slate-50/80">
-                        <td className="px-5 py-3 font-bold text-slate-900">Facturé, par mois</td>
-                        <td />
-                        <td className="px-5 py-3 text-right font-black text-slate-900 whitespace-nowrap">
-                          {formatEuros(displayMonthly)}
-                        </td>
-                      </tr>
-                    </>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            {/* Le montant n'est plus impose : le client choisit la taille de sa
+                flotte, voit les deux periodicites cote a cote, et le detail par
+                tranche. Avant, l'ecran facturait les vehicules ACTIFS — soit 1
+                pendant l'essai — sans aucun moyen de changer ce nombre. */}
+            <FleetSizeChooser
+              activeVehicles={activeVehicles}
+              interval={isAnnual ? "annual" : "monthly"}
+              paid={paid}
+            />
 
             <p className="mt-4 text-[13px] text-slate-600 bg-indigo-50/50 p-3 rounded-lg border border-indigo-100">
               Le prochain véhicule que vous ajouterez coûtera <strong>{formatEuros(nextPrice)} / mois</strong>.
@@ -267,11 +206,12 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
                       : "Période d'essai"}
               </span>
 
-              <CheckoutButton
-                interval={isAnnual ? "annual" : "monthly"}
-                label={paid ? "Mettre à jour le paiement" : `S'abonner — ${formatEuros(displayMonthly)} / mois`}
-                className="w-full rounded-lg bg-indigo-600 text-white text-sm font-semibold px-4 py-2.5 hover:bg-indigo-700 disabled:opacity-50"
-              />
+              {!paid && (
+                <p className="text-[12px] leading-relaxed text-slate-600">
+                  Choisissez le nombre de véhicules à couvrir dans le bloc de gauche, puis
+                  lancez la souscription depuis ce même bloc.
+                </p>
+              )}
 
               {hasStripeCustomer && (
                 <CheckoutButton

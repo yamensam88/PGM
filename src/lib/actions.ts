@@ -1041,6 +1041,7 @@ export async function finishRun(formData: FormData) {
     const price_stop = Number(run.rate_card?.unit_price_stop || 0);
     const price_parcel = Number(run.rate_card?.unit_price_package || 0);
     const bonus_relay = Number(run.rate_card?.bonus_relay_point || 0);
+    const price_km = Number((run.rate_card as { unit_price_km?: unknown } | null)?.unit_price_km || 0);
     
     // La facturation se fait au colis livre, avec un tarif distinct pour le
     // relais. La derivation est commune a tous les ecrans de cloture depuis
@@ -1055,7 +1056,8 @@ export async function finishRun(formData: FormData) {
         returned: packages_returned,
       });
     
-    const revenue_calculated = computeRunRevenue({ rate_card: { base_daily_flat: base_flat, unit_price_stop: price_stop, unit_price_package: price_parcel, bonus_relay_point: bonus_relay }, packages_delivered: direct_delivered, packages_relay: relay_delivered, packages_advised_relay: 0, stops_completed: stops_done });
+    const km_factures = Math.max(0, km_end - (final_km_start !== null ? final_km_start : km_end));
+    const revenue_calculated = computeRunRevenue({ rate_card: { base_daily_flat: base_flat, unit_price_stop: price_stop, unit_price_package: price_parcel, bonus_relay_point: bonus_relay, unit_price_km: price_km }, packages_delivered: direct_delivered, packages_relay: relay_delivered, packages_advised_relay: 0, stops_completed: stops_done, km_total: km_factures });
     
     console.log(`▶ [finishRun] Calcul revenue_calculated: ${revenue_calculated}€`);
 
@@ -1534,6 +1536,7 @@ export async function createRun(formData: FormData) {
           packages_delivered: Number(formData.get("packages_delivered") || 0),
           packages_returned: Number(formData.get("packages_returned") || 0),
           packages_relay: Number(formData.get("packages_relay") || 0),
+          packages_advised_relay: Number(formData.get("packages_advised_relay") || 0),
       }];
   }
 
@@ -1561,6 +1564,9 @@ export async function createRun(formData: FormData) {
       const packages_delivered = Number(clientRow.packages_delivered || 0);
       const packages_returned = Number(clientRow.packages_returned || 0);
       const packages_relay = Number(clientRow.packages_relay || 0);
+      // Les relais ont leurs propres avises, comme les directs. Sans ce champ,
+      // un colis confie a un point relais mais jamais retire etait facture.
+      const packages_advised_relay = Number(clientRow.packages_advised_relay || 0);
 
       // Ligne par ligne : un formulaire multi-clients peut etre juste sur une
       // ligne et faux sur la suivante. Le controle doit donc porter sur chacune.
@@ -1584,7 +1590,6 @@ export async function createRun(formData: FormData) {
 
       let revenue_calculated = 0;
       let stored_direct = 0;
-      let stored_relay_delivered = 0;
       let cost_driver = 0;
       let cost_vehicle = 0;
       let cost_fuel = 0;
@@ -1608,6 +1613,7 @@ export async function createRun(formData: FormData) {
         const price_stop = Number(rateCard?.unit_price_stop || 0);
         const price_parcel = Number(rateCard?.unit_price_package || 0);
         const bonus_relay = Number(rateCard?.bonus_relay_point || 0);
+        const price_km = Number((rateCard as { unit_price_km?: unknown } | null | undefined)?.unit_price_km || 0);
 
         // Les colis factures sont deduits du CHARGEMENT, comme sur les deux
         // autres ecrans de cloture, et non de la case << Livres >>.
@@ -1643,6 +1649,7 @@ export async function createRun(formData: FormData) {
           loaded: direct_parcels,
           relayPlanned: packages_relay,
           advisedDirect: packages_returned,
+          advisedRelay: packages_advised_relay,
         });
         // Sans chargement renseigne, il n'y a rien a deduire : on retient la
         // saisie telle quelle plutot que d'inventer un chiffre, et le controle
@@ -1652,9 +1659,13 @@ export async function createRun(formData: FormData) {
           : Math.max(0, packages_delivered);
         const relay_delivered = derivation.relayDelivered;
         stored_direct = direct_delivered;
-        stored_relay_delivered = relay_delivered;
 
-        revenue_calculated = computeRunRevenue({ rate_card: { base_daily_flat: base_flat, unit_price_stop: price_stop, unit_price_package: price_parcel, bonus_relay_point: bonus_relay }, packages_delivered: direct_delivered, packages_relay: relay_delivered, packages_advised_relay: 0, stops_completed: colis_collected });
+        // Kilometres factures. Certains donneurs d'ordre paient la distance : le
+        // kilometrage ne doit alors etre compte QU'UNE FOIS, sur la tournee qui
+        // le porte, sinon un meme trajet serait facture a chaque client de la
+        // journee.
+        const km_factures = isFirstIteration ? Math.max(0, km_end - km_start) : 0;
+        revenue_calculated = computeRunRevenue({ rate_card: { base_daily_flat: base_flat, unit_price_stop: price_stop, unit_price_package: price_parcel, bonus_relay_point: bonus_relay, unit_price_km: price_km }, packages_delivered: direct_delivered, packages_relay: relay_delivered, packages_advised_relay: 0, stops_completed: colis_collected, km_total: km_factures });
 
         // Filter double counting
         const startOfDay = new Date(utcDate);
@@ -1736,7 +1747,8 @@ export async function createRun(formData: FormData) {
           stops_planned: colis_collected,
           packages_delivered: isCompleted ? stored_direct : null,
           packages_returned: isCompleted ? packages_returned : null,
-          packages_relay: isCompleted ? stored_relay_delivered : null,
+          packages_relay: isCompleted ? packages_relay : null,
+          packages_advised_relay: isCompleted ? packages_advised_relay : null,
           stops_completed: isCompleted ? colis_collected : null,
           km_start: (isCompleted && isFirstIteration) ? km_start : null,
           km_end: (isCompleted && isFirstIteration) ? km_end : null,
@@ -2349,6 +2361,7 @@ export async function saveUnifiedDelivery(formData: FormData) {
       const price_stop = Number(rateCardToUse?.unit_price_stop || 0);
       const price_parcel = Number(rateCardToUse?.unit_price_package || 0);
       const bonus_relay = Number(rateCardToUse?.bonus_relay_point || 0);
+      const price_km = Number((rateCardToUse as { unit_price_km?: unknown } | null | undefined)?.unit_price_km || 0);
       
       // Meme derivation que la cloture dispatch, depuis finance.ts. Cet ecran
       // prelevait les relais sur le chargement : il SOUS-facturait de 20 % des
@@ -2356,7 +2369,12 @@ export async function saveUnifiedDelivery(formData: FormData) {
       // mais le premier qui s'en serait servi ne l'aurait pas vu.
       const { directDelivered: direct_delivered, relayDelivered: relay_delivered } =
         deriveDeliveredPackages({ loaded, relayPlanned: relay, returned });
-      const revenue_calculated = computeRunRevenue({ rate_card: { base_daily_flat: base_flat, unit_price_stop: price_stop, unit_price_package: price_parcel, bonus_relay_point: bonus_relay }, packages_delivered: direct_delivered, packages_relay: relay_delivered, packages_advised_relay: 0, stops_completed: collected });
+      // Kilometres factures. Certains donneurs d'ordre paient la distance : le
+      // kilometrage ne doit alors etre compte QU'UNE FOIS, sur la tournee qui
+      // le porte, sinon un meme trajet serait facture a chaque client de la
+      // journee.
+      const km_factures = isFirstIteration ? Math.max(0, kmEnd - kmStart) : 0;
+      const revenue_calculated = computeRunRevenue({ rate_card: { base_daily_flat: base_flat, unit_price_stop: price_stop, unit_price_package: price_parcel, bonus_relay_point: bonus_relay, unit_price_km: price_km }, packages_delivered: direct_delivered, packages_relay: relay_delivered, packages_advised_relay: 0, stops_completed: collected, km_total: km_factures });
 
       // fix P0-08 / P0-09 : date métier effective de la tournée = date saisie (formRunDate),
       // sinon date du run déjà planifié (existingRun.date), sinon aujourd'hui en dernier recours.
@@ -3676,6 +3694,7 @@ export async function updateRun(formData: FormData) {
        const price_stop = Number(rateCard?.unit_price_stop || 0);
        const price_parcel = Number(rateCard?.unit_price_package || 0);
        const bonus_relay = Number(rateCard?.bonus_relay_point || 0);
+       const price_km = Number((rateCard as { unit_price_km?: unknown } | null | undefined)?.unit_price_km || 0);
 
        const activeDriverId = formDriverId || run.driver_id;
        const activeVehicleId = formVehicleId || run.vehicle_id;
@@ -3702,7 +3721,7 @@ export async function updateRun(formData: FormData) {
          ? final_packages_loaded - (direct_delivered + final_packages_advised_direct + final_packages_returned)
          : 0;
 
-       const revenue_calculated = computeRunRevenue({ rate_card: { base_daily_flat: base_flat, unit_price_stop: price_stop, unit_price_package: price_parcel, bonus_relay_point: bonus_relay }, packages_delivered: direct_delivered, packages_relay: relay_delivered, packages_advised_relay: 0, stops_completed: final_collected });
+       const revenue_calculated = computeRunRevenue({ rate_card: { base_daily_flat: base_flat, unit_price_stop: price_stop, unit_price_package: price_parcel, bonus_relay_point: bonus_relay, unit_price_km: price_km }, packages_delivered: direct_delivered, packages_relay: relay_delivered, packages_advised_relay: 0, stops_completed: final_collected, km_total: km_diff });
 
        const startOfDay = new Date(run.date);
        startOfDay.setUTCHours(0, 0, 0, 0);
@@ -4039,6 +4058,7 @@ export async function createRateCard(formData: FormData) {
     const unit_price_stop = Number(formData.get("unit_price_stop") || 0);
     const base_daily_flat = Number(formData.get("base_daily_flat") || 0);
     const bonus_relay_point = Number(formData.get("bonus_relay_point") || 0);
+    const unit_price_km = Number(formData.get("unit_price_km") || 0);
 
     if (!client_id || !name) throw new Error("Client et Nom requis.");
 
@@ -4051,6 +4071,7 @@ export async function createRateCard(formData: FormData) {
         unit_price_stop,
         base_daily_flat,
         bonus_relay_point,
+        unit_price_km,
         status: "active"
       }
     });
@@ -4113,6 +4134,7 @@ export async function updateRateCard(formData: FormData) {
     const unit_price_stop = Number(formData.get("unit_price_stop") || 0);
     const base_daily_flat = Number(formData.get("base_daily_flat") || 0);
     const bonus_relay_point = Number(formData.get("bonus_relay_point") || 0);
+    const unit_price_km = Number(formData.get("unit_price_km") || 0);
 
     if (!id || !name) throw new Error("ID et Nom requis.");
 
@@ -4124,6 +4146,7 @@ export async function updateRateCard(formData: FormData) {
         unit_price_stop,
         base_daily_flat,
         bonus_relay_point,
+        unit_price_km,
       }
     });
 
@@ -4379,7 +4402,14 @@ export async function generateDecisionNarrative(payload: string) {
  * lib/pricing.ts (29 / 22 / 16 EUR). Il n'y a plus de palier a choisir.
  * Reserve a la Direction.
  */
-export async function createCheckoutSession(interval: string): Promise<{ ok: boolean; url?: string; error?: string }> {
+export async function createCheckoutSession(
+  interval: string,
+  /**
+   * Nombre de vehicules a facturer, choisi par le client sur l'ecran
+   * Abonnement. Omis : la flotte active. Il est borne plus bas.
+   */
+  vehiclesWanted?: number
+): Promise<{ ok: boolean; url?: string; error?: string }> {
   try {
     const session = await requireDirection();
     const orgId = session.user.organization_id;
@@ -4401,7 +4431,14 @@ export async function createCheckoutSession(interval: string): Promise<{ ok: boo
       prisma.vehicle.count({ where: { organization_id: orgId, status: "active" } }),
     ]);
     const { billedVehicles } = await import("@/lib/pricing");
-    const quantity = billedVehicles(vehicleCount);
+    const plancher = billedVehicles(vehicleCount);
+    // Borne serveur : jamais moins de vehicules qu'il n'en exploite. Un
+    // bouton ne protege rien, et une quantite sous-declaree se corrigerait
+    // toute seule a la premiere synchronisation, sans que le client comprenne.
+    const demande = Number(vehiclesWanted);
+    const quantity = Number.isFinite(demande) && demande > 0
+      ? Math.min(500, Math.max(plancher, Math.floor(demande)))
+      : plancher;
 
     const settings: any = (org?.settings_json as any) || {};
     let customerId: string | undefined = settings.stripe_customer_id;

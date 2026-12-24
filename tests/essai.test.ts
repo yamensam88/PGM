@@ -114,17 +114,31 @@ console.log("\n--- L'essai laisse saisir ses propres donnees -------------------
 
 console.log("\n--- Ce qui reste ferme pendant l'essai, et c'est voulu --------------\n");
 {
-  // Simulateur, reprise retroactive, RH et diagnostic de marge se consomment en
-  // une seule utilisation : quelqu'un pourrait chiffrer son appel d'offres puis
-  // repartir sans jamais payer. Ces pages gardent le garde tout ou rien.
+  // Le simulateur d'appel d'offres, la reprise retroactive et le diagnostic de
+  // marge se consomment en une seule utilisation : quelqu'un pourrait chiffrer
+  // son appel d'offres puis repartir sans jamais payer. Ces pages gardent le
+  // garde tout ou rien.
   for (const p of [
     "src/app/dispatch/retroactive/page.tsx",
-    "src/app/dispatch/hr/page.tsx",
     "src/app/dispatch/direction/page.tsx",
   ]) {
     check(`${path.basename(path.dirname(p))} reste ferme pendant l'essai`,
       lire(p).includes("isSectionBlocked"));
   }
+}
+
+console.log("\n--- Le RH, lui, est ouvert pendant l'essai --------------------------\n");
+{
+  // Decision du 24/12/2026 : un transporteur evalue PGM sur son exploitation ET
+  // sur sa paie. Lui fermer le RH, c'est lui cacher la moitie de ce qu'il achete.
+  const hr = lire("src/app/dispatch/hr/page.tsx");
+  check("la page RH ne se ferme plus qu'aux non-abonnes",
+    hr.includes("sectionAccess") && hr.includes('=== "bloque"'));
+  check("elle n'utilise plus le garde tout ou rien", !hr.includes("isSectionBlocked"));
+
+  const sidebar = lire("src/components/layout/Sidebar.tsx");
+  check("le RH est atteignable depuis le menu pendant l'essai",
+    /trialAlwaysOpen = \[[^\]]*"\/dispatch\/hr"/.test(sidebar));
 }
 
 console.log("\n--- Les plafonds font le travail d'anti-resquille -------------------\n");

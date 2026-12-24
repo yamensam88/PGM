@@ -40,7 +40,8 @@ export function CreateRunForm({
     colis_collected: 0,
     packages_delivered: 0,
     packages_returned: 0,
-    packages_relay: 0
+    packages_relay: 0,
+    packages_advised_relay: 0
   }]);
 
   const addClient = () => {
@@ -51,7 +52,8 @@ export function CreateRunForm({
       colis_collected: 0,
       packages_delivered: 0,
       packages_returned: 0,
-      packages_relay: 0
+      packages_relay: 0,
+      packages_advised_relay: 0
     }]);
   };
 
@@ -175,9 +177,9 @@ export function CreateRunForm({
                      </div>
                   </div>
 
-                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
                      <div className="space-y-1">
-                        <Label className="text-[10px] uppercase text-slate-500 font-semibold">Prévus / Chargés</Label>
+                        <Label className="text-[10px] uppercase text-slate-500 font-semibold">Directs chargés</Label>
                         <Input type="number" required value={clientData.direct_parcels} onChange={(e) => updateClientField(clientData.id, "direct_parcels", Number(e.target.value))} className="h-8 text-sm bg-white" />
                      </div>
                      <div className="space-y-1">
@@ -189,13 +191,17 @@ export function CreateRunForm({
                         <Input type="number" value={clientData.packages_delivered} onChange={(e) => updateClientField(clientData.id, "packages_delivered", Number(e.target.value))} className="h-8 text-sm bg-white" />
                      </div>
                      <div className="space-y-1">
-                        <Label className="text-[10px] uppercase text-slate-500 font-semibold">Avisés</Label>
+                        <Label className="text-[10px] uppercase text-slate-500 font-semibold">Directs avisés</Label>
                         <Input type="number" value={clientData.packages_returned} onChange={(e) => updateClientField(clientData.id, "packages_returned", Number(e.target.value))} className="h-8 text-sm bg-white" />
                      </div>
                      <div className="space-y-1">
-                        <Label className="text-[10px] uppercase text-slate-500 font-semibold">Relais</Label>
+                        <Label className="text-[10px] uppercase text-slate-500 font-semibold">Relais chargés</Label>
                         <Input type="number" value={clientData.packages_relay} onChange={(e) => updateClientField(clientData.id, "packages_relay", Number(e.target.value))} className="h-8 text-sm bg-white" />
-                        <p className="text-[10px] text-slate-400 leading-tight">En plus du chargement.</p>
+                        <p className="text-[10px] text-slate-400 leading-tight">En plus des directs.</p>
+                     </div>
+                     <div className="space-y-1">
+                        <Label className="text-[10px] uppercase text-slate-500 font-semibold">Relais avisés</Label>
+                        <Input type="number" value={clientData.packages_advised_relay} onChange={(e) => updateClientField(clientData.id, "packages_advised_relay", Number(e.target.value))} className="h-8 text-sm bg-white" />
                      </div>
                   </div>
 
@@ -207,18 +213,19 @@ export function CreateRunForm({
                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
                         Facturé :{" "}
                         <span className="font-semibold text-slate-900">
-                           {Math.max(0, Number(clientData.direct_parcels || 0) - Number(clientData.packages_returned || 0))} colis directs
+                           {Math.max(0, Number(clientData.direct_parcels || 0) - Number(clientData.packages_returned || 0))} directs
                         </span>{" "}
                         ({clientData.direct_parcels} chargés − {clientData.packages_returned || 0} avisés)
                         {Number(clientData.packages_relay || 0) > 0 ? (
                            <>
                               {" "}+{" "}
                               <span className="font-semibold text-slate-900">
-                                 {clientData.packages_relay} en relais
-                              </span>
+                                 {Math.max(0, Number(clientData.packages_relay || 0) - Number(clientData.packages_advised_relay || 0))} relais
+                              </span>{" "}
+                              ({clientData.packages_relay} chargés − {clientData.packages_advised_relay || 0} avisés)
                            </>
                         ) : null}
-                        .
+                        . Les deux flux sont indépendants.
                      </div>
                   )}
 

@@ -34,6 +34,12 @@ export interface RateLike {
   unit_price_stop?: unknown;
   unit_price_package?: unknown;
   bonus_relay_point?: unknown;
+  /**
+   * Prix du kilometre parcouru. Certains donneurs d'ordre ne paient ni au colis
+   * ni a l'arret, mais au kilometre : sans cette ligne, leur chiffre d'affaires
+   * valait zero et toutes leurs tournees paraissaient deficitaires.
+   */
+  unit_price_km?: unknown;
 }
 
 export function resolveRateCard(run: any): RateLike | null {
@@ -113,10 +119,18 @@ export function computeRunRevenue(run: any): number {
   const bonusRelay = num(rc?.bonus_relay_point);
   // CA aligné sur la clôture (updateRun) : livrés DIRECTS = packages_delivered (déjà net),
   // relais livrés = packages_relay − packages_advised_relay, collectés = stops_completed.
+  const priceKm = num(rc?.unit_price_km);
   const collected = num(run?.stops_completed);
   const directDelivered = Math.max(0, num(run?.packages_delivered));
   const relayDelivered = Math.max(0, num(run?.packages_relay) - num(run?.packages_advised_relay));
-  return baseFlat + priceStop * collected + priceParcel * directDelivered + bonusRelay * relayDelivered;
+  const km = Math.max(0, num(run?.km_total));
+  return (
+    baseFlat +
+    priceStop * collected +
+    priceParcel * directDelivered +
+    bonusRelay * relayDelivered +
+    priceKm * km
+  );
 }
 
 /**
@@ -259,6 +273,7 @@ export function explainRunRevenue(run: any): RevenueExplanation {
   const priceStop = num(rc.unit_price_stop);
   const priceParcel = num(rc.unit_price_package);
   const bonusRelay = num(rc.bonus_relay_point);
+  const priceKm = num(rc.unit_price_km);
 
   const collected = Math.max(0, num(run?.stops_completed));
   const directDelivered = Math.max(0, num(run?.packages_delivered));
@@ -288,6 +303,14 @@ export function explainRunRevenue(run: any): RevenueExplanation {
       label: "Colis déposés en relais",
       detail: `${relayDelivered} × ${money(bonusRelay)}`,
       amount: Math.round(relayDelivered * bonusRelay * 100) / 100,
+    });
+  }
+  const km = Math.max(0, num(run?.km_total));
+  if (priceKm > 0) {
+    lines.push({
+      label: "Kilomètres parcourus",
+      detail: `${km.toLocaleString("fr-FR")} km × ${money(priceKm)}`,
+      amount: Math.round(km * priceKm * 100) / 100,
     });
   }
 

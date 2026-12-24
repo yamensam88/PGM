@@ -124,10 +124,16 @@ export async function assertTrialQuota(orgId: string, kind: "vehicles" | "runs")
       ? await prisma.vehicle.count({ where: { organization_id: orgId } })
       : await prisma.dailyRun.count({ where: { organization_id: orgId } });
   if (count >= limit) {
+    // Le message doit dire quoi faire, pas seulement ce qui est refuse : un
+    // exploitant qui veut declarer sa flotte reelle se heurtait a un mur sans
+    // porte. L'ecran Abonnement, lui, permet desormais de choisir le nombre de
+    // vehicules a couvrir, meme ceux qui ne sont pas encore declares.
     const label = kind === "vehicles" ? `${limit} vehicule` : `${limit} tournees`;
-    throw new Error(
-      `Limite de l'essai atteinte (${label}). Choisissez un abonnement pour en ajouter davantage et debloquer toutes les fonctionnalites.`
-    );
+    const suite =
+      kind === "vehicles"
+        ? "Pour declarer toute votre flotte, passez par Abonnement : vous y choisissez le nombre de vehicules a couvrir, et le prix s'affiche avant tout paiement."
+        : "Pour continuer a saisir vos tournees, passez par Abonnement.";
+    throw new Error(`Limite de l'essai atteinte (${label}). ${suite}`);
   }
 }
 

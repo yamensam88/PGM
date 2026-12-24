@@ -59,6 +59,14 @@ export function CreateRateCardForm({ clientId, clientName, onSuccess }: { client
             <Label>Forfait Fixe (€)</Label>
             <Input name="base_daily_flat" type="number" step="0.01" defaultValue={0} />
         </div>
+        <div className="space-y-2 col-span-2">
+            <Label>Prix au kilomètre (€)</Label>
+            <Input name="unit_price_km" type="number" step="0.001" defaultValue={0} />
+            <p className="text-[11px] leading-relaxed text-slate-400">
+              Pour les donneurs d&apos;ordre qui paient la distance et non le colis.
+              Laissez 0 si ce n&apos;est pas le cas : les deux modes peuvent se cumuler.
+            </p>
+        </div>
       </div>
 
       {error && (
@@ -149,6 +157,14 @@ export function EditRateCardForm({ rateCard, onSuccess }: { rateCard: any, onSuc
         <div className="space-y-2">
             <Label>Forfait Fixe (€)</Label>
             <Input name="base_daily_flat" type="number" step="0.01" defaultValue={Number(rateCard.base_daily_flat || 0)} />
+        </div>
+        <div className="space-y-2 col-span-2">
+            <Label>Prix au kilomètre (€)</Label>
+            <Input name="unit_price_km" type="number" step="0.001" defaultValue={Number(rateCard.unit_price_km || 0)} />
+            <p className="text-[11px] leading-relaxed text-slate-400">
+              Pour les donneurs d&apos;ordre qui paient la distance et non le colis.
+              Laissez 0 si ce n&apos;est pas le cas : les deux modes peuvent se cumuler.
+            </p>
         </div>
       </div>
 

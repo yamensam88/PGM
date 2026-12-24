@@ -142,7 +142,7 @@ function SidebarContent({ userRole, isSuperAdmin, userPermissions = {}, planFeat
           // laisse voir que l'onglet << Tarifs & Couts >>. Sans cela, le
           // prospect ne pouvait creer ni client ni grille tarifaire — donc
           // aucune tournee, donc aucune marge : l'essai ne montrait rien.
-          const trialAlwaysOpen = ["/dispatch/dashboard", "/dispatch/runs", "/dispatch/settings", "/dispatch/settings/billing", "/dispatch/mise-en-route", "/dispatch/controle"];
+          const trialAlwaysOpen = ["/dispatch/dashboard", "/dispatch/runs", "/dispatch/settings", "/dispatch/settings/billing", "/dispatch/mise-en-route", "/dispatch/controle", "/dispatch/hr"];
           const trialLocked = isTrialing && !trialAlwaysOpen.includes(item.href);
           const planLocked = !!reqFeat && !planFeatures.includes(reqFeat);
           const locked = trialLocked || planLocked;

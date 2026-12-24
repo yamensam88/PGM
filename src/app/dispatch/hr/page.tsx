@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { isSectionBlocked } from "@/lib/access";
+import { sectionAccess } from "@/lib/access";
 import { LockedFeatureScreen } from "@/components/plans/LockedFeatureScreen";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -46,7 +46,7 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
   }
   const orgId = session.user.organization_id;
 
-  if (await isSectionBlocked("hr")) {
+  if ((await sectionAccess("hr")) === "bloque") {
     return <LockedFeatureScreen />;
   }
 

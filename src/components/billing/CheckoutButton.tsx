@@ -5,7 +5,7 @@ import { createCheckoutSession, createPortalSession, syncSubscriptionQuantity } 
 
 /**
  * Bouton de paiement.
- *  - par defaut : ouvre le Checkout Stripe (quantite = vehicules actifs) ;
+ *  - par defaut : ouvre le Checkout Stripe (quantite choisie, a defaut la flotte active) ;
  *  - portal : ouvre le portail client (carte, factures, resiliation) ;
  *  - sync : aligne la quantite facturee sur la flotte reelle.
  *
@@ -17,12 +17,15 @@ export function CheckoutButton({
   className,
   portal,
   sync,
+  vehicles,
 }: {
   interval?: "monthly" | "annual";
   label: string;
   className?: string;
   portal?: boolean;
   sync?: boolean;
+  /** Nombre de vehicules a facturer. Omis : la flotte active. */
+  vehicles?: number;
 }) {
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -39,7 +42,9 @@ export function CheckoutButton({
         else setErr(res?.error || "Mise à jour impossible.");
         return;
       }
-      const res = portal ? await createPortalSession() : await createCheckoutSession(interval || "monthly");
+      const res = portal
+        ? await createPortalSession()
+        : await createCheckoutSession(interval || "monthly", vehicles);
       if (res?.ok && res.url) {
         window.location.href = res.url;
       } else {

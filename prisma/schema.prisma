@@ -282,6 +282,9 @@ model RateCard {
   unit_price_stop    Decimal?     @default(0) @db.Decimal(10, 2)
   unit_price_package Decimal?     @default(0) @db.Decimal(10, 2)
   bonus_relay_point  Decimal?     @default(0) @db.Decimal(10, 2)
+  // Prix du kilometre parcouru. Certains donneurs d'ordre paient au kilometre
+  // et non au colis : sans cette ligne leur CA valait zero.
+  unit_price_km      Decimal?     @default(0) @db.Decimal(10, 2)
   base_daily_flat    Decimal?     @default(0) @db.Decimal(10, 2)
   active_from        DateTime?    @db.Date
   active_to          DateTime?    @db.Date
