@@ -4,7 +4,6 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { CreditCard, Receipt, Truck, AlertTriangle, Check } from "lucide-react";
-import { updateBillingInterval } from "@/lib/actions";
 import { CheckoutButton } from "@/components/billing/CheckoutButton";
 import { FleetSizeChooser } from "@/components/billing/FleetSizeChooser";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -128,38 +127,16 @@ export default async function BillingPage(props: { searchParams: Promise<{ strip
           </CardHeader>
 
           <CardContent className="p-8 pt-6">
-            {/* Periodicite */}
-            <div className="flex bg-slate-100 p-1.5 rounded-xl w-fit mb-8 border border-slate-200/60">
-              <form action={updateBillingInterval as any}>
-                <input type="hidden" name="plan" value="fleet-monthly" />
-                <button
-                  type="submit"
-                  className={`px-5 py-2 text-sm font-bold rounded-lg transition-all ${!isAnnual ? "bg-white shadow-sm text-slate-900 border border-slate-200/50" : "text-slate-500 hover:text-slate-700"}`}
-                >
-                  Mensuel
-                </button>
-              </form>
-              <form action={updateBillingInterval as any}>
-                <input type="hidden" name="plan" value="fleet-annual" />
-                <button
-                  type="submit"
-                  className={`px-5 py-2 text-sm font-bold rounded-lg transition-all flex items-center gap-2 ${isAnnual ? "bg-white shadow-sm text-slate-900 border border-slate-200/50" : "text-slate-500 hover:text-slate-700"}`}
-                >
-                  Annuel{" "}
-                  <span className="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded text-[10px] uppercase font-black tracking-wider">
-                    2 mois offerts
-                  </span>
-                </button>
-              </form>
-            </div>
-
-            {/* Le montant n'est plus impose : le client choisit la taille de sa
-                flotte, voit les deux periodicites cote a cote, et le detail par
-                tranche. Avant, l'ecran facturait les vehicules ACTIFS — soit 1
-                pendant l'essai — sans aucun moyen de changer ce nombre. */}
+            {/* Flotte, periodicite et paiement sont reunis dans un seul bloc.
+                Les deux onglets de periodicite etaient auparavant des
+                formulaires appelant updateBillingInterval, qui ouvrait Stripe
+                Checkout IMMEDIATEMENT : cliquer sur << Annuel >> pour voir le
+                prix envoyait droit a la page de paiement, et sans le nombre de
+                vehicules choisi — un seul vehicule facture. Un bouton qui
+                declenche un paiement doit le dire. */}
             <FleetSizeChooser
               activeVehicles={activeVehicles}
-              interval={isAnnual ? "annual" : "monthly"}
+              initialInterval={isAnnual ? "annual" : "monthly"}
               paid={paid}
             />
 

@@ -12,41 +12,49 @@ import {
 import { CheckoutButton } from "@/components/billing/CheckoutButton";
 
 /**
- * Choisir la taille de sa flotte AVANT de s'abonner.
+ * Choisir sa flotte ET sa periodicite, puis payer. Dans cet ordre.
  *
- * ── Deux problemes corriges ─────────────────────────────────────────────────
+ * ── Trois problemes corriges ────────────────────────────────────────────────
  *
- * 1. Le montant etait impose. L'ecran facturait le nombre de vehicules ACTIFS
- *    du moment. Pendant l'essai, ce nombre vaut 1 : le transporteur qui en
- *    exploite dix se voyait proposer 29 EUR et ne pouvait rien y changer. Il
- *    devait d'abord ajouter ses vehicules — ce que le plafond de l'essai lui
- *    interdisait. L'abonnement etait donc inatteignable a la bonne taille.
+ * 1. Le bouton << Annuel >> ETAIT UN BOUTON D'ACHAT. Les deux onglets de
+ *    periodicite etaient des formulaires appelant updateBillingInterval, qui
+ *    ouvrait Stripe Checkout immediatement. Cliquer sur << Annuel >> pour voir
+ *    le prix envoyait droit a la page de paiement — et sans le nombre de
+ *    vehicules choisi, puisque cette action ne le transmettait pas : un seul
+ *    vehicule facture, quoi qu'on ait selectionne juste au-dessus.
+ *    La periodicite est desormais un simple etat d'affichage. Rien ne declenche
+ *    un paiement en dehors du bouton qui le dit.
  *
- * 2. Le prix affiche paraissait contredire la page d'accueil. Celle-ci montre
- *    l'equivalent MENSUEL de l'offre annuelle (24 EUR pour un vehicule :
- *    290 / 12), l'ecran d'abonnement montrait le prix MENSUEL (29 EUR). Deux
- *    chiffres justes, aucune explication, et la confusion juste avant de payer.
- *    Les deux sont desormais affiches cote a cote, toujours.
+ * 2. Le montant etait impose. L'ecran facturait les vehicules ACTIFS du moment
+ *    — soit 1 pendant l'essai. Un transporteur qui en exploite dix se voyait
+ *    proposer 29 EUR sans pouvoir rien y changer.
+ *
+ * 3. Le prix affiche paraissait contredire la page d'accueil : celle-ci montre
+ *    l'equivalent MENSUEL de l'offre annuelle (24 EUR pour un vehicule), cet
+ *    ecran montrait le prix MENSUEL (29 EUR). Les deux sont maintenant affiches
+ *    cote a cote, toujours.
  *
  * ── Garde-fou ───────────────────────────────────────────────────────────────
  *
  * On ne peut pas choisir MOINS de vehicules qu'on en exploite : facturer huit
- * vehicules quand dix roulent, ce serait une sous-declaration que le client
- * decouvrirait a la premiere synchronisation. Le plancher est donc la flotte
- * reelle, et le serveur le verifie aussi — un bouton ne protege rien.
+ * vehicules quand dix roulent serait une sous-declaration que le client
+ * decouvrirait a la premiere synchronisation. Le plancher est la flotte reelle,
+ * et le serveur le verifie aussi — un bouton ne protege rien.
  */
 export function FleetSizeChooser({
   activeVehicles,
-  interval,
+  initialInterval,
   paid,
 }: {
   /** Vehicules actifs reellement declares : plancher de la facturation. */
   activeVehicles: number;
-  interval: "monthly" | "annual";
+  /** Periodicite actuelle de l'organisation, pour ouvrir sur la bonne. */
+  initialInterval: "monthly" | "annual";
   paid: boolean;
 }) {
   const plancher = Math.max(1, activeVehicles);
   const [vehicles, setVehicles] = useState(plancher);
+  const [interval, setInterval] = useState<"monthly" | "annual">(initialInterval);
 
   const borne = (n: number) => Math.min(500, Math.max(plancher, n));
   const breakdown = priceBreakdown(vehicles);
@@ -104,18 +112,35 @@ export function FleetSizeChooser({
         </p>
       )}
 
-      {/* Les deux montants, cote a cote. C'est l'ecart entre eux qui semblait
-          etre une erreur de prix. */}
-      <div className="mt-6 grid grid-cols-2 gap-3">
-        <div
-          className={`rounded-xl border p-4 ${interval === "monthly" ? "border-indigo-300 bg-indigo-50/50" : "border-slate-200"}`}
+      {/* Periodicite : un CHOIX D'AFFICHAGE, pas un achat. Ces deux cartes
+          etaient auparavant des formulaires qui ouvraient Stripe au clic. */}
+      <div className="mt-6 grid grid-cols-2 gap-3" role="radiogroup" aria-label="Périodicité">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={interval === "monthly"}
+          onClick={() => setInterval("monthly")}
+          className={`text-left rounded-xl border p-4 transition-colors ${
+            interval === "monthly"
+              ? "border-indigo-400 bg-indigo-50/60 ring-1 ring-indigo-200"
+              : "border-slate-200 hover:border-slate-300"
+          }`}
         >
           <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Mensuel</p>
           <p className="mt-1 text-3xl font-black tabular-nums text-slate-900">{formatEuros(mensuel)}</p>
           <p className="text-[11px] text-slate-500">par mois, HT</p>
-        </div>
-        <div
-          className={`rounded-xl border p-4 ${interval === "annual" ? "border-indigo-300 bg-indigo-50/50" : "border-slate-200"}`}
+        </button>
+
+        <button
+          type="button"
+          role="radio"
+          aria-checked={interval === "annual"}
+          onClick={() => setInterval("annual")}
+          className={`text-left rounded-xl border p-4 transition-colors ${
+            interval === "annual"
+              ? "border-indigo-400 bg-indigo-50/60 ring-1 ring-indigo-200"
+              : "border-slate-200 hover:border-slate-300"
+          }`}
         >
           <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
             Annuel · 2 mois offerts
@@ -124,7 +149,7 @@ export function FleetSizeChooser({
           <p className="text-[11px] text-slate-500">
             par mois — soit {formatEuros(annuel)} facturés en une fois
           </p>
-        </div>
+        </button>
       </div>
 
       {/* Detail par tranche : le prix se verifie, il ne se subit pas. */}
@@ -141,6 +166,15 @@ export function FleetSizeChooser({
               </td>
             </tr>
           ))}
+          <tr>
+            <td className="pt-3 font-semibold text-slate-700">
+              {interval === "annual" ? "Facturé une fois par an" : "Facturé chaque mois"}
+            </td>
+            <td />
+            <td className="pt-3 text-right font-black tabular-nums text-slate-900">
+              {formatEuros(interval === "annual" ? annuel : mensuel)}
+            </td>
+          </tr>
         </tbody>
       </table>
 
@@ -154,11 +188,14 @@ export function FleetSizeChooser({
           vehicles={vehicles}
           label={
             paid
-              ? `Mettre à jour — ${vehicles} véhicule${vehicles > 1 ? "s" : ""}`
-              : `S'abonner — ${formatEuros(interval === "annual" ? equivalent : mensuel)} / mois`
+              ? `Mettre à jour — ${vehicles} véhicule${vehicles > 1 ? "s" : ""}, ${interval === "annual" ? "annuel" : "mensuel"}`
+              : `S'abonner — ${vehicles} véhicule${vehicles > 1 ? "s" : ""}, ${formatEuros(interval === "annual" ? annuel : mensuel)} ${interval === "annual" ? "par an" : "par mois"}`
           }
           className="w-full rounded-lg bg-indigo-600 text-white text-sm font-semibold px-4 py-2.5 hover:bg-indigo-700 disabled:opacity-50"
         />
+        <p className="mt-2 text-[11px] text-slate-400 text-center">
+          Vous serez redirigé vers le paiement sécurisé Stripe. Rien n&apos;est prélevé avant.
+        </p>
       </div>
     </div>
   );

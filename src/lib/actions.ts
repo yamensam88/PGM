@@ -85,18 +85,35 @@ export async function registerOrganization(formData: FormData) {
       }
     });
 
-    // Send the welcome email
-    // L'envoi ne doit pas bloquer la creation du compte, mais son echec ne doit
-    // pas disparaitre non plus : sans trace, personne ne sait que les nouveaux
-    // clients n'ont jamais recu leur message de bienvenue.
-    sendWelcomeEmail(email, adminFirstName, companyName).catch((e: unknown) =>
-      logAppError({
+    // Message de bienvenue.
+    //
+    // IL EST ATTENDU, PAS LANCE EN ARRIERE-PLAN. C'est la correction du
+    // 24/12/2026, et la cause d'une panne restee invisible pendant des mois :
+    // l'appel etait lance sans await, pour << ne pas bloquer la creation du
+    // compte >>. Sur Vercel, l'instance qui sert une action serveur est GELEE
+    // des que la reponse part. La promesse flottante n'avait jamais le temps
+    // d'atteindre Resend : aucun message envoye, aucune erreur journalisee,
+    // rien dans le tableau de bord Resend. Une panne parfaitement muette.
+    //
+    // La preuve etait dans le code : tous les autres envois du projet sont
+    // attendus, et tous arrivent. Celui-ci etait le seul a ne pas l'etre, et le
+    // seul a ne jamais partir.
+    //
+    // Attendre coute environ trois dixiemes de seconde a l'inscription. Ne pas
+    // attendre coutait le message de bienvenue de chaque client.
+    try {
+      await sendWelcomeEmail(email, adminFirstName, companyName);
+    } catch (e: unknown) {
+      // sendWelcomeEmail intercepte deja ses propres erreurs ; ce filet ne sert
+      // qu'a garantir qu'une inscription ne peut jamais echouer a cause d'un
+      // e-mail.
+      await logAppError({
         organizationId: organization.id,
         message: `Message de bienvenue non envoyé : ${e instanceof Error ? e.message : String(e)}`,
         route: "/register",
         origin: "server",
-      })
-    );
+      });
+    }
 
     return { success: true };
   } catch (error: any) {
@@ -175,37 +192,18 @@ export async function toggleSaaSClientStatus(formData: FormData) {
 /**
  * Server Action: Update Billing Interval (Monthly / Annual)
  */
-export async function updateBillingInterval(formData: FormData) {
-  // fix P0-03 : ne JAMAIS écrire subscription_plan directement (cela attribuait un palier
-  // payant gratuitement, sans passer par Stripe). On route désormais le changement
-  // d'intervalle (mensuel/annuel) par le flux Stripe Checkout existant : c'est Stripe
-  // (via le webhook) qui mettra à jour le palier après paiement réel.
-  try {
-    await requireDirection();
-    const session = await getServerSession(authOptions);
-    const orgId = session?.user?.organization_id;
-    if (!orgId) throw new Error("Non autorisé.");
-
-    const plan = formData.get("plan") as string;
-    if (plan !== "fleet-monthly" && plan !== "fleet-annual") {
-       throw new Error("Périodicité invalide.");
-    }
-
-    // Offre unique facturée au véhicule : seule la périodicité est choisie ici.
-    const interval = plan === "fleet-annual" ? "annual" : "monthly";
-    const checkout = await createCheckoutSession(interval);
-    if (!checkout.ok || !checkout.url) {
-      return { success: false, error: checkout.error || "Impossible d'ouvrir le paiement Stripe." };
-    }
-    // Redirige vers Stripe Checkout (le palier sera appliqué par le webhook après paiement).
-    redirect(checkout.url);
-  } catch (error: any) {
-    // redirect() lève une exception interne Next.js (NEXT_REDIRECT) qu'il ne faut pas avaler.
-    if (error?.digest?.startsWith?.("NEXT_REDIRECT")) throw error;
-    console.error("Erreur updateBillingInterval:", error);
-    return { success: false, error: error.message };
-  }
-}
+/**
+ * RETIREE le 24/12/2026.
+ *
+ * updateBillingInterval() etait branchee sur les deux onglets << Mensuel >> et
+ * << Annuel >> de l'ecran Abonnement. Elle ne changeait aucune periodicite :
+ * elle ouvrait Stripe Checkout immediatement, et sans le nombre de vehicules
+ * choisi. Cliquer sur << Annuel >> pour comparer les prix envoyait donc droit a
+ * la page de paiement, pour un seul vehicule.
+ *
+ * La periodicite est desormais un etat d'affichage dans FleetSizeChooser, et
+ * seul le bouton qui annonce un paiement en declenche un.
+ */
 
 /**
  * Server Action: Create Driver & User

@@ -76,11 +76,19 @@ export async function POST(req: Request) {
         });
 
         // Le client vient de payer : c'est le moment ou la relation commence,
-        // et PGM le passait entierement sous silence. L'envoi ne doit jamais
-        // faire echouer le webhook — Stripe reessaierait, et l'organisation
-        // serait traitee deux fois — mais un echec ne doit pas disparaitre non
-        // plus : sans trace, personne ne sait que les clients ne recoivent rien.
-        void (async () => {
+        // et PGM le passait entierement sous silence.
+        //
+        // L'ENVOI EST ATTENDU. Je l'avais d'abord lance en arriere-plan, pour
+        // ne pas retarder la reponse a Stripe. C'est exactement la faute qui
+        // empechait le message de bienvenue de partir depuis des mois : sur
+        // Vercel, l'instance est gelee des que la reponse part, et une promesse
+        // flottante n'atteint jamais Resend. Aucun envoi, aucune erreur, rien.
+        //
+        // Attendre coute quelques centaines de millisecondes ; Stripe en
+        // autorise vingt mille. Le try/catch garantit qu'un e-mail rate ne
+        // renvoie jamais une erreur a Stripe, qui rejouerait l'evenement et
+        // traiterait l'organisation deux fois.
+        await (async () => {
           try {
             const org = await prisma.organization.findUnique({
               where: { id: orgId },
