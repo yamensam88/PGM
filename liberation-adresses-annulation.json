@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-24T20:30:38.008Z",
+  "utilisateurs": [
+    {
+      "id": "315e4a4b-3f52-4885-88ae-6b550ee5e54b",
+      "email_origine": "radhouani_sami@live.fr",
+      "email_libere": "radhouani_sami+libere-20261224@live.fr",
+      "deleted_at_origine": null
+    },
+    {
+      "id": "b64ddded-0d36-48e4-980e-ea5ee1b8a045",
+      "email_origine": "sami.radhouani.88@gmail.com",
+      "email_libere": "sami.radhouani.88+libere-20261224@gmail.com",
+      "deleted_at_origine": null
+    }
+  ],
+  "organisations": [
+    {
+      "id": "43157295-593c-4c72-a133-53bcc0c1960f",
+      "nom": "ngba",
+      "deleted_at_origine": null
+    },
+    {
+      "id": "53a56d03-4bab-4bc5-9dbb-50393203975a",
+      "nom": "tr",
+      "deleted_at_origine": null
+    }
+  ]
+}

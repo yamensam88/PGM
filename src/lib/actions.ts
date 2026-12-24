@@ -14,7 +14,7 @@ import { randomBytes } from "crypto";
 import { blockingMessage } from "@/lib/run-validation";
 import { logAppError } from "@/lib/observability";
 import { LEGAL_LAST_UPDATED } from "@/lib/legal";
-import { requireSession, requireDirection, requireRole, requireOwner, requireFeature, assertTrialQuota, assertCanOperateRun, resolveSessionDriver, assertBelongsToOrg, getMasterOrgId } from "@/lib/authz"; // fix P0-05/P0-07 + SA-C1
+import { requireSession, requireDirection, requireRole, requireOwner, requireFeature, assertTrialQuota, etatQuotaVehicules, assertCanOperateRun, resolveSessionDriver, assertBelongsToOrg, getMasterOrgId } from "@/lib/authz"; // fix P0-05/P0-07 + SA-C1
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -2126,7 +2126,19 @@ export async function addVehicle(formData: FormData) {
     const session = await getServerSession(authOptions);
     if (!session?.user?.organization_id) throw new Error("Non autorisé.");
     const orgId = session.user.organization_id;
-    await assertTrialQuota(orgId, "vehicles");
+
+    // Quota de flotte : essai ET abonnement. Avant, seul l'essai etait plafonne,
+    // si bien qu'un client payant pour deux vehicules pouvait en declarer dix.
+    // On renvoie l'etat chiffre plutot qu'un simple refus : l'ecran s'en sert
+    // pour proposer l'extension et le paiement dans la foulee.
+    const quota = await etatQuotaVehicules(orgId);
+    if (quota.bloque) {
+      return {
+        success: false,
+        error: quota.message,
+        quotaFlotte: { couverts: quota.couverts, actifs: quota.actifs, statut: quota.statut },
+      };
+    }
 
     const parseNumber = (val: any) => {
       if (!val) return 0;
@@ -4478,6 +4490,70 @@ export async function createCheckoutSession(
  * La difference est proratisee par Stripe sur la periode en cours.
  * Reserve a la Direction.
  */
+/**
+ * Etend l'abonnement a un nombre de vehicules CHOISI.
+ *
+ * syncSubscriptionQuantity() aligne la facturation sur la flotte deja declaree.
+ * Celle-ci fait l'inverse, et c'est ce dont on a besoin quand le plafond
+ * bloque : le client dit combien de vehicules il veut couvrir, on etend
+ * l'abonnement existant, et il peut declarer ses vehicules dans la foulee.
+ *
+ * On MET A JOUR l'abonnement en cours, on n'en ouvre pas un second : un
+ * nouveau Checkout creerait un deuxieme abonnement chez le meme client, qui
+ * paierait deux fois. La difference est proratisee par Stripe et portee sur la
+ * prochaine facture.
+ *
+ * Sans abonnement en cours (essai), il n'y a rien a etendre : l'appelant doit
+ * passer par createCheckoutSession.
+ */
+export async function extendSubscription(
+  vehiclesWanted: number
+): Promise<{ ok: boolean; quantity?: number; error?: string; besoinCheckout?: boolean }> {
+  try {
+    const session = await requireDirection();
+    const orgId = session.user.organization_id;
+    const { stripe } = await import("@/lib/stripe");
+    if (!stripe) return { ok: false, error: "Stripe non configure." };
+
+    const [org, actifs] = await Promise.all([
+      prisma.organization.findUnique({ where: { id: orgId }, select: { settings_json: true } }),
+      prisma.vehicle.count({ where: { organization_id: orgId, status: "active" } }),
+    ]);
+    const settings: any = (org?.settings_json as any) || {};
+    const customerId = settings.stripe_customer_id;
+    if (!customerId) return { ok: false, besoinCheckout: true, error: "Aucun abonnement a etendre." };
+
+    const subs = await stripe.subscriptions.list({ customer: customerId, status: "active", limit: 1 });
+    const sub = subs.data[0];
+    const item = sub?.items?.data?.[0];
+    if (!sub || !item) return { ok: false, besoinCheckout: true, error: "Aucun abonnement actif a etendre." };
+
+    // Jamais moins que la flotte reellement declaree, ni moins que ce qui est
+    // deja facture : une extension ne doit pas servir a reduire en douce.
+    const demande = Math.floor(Number(vehiclesWanted));
+    if (!Number.isFinite(demande) || demande <= 0) return { ok: false, error: "Nombre de vehicules invalide." };
+    const quantity = Math.min(500, Math.max(demande, actifs, Number(item.quantity) || 1));
+
+    if (Number(item.quantity) === quantity) return { ok: true, quantity };
+
+    await stripe.subscriptions.update(sub.id, {
+      items: [{ id: item.id, quantity }],
+      proration_behavior: "create_prorations",
+    });
+
+    settings.billed_vehicles = quantity;
+    settings.billed_vehicles_at = new Date().toISOString();
+    await prisma.organization.update({ where: { id: orgId }, data: { settings_json: settings } });
+
+    revalidatePath("/dispatch/settings/billing");
+    revalidatePath("/dispatch/runs");
+    return { ok: true, quantity };
+  } catch (e: any) {
+    console.error("extendSubscription error:", e);
+    return { ok: false, error: e?.message || "Erreur Stripe inconnue." };
+  }
+}
+
 export async function syncSubscriptionQuantity(): Promise<{ ok: boolean; quantity?: number; error?: string }> {
   try {
     const session = await requireDirection();

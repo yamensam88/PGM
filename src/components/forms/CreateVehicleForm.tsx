@@ -5,6 +5,7 @@ import { addVehicle } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ExtensionFlotteDialog } from "@/components/billing/ExtensionFlotteDialog";
 
 interface CreateVehicleFormProps {
   onSuccess?: () => void;
@@ -14,6 +15,14 @@ export function CreateVehicleForm({ onSuccess }: CreateVehicleFormProps) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [ownershipType, setOwnershipType] = useState<string>("owned");
+  // Quand le plafond de flotte refuse le vehicule, on n'affiche pas un message
+  // d'erreur de plus : on ouvre l'ecran qui permet d'etendre et de payer.
+  const [quota, setQuota] = useState<{
+    couverts: number | null;
+    actifs: number;
+    statut: "essai" | "payant" | "inconnu" | "ferme";
+  } | null>(null);
+  const [donnees, setDonnees] = useState<FormData | null>(null);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -39,14 +48,28 @@ export function CreateVehicleForm({ onSuccess }: CreateVehicleFormProps) {
        if (!window.confirm(`⚠️ ATTENTION : L'assurance mensuelle (${insurance} €) est très au-dessus des standards. Confirmer ?`)) return;
     }
 
+    envoyer(formData);
+  };
+
+  const envoyer = (formData: FormData) => {
     startTransition(async () => {
       try {
         const result = await addVehicle(formData);
         if (result.success) {
+          setQuota(null);
           if (onSuccess) onSuccess();
-        } else {
-          setError((result as any).error || "Erreur lors de l'enregistrement.");
+          return;
         }
+        const refus = (result as { quotaFlotte?: typeof quota }).quotaFlotte;
+        if (refus) {
+          // On garde la saisie : apres l'extension, le vehicule est enregistre
+          // sans avoir a tout retaper.
+          setDonnees(formData);
+          setQuota(refus);
+          setError(null);
+          return;
+        }
+        setError((result as any).error || "Erreur lors de l'enregistrement.");
       } catch (err: any) {
         setError(err.message || "Erreur inattendue.");
       }
@@ -54,6 +77,20 @@ export function CreateVehicleForm({ onSuccess }: CreateVehicleFormProps) {
   };
 
   return (
+    <>
+    {quota && (
+      <ExtensionFlotteDialog
+        couverts={quota.couverts}
+        actifs={quota.actifs}
+        statut={quota.statut}
+        onClose={() => setQuota(null)}
+        onEtendu={() => {
+          // L'abonnement couvre desormais le vehicule : on le reenregistre.
+          setQuota(null);
+          if (donnees) envoyer(donnees);
+        }}
+      />
+    )}
     <form onSubmit={handleSubmit} className="grid gap-4 py-4">
       <div className="grid grid-cols-4 items-center gap-4">
         <Label htmlFor="plate_number" className="text-right">Plaque</Label>
@@ -140,5 +177,6 @@ export function CreateVehicleForm({ onSuccess }: CreateVehicleFormProps) {
         </Button>
       </div>
     </form>
+    </>
   );
 }

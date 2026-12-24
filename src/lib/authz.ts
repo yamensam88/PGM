@@ -112,6 +112,40 @@ export async function requireFeature(feature: Feature): Promise<AuthedSession> {
  * Plafond d'essai : pendant l'essai (trialing), bloque la creation au-dela des quotas
  * (1 vehicule, 15 tournees). Hors essai (paye), ne fait rien. A appeler AVANT la creation.
  */
+/**
+ * Peut-on declarer un vehicule de plus ?
+ *
+ * Remplace assertTrialQuota pour les vehicules, qui ne regardait que l'essai :
+ * un compte PAYANT pouvait en declarer autant qu'il voulait. Il payait pour
+ * deux, en exploitait dix, et le produit se contentait d'une banniere.
+ *
+ * Renvoie l'etat plutot que de lever une exception : l'appelant a besoin des
+ * chiffres pour proposer l'extension, pas seulement d'un refus.
+ */
+export async function etatQuotaVehicules(orgId: string) {
+  const [org, actifs] = await Promise.all([
+    prisma.organization.findUnique({
+      where: { id: orgId },
+      select: { subscription_status: true, created_at: true, settings_json: true },
+    }),
+    prisma.vehicle.count({ where: { organization_id: orgId, status: "active" } }),
+  ]);
+
+  const { etatFlotte } = await import("@/lib/quota-flotte");
+  const settings = (org?.settings_json as Record<string, unknown> | null) || {};
+
+  // Un essai EXPIRE ne doit pas garder le plafond genereux de l'essai : il est
+  // traite comme un compte sans abonnement.
+  const statut = isTrialing(org) ? "trialing" : (org?.subscription_status || "");
+
+  return etatFlotte({
+    subscriptionStatus: statut,
+    billedVehicles: settings.billed_vehicles,
+    actifs,
+    limiteEssai: TRIAL_LIMITS.vehicles,
+  });
+}
+
 export async function assertTrialQuota(orgId: string, kind: "vehicles" | "runs"): Promise<void> {
   const org = await prisma.organization.findUnique({
     where: { id: orgId },

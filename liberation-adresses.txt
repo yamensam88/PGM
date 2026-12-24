@@ -1,0 +1,39 @@
+
+=================================================================
+  LIBERATION DES ADRESSES
+=================================================================
+
+  Adresses visees : 2
+    radhouani_sami@live.fr
+    sami.radhouani.88@gmail.com
+
+-----------------------------------------------------------------
+
+  radhouani_sami@live.fr
+      Compte  : sami radhouani  [owner]  cree le 2026-12-24
+      Societe : ngba  ·  creee le 2026-12-24  ·  statut active
+      Tournees terminees de cette societe : 0
+      Autres acces Direction dans la societe : 0
+      -> deviendra radhouani_sami+libere-20261224@live.fr
+
+  sami.radhouani.88@gmail.com
+      Compte  : za az  [owner]  cree le 2026-12-24
+      Societe : tr  ·  creee le 2026-12-24  ·  statut trialing
+      Tournees terminees de cette societe : 0
+      Autres acces Direction dans la societe : 0
+      -> deviendra sami.radhouani.88+libere-20261224@gmail.com
+
+-----------------------------------------------------------------
+
+  Fichier d'annulation ecrit : liberation-adresses-annulation.json
+
+  radhouani_sami@live.fr  ->  radhouani_sami+libere-20261224@live.fr
+  sami.radhouani.88@gmail.com  ->  sami.radhouani.88+libere-20261224@gmail.com
+
+  2 adresse(s) liberee(s), 2 societe(s) marquee(s) supprimee(s).
+  Controle : 0 adresse(s) encore prise(s) — attendu : 0.
+
+  Aucune ligne n'a ete effacee. Pour tout remettre en place :
+      node liberer-adresses.cjs --annuler
+
+=================================================================
