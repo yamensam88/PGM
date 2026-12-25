@@ -12,6 +12,7 @@ import { fuelRateFor } from "@/lib/fuel-rate-db";
 import { countWorkingDays } from "@/lib/calendar";
 import { randomBytes } from "crypto";
 import { blockingMessage } from "@/lib/run-validation";
+import { periodeAbsenceRefusee, finEffective, estNonTravaille } from "@/lib/absence";
 import { logAppError } from "@/lib/observability";
 import { LEGAL_LAST_UPDATED } from "@/lib/legal";
 import { requireSession, requireDirection, requireRole, requireOwner, requireFeature, assertTrialQuota, etatQuotaVehicules, assertCanOperateRun, resolveSessionDriver, assertBelongsToOrg, getMasterOrgId } from "@/lib/authz"; // fix P0-05/P0-07 + SA-C1
@@ -2898,6 +2899,29 @@ export async function deleteDriverPenalty(eventId: string) {
 }
 
 /**
+ * Un chauffeur ne peut pas etre en conge et rouler le meme jour. Renvoie
+ * l'avertissement a afficher, ou null. On previent sans interdire : une
+ * tournee peut avoir ete saisie sur le mauvais chauffeur, et c'est alors
+ * l'absence qui dit vrai.
+ */
+async function tourneesPendantAbsence(
+  orgId: string,
+  driverId: string,
+  eventType: string,
+  debut: Date,
+  fin: Date
+): Promise<string | null> {
+  if (!estNonTravaille(eventType)) return null;
+  const finDeJournee = new Date(fin);
+  finDeJournee.setUTCHours(23, 59, 59, 999);
+  const nb = await prisma.dailyRun.count({
+    where: { organization_id: orgId, driver_id: driverId, date: { gte: debut, lte: finDeJournee } },
+  });
+  if (nb === 0) return null;
+  return `Ce chauffeur a déjà ${nb} tournée${nb > 1 ? "s" : ""} sur cette période. Vérifiez les dates, ou enregistrez quand même.`;
+}
+
+/**
  * Server Action: Enregistrer une absence ou un congé pour un chauffeur (RH)
  */
 export async function recordDriverAbsence(formData: FormData) {
@@ -2911,19 +2935,20 @@ export async function recordDriverAbsence(formData: FormData) {
     const event_type = formData.get("event_type") as string;
     const start_date = formData.get("start_date") as string;
     const raw_end_date = formData.get("end_date") as string;
-    const end_date = raw_end_date?.trim() || null;
+    const end_date = raw_end_date?.trim() || "";
     const notes = formData.get("notes") as string;
 
     if (!driver_id || !start_date || !event_type) {
       throw new Error("Veuillez remplir les informations requises.");
     }
 
-    const newStart = new Date(start_date);
-    const newEnd = end_date ? new Date(end_date) : newStart;
+    // Garde-fou : une absence sans date de fin etait comptee chaque jour, sans
+    // fin, dans les couts. Verifie ici, ou le navigateur ne peut pas le contourner.
+    const periodeRefusee = periodeAbsenceRefusee(start_date, end_date);
+    if (periodeRefusee) throw new Error(periodeRefusee);
 
-    if (newEnd < newStart) {
-      throw new Error("La date de fin ne peut pas être antérieure à la date de début.");
-    }
+    const newStart = new Date(start_date);
+    const newEnd = new Date(end_date);
 
     const ownedA = await prisma.driver.findFirst({ where: { id: driver_id, organization_id: orgId }, select: { id: true } });
     if (!ownedA) throw new Error("Chauffeur introuvable dans votre société.");
@@ -2951,13 +2976,18 @@ export async function recordDriverAbsence(formData: FormData) {
       throw new Error("Un événement RH (absence, maladie, congé ou présence manuelle) existe déjà sur cette période pour ce chauffeur.");
     }
 
+    const conflitTournees = await tourneesPendantAbsence(orgId, driver_id, event_type, newStart, newEnd);
+    if (conflitTournees && formData.get("confirmer_tournees") !== "oui") {
+      return { success: false, aConfirmer: true, error: conflitTournees };
+    }
+
     await prisma.hrEvent.create({
       data: {
         organization_id: orgId,
         driver_id: driver_id,
         event_type: event_type,
         start_date: newStart,
-        end_date: end_date ? new Date(end_date) : null,
+        end_date: newEnd,
         notes: notes || null,
         status: 'active'
       }
@@ -3011,7 +3041,7 @@ export async function regularizeUnassignedDriver(formData: FormData) {
         event_type: { in: ["sick_leave", "vacation", "absence", "presence"] },
         status: "active",
         start_date: { lte: dayEnd },
-        OR: [{ end_date: { gte: dayStart } }, { end_date: null }],
+        OR: [{ end_date: { gte: dayStart } }, { end_date: null, start_date: { gte: dayStart } }],
       },
     });
     if (overlap) return { success: false, error: "Un statut existe déjà pour ce chauffeur ce jour-là." };
@@ -3054,19 +3084,20 @@ export async function updateDriverAbsence(formData: FormData) {
     const event_type = formData.get("event_type") as string;
     const start_date = formData.get("start_date") as string;
     const raw_end_date = formData.get("end_date") as string;
-    const end_date = raw_end_date?.trim() || null;
+    const end_date = raw_end_date?.trim() || "";
     const notes = formData.get("notes") as string;
 
     if (!event_id || !driver_id || !start_date || !event_type) {
       throw new Error("Veuillez remplir les informations requises.");
     }
 
-    const newStart = new Date(start_date);
-    const newEnd = end_date ? new Date(end_date) : newStart;
+    // Garde-fou : une absence sans date de fin etait comptee chaque jour, sans
+    // fin, dans les couts. Verifie ici, ou le navigateur ne peut pas le contourner.
+    const periodeRefusee = periodeAbsenceRefusee(start_date, end_date);
+    if (periodeRefusee) throw new Error(periodeRefusee);
 
-    if (newEnd < newStart) {
-      throw new Error("La date de fin ne peut pas être antérieure à la date de début.");
-    }
+    const newStart = new Date(start_date);
+    const newEnd = new Date(end_date);
 
     const overlap = await prisma.hrEvent.findFirst({
       where: {
@@ -3091,12 +3122,17 @@ export async function updateDriverAbsence(formData: FormData) {
       throw new Error("Un autre événement RH existe déjà sur cette période pour ce chauffeur.");
     }
 
+    const conflitTournees = await tourneesPendantAbsence(orgId, driver_id, event_type, newStart, newEnd);
+    if (conflitTournees && formData.get("confirmer_tournees") !== "oui") {
+      return { success: false, aConfirmer: true, error: conflitTournees };
+    }
+
     await prisma.hrEvent.updateMany({
       where: { id: event_id, organization_id: orgId },
       data: {
         event_type,
         start_date: newStart,
-        end_date: end_date ? new Date(end_date) : null,
+        end_date: newEnd,
         notes: notes || null
       }
     });
@@ -3217,7 +3253,7 @@ export async function getDriverFinancialHistory(driverId: string, filterStr?: st
         start_date: { lte: endDate },
         OR: [
           { end_date: { gte: startDate } },
-          { end_date: null }
+          { end_date: null, start_date: { gte: startDate } }
         ],
         status: { in: ['active', 'granted'] }
       },
@@ -3238,7 +3274,8 @@ export async function getDriverFinancialHistory(driverId: string, filterStr?: st
         return;
       }
       const evtStart = evt.start_date < startDate ? startDate : evt.start_date;
-      const evtEnd = evt.end_date ? (evt.end_date > endDate ? endDate : evt.end_date) : endDate;
+      const evtFin = finEffective(evt);
+      const evtEnd = evtFin > endDate ? endDate : evtFin;
       const diffTime = evtEnd.getTime() - evtStart.getTime();
       let days = diffTime >= 0 ? Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1 : 0;
       days = Math.min(days, dateDiffDays);

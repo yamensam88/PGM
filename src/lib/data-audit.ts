@@ -173,6 +173,20 @@ export function auditRuns(runs: AuditRun[]): AuditResult {
     premiereVehiculeDuJour.set(r.id, !vusVehicule.has(cle));
     vusVehicule.add(cle);
   }
+  // Le rang dans la journee ne suffit pas : toutes les tournees d'un jour ont la
+  // meme date, sans heure, et leur ordre ici n'est pas celui de la saisie. Le
+  // forfait peut donc etre porte par la << 2e >>. Constate le 25/12/2026 : les
+  // cinq exemples affiches a l'ecran etaient de fausses alertes, le cout etant
+  // sur l'autre tournee du jour. On regarde donc ce que la JOURNEE porte deja.
+  const coutChauffeurDuJour = new Map<string, number>();
+  const coutVehiculeDuJour = new Map<string, number>();
+  for (const r of completed) {
+    const jour = fmtDate(r.date);
+    const kc = `${r.driver_id ?? "?"}|${jour}`;
+    coutChauffeurDuJour.set(kc, n(coutChauffeurDuJour.get(kc)) + n(r.cost_driver));
+    const kv = `${r.vehicle_id ?? "?"}|${jour}`;
+    coutVehiculeDuJour.set(kv, n(coutVehiculeDuJour.get(kv)) + n(r.cost_vehicle));
+  }
   /** Part fixe du loyer imputable a cette tournee. 0 si elle n'en porte pas. */
   const loyerAttendu = (r: AuditRun): number => {
     const v = r.vehicle;
@@ -181,14 +195,24 @@ export function auditRuns(runs: AuditRun[]): AuditResult {
     if (!isWorkingDay(r.date)) return 0;
     const mensuel = n(v.fixed_monthly_cost) + n(v.insurance_monthly_cost) + n(v.rental_monthly_cost);
     if (mensuel <= 0) return 0;
-    return mensuel / WORKING_DAYS_PER_MONTH;
+    const parJour = mensuel / WORKING_DAYS_PER_MONTH;
+    // Deja porte par une autre tournee du jour. La marge de 10 % absorbe une
+    // petite revision du loyer ; une simple penalite au km ne suffit pas.
+    const dejaPorte = n(coutVehiculeDuJour.get(`${r.vehicle_id ?? "?"}|${fmtDate(r.date)}`));
+    if (dejaPorte >= parJour * 0.9) return 0;
+    return parJour;
   };
 
   const coutAttendu = (r: AuditRun): number => {
     if (!r.driver) return 0;
+    // Un forfait deja porte par une autre tournee du jour n'est pas du deux
+    // fois. Au colis, chaque tournee porte son propre cout : la formule ignore
+    // ce drapeau, et l'anomalie reste signalee.
+    const forfaitPorte = n(coutChauffeurDuJour.get(`${r.driver_id ?? "?"}|${fmtDate(r.date)}`)) > 0;
+    const doitLeForfait = premiereDuJour.get(r.id) === true && !forfaitPorte;
     try {
       return n(
-        driverCostFor(r.driver, n(r.packages_delivered), premiereDuJour.get(r.id) === true, isWorkingDay(r.date))
+        driverCostFor(r.driver, n(r.packages_delivered), doitLeForfait, isWorkingDay(r.date))
       );
     } catch {
       return 0;
@@ -236,7 +260,7 @@ export function auditRuns(runs: AuditRun[]): AuditResult {
       hit: (r) =>
         n(r.revenue_calculated) > 0 &&
         n(r.cost_vehicle) <= 0 &&
-        n(r.km_total) <= SUSPICIOUS_KM_PER_DAY &&
+        n(r.km_total) <= MAX_KM_PER_DAY &&
         loyerAttendu(r) > 0,
       weigh: (r) => loyerAttendu(r),
       describe: (r) =>
@@ -249,7 +273,7 @@ export function auditRuns(runs: AuditRun[]): AuditResult {
       fix: "Reprendre la valeur sur le carnet de bord. La médiane du même véhicule sur le mois donne l'ordre de grandeur, elle ne remplace pas le relevé.",
       severity: "fausse",
       amountLabel: "de coût véhicule gonflé",
-      hit: (r) => n(r.km_total) > SUSPICIOUS_KM_PER_DAY,
+      hit: (r) => n(r.km_total) > MAX_KM_PER_DAY,
       weigh: (r) => n(r.cost_vehicle),
       describe: (r) =>
         `${n(r.km_total).toLocaleString("fr-FR")} km sur la tournée, ${n(r.cost_vehicle).toFixed(2)} € de véhicule`,

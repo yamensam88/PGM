@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ControlesSaisie } from "@/components/forms/ControlesSaisie";
+import { estNonTravaille } from "@/lib/absence";
 
 type BaseDoc = { id: string; [key: string]: any };
 
@@ -29,6 +30,7 @@ export function CreateRunForm({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [selectedDriver, setSelectedDriver] = useState<string>("");
   // Le kilometrage est suivi en etat, uniquement pour pouvoir le controler
   // pendant la frappe. C'est toujours le FormData qui est envoye.
   const [kmStart, setKmStart] = useState<string>("");
@@ -43,6 +45,20 @@ export function CreateRunForm({
     packages_relay: 0,
     packages_advised_relay: 0
   }]);
+
+  /** Absence declaree du chauffeur a la date choisie, s'il y en a une. */
+  const absenceDuJour = (d: BaseDoc): any => {
+    const [y, m, day] = selectedDate.split('-');
+    const dt = new Date(Number(y), Number(m) - 1, Number(day), 12, 0, 0, 0);
+    return (d.hr_events || []).find((e: any) => {
+      if (!estNonTravaille(e.event_type)) return false;
+      const s = new Date(e.start_date); s.setHours(0, 0, 0, 0);
+      const end = new Date(e.end_date || e.start_date); end.setHours(23, 59, 59, 999);
+      return dt >= s && dt <= end;
+    });
+  };
+  const chauffeurChoisi = drivers.find((d) => d.id === selectedDriver);
+  const absenceChoisie = chauffeurChoisi ? absenceDuJour(chauffeurChoisi) : null;
 
   const addClient = () => {
     setClientsData([...clientsData, {
@@ -121,25 +137,22 @@ export function CreateRunForm({
         {/* Ligne 2 : Actifs */}
         <div className="space-y-2">
           <Label htmlFor="driver_id">Chauffeur Assigné</Label>
-          <select id="driver_id" name="driver_id" required className="flex h-10 w-full items-center justify-between rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-200 dark:bg-[#f8f9fc] dark:text-zinc-50 dark:focus:ring-zinc-300">
+          <select id="driver_id" name="driver_id" required value={selectedDriver} onChange={(e) => setSelectedDriver(e.target.value)} className="flex h-10 w-full items-center justify-between rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-200 dark:bg-[#f8f9fc] dark:text-zinc-50 dark:focus:ring-zinc-300">
              <option value="">Assigner un chauffeur</option>
              {drivers.map(d => {
-                const [y, m, day] = selectedDate.split('-');
-                const dt = new Date(Number(y), Number(m)-1, Number(day), 12, 0, 0, 0);
-
-                const isOnLeave = (d.hr_events || []).find((e: any) => {
-                   const s = new Date(e.start_date); s.setHours(0,0,0,0);
-                   const end = e.end_date ? new Date(e.end_date) : new Date(e.start_date); 
-                   end.setHours(23,59,59,999);
-                   return dt >= s && dt <= end;
-                });
-                
+                const isOnLeave = absenceDuJour(d);
                 if (isOnLeave) {
                    return <option key={d.id} value={d.id}>⚠️ {d.first_name} {d.last_name} (En {isOnLeave.event_type === 'vacation' ? 'Congés' : isOnLeave.event_type === 'sick_leave' ? 'Arrêt' : 'Absence'})</option>;
                 }
                 return <option key={d.id} value={d.id}>{d.first_name} {d.last_name}</option>;
              })}
           </select>
+          {absenceChoisie && (
+            <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[12px] leading-relaxed text-amber-900">
+              <span className="font-semibold">À vérifier : </span>
+              ce chauffeur est déclaré {absenceChoisie.event_type === "vacation" ? "en congés" : absenceChoisie.event_type === "sick_leave" ? "en arrêt maladie" : "absent"} ce jour-là. Corrigez la date, le chauffeur ou son absence avant d&apos;enregistrer.
+            </p>
+          )}
         </div>
         <div className="space-y-2">
           <Label htmlFor="vehicle_id">Véhicule Assigné</Label>

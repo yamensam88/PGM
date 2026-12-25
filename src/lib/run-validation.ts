@@ -34,13 +34,15 @@ export interface RunAnomaly {
 /**
  * Kilometrage journalier au-dela duquel une saisie est jugee impossible.
  * Un vehicule de livraison du dernier kilometre depasse rarement 300 km par jour ;
- * 1 500 km laisse une marge tres large tout en arretant les fautes de frappe
- * (un compteur saisi en entier au lieu de la difference, typiquement).
+ * Seuil fixe par l'exploitation le 25/12/2026 : aucune tournee reelle n'atteint
+ * 500 km. Il etait a 1 500 km auparavant, ce qui laissait entrer des compteurs mal
+ * recopies. Depuis que le carburant est reparti au kilometre, chaque kilometre
+ * faux devient de l'argent faux.
  */
-export const MAX_KM_PER_DAY = 1500;
+export const MAX_KM_PER_DAY = 500;
 
 /** Au-dela, on avertit sans bloquer. */
-export const SUSPICIOUS_KM_PER_DAY = 600;
+export const SUSPICIOUS_KM_PER_DAY = 400;
 
 export interface RunEntry {
   km_start?: number | null;

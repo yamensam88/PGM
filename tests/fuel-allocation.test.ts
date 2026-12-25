@@ -71,8 +71,8 @@ const plat = (s: string) => s.replace(/\s/g, " ");
     `un kilometrage aberrant (> ${MAX_KM_PER_RUN}) est refuse`,
     allocateFuelCost(15129, r) === null
   );
-  check("600 km exactement reste accepte", allocateFuelCost(600, r) !== null);
-  check("601 km est refuse", allocateFuelCost(601, r) === null);
+  check("500 km exactement reste accepte", allocateFuelCost(500, r) !== null);
+  check("501 km est refuse", allocateFuelCost(501, r) === null);
 }
 
 /* --- L'ecart : du bruit a la question ------------------------------------ */

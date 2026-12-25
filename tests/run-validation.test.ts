@@ -53,9 +53,13 @@ const normale = validateRunEntry({
 });
 check("une journee normale ne declenche rien", normale.length === 0, JSON.stringify(normale));
 
-const longue = validateRunEntry({ km_start: 0, km_end: 800 });
-check("800 km avertit sans bloquer",
+const longue = validateRunEntry({ km_start: 0, km_end: 450 });
+check("450 km avertit sans bloquer",
   longue.some((a) => a.severity === "avertissement") && longue.every((a) => a.severity !== "bloquant"));
+
+check("501 km est refuse", blockingMessage({ km_start: 0, km_end: 501 }) !== null);
+check("622 km est refuse : c'etait une erreur de compteur", blockingMessage({ km_start: 0, km_end: 622 }) !== null);
+check("400 km ne declenche rien", validateRunEntry({ km_start: 0, km_end: 400 }).length === 0);
 
 // --- Bornes ---------------------------------------------------------------
 check("exactement le plafond passe", validateRunEntry({ km_start: 0, km_end: MAX_KM_PER_DAY }).every((a) => a.severity !== "bloquant"));

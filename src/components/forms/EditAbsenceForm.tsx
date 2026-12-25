@@ -16,6 +16,10 @@ interface EditAbsenceFormProps {
 export function EditAbsenceForm({ event, drivers, onSuccess }: EditAbsenceFormProps) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // Le serveur a trouve des tournees sur la periode : on previent, et le
+  // bouton d'envoi devient une confirmation explicite.
+  const [aConfirmer, setAConfirmer] = useState(false);
+  const [debut, setDebut] = useState<string>(() => new Date(event.start_date).toISOString().split('T')[0]);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -23,6 +27,7 @@ export function EditAbsenceForm({ event, drivers, onSuccess }: EditAbsenceFormPr
     if (isPending) return;
 
     const formData = new FormData(e.currentTarget);
+    if (aConfirmer) formData.set("confirmer_tournees", "oui");
 
     startTransition(async () => {
       try {
@@ -30,6 +35,7 @@ export function EditAbsenceForm({ event, drivers, onSuccess }: EditAbsenceFormPr
         if (result.success) {
           if (onSuccess) onSuccess();
         } else {
+          setAConfirmer(Boolean((result as any).aConfirmer));
           setError((result as any).error || "Erreur lors de la modification.");
         }
       } catch (err: any) {
@@ -56,11 +62,10 @@ export function EditAbsenceForm({ event, drivers, onSuccess }: EditAbsenceFormPr
     });
   };
 
-  const startDateISO = new Date(event.start_date).toISOString().split('T')[0];
   const endDateISO = event.end_date ? new Date(event.end_date).toISOString().split('T')[0] : "";
 
   return (
-    <form onSubmit={handleSubmit} className="grid gap-5 py-4">
+    <form onSubmit={handleSubmit} onChange={() => { if (aConfirmer) { setAConfirmer(false); setError(null); } }} className="grid gap-5 py-4">
       <input type="hidden" name="event_id" value={event.id} />
       
       <input type="hidden" name="driver_id" value={event.driver_id} />
@@ -99,12 +104,12 @@ export function EditAbsenceForm({ event, drivers, onSuccess }: EditAbsenceFormPr
 
       <div className="grid grid-cols-4 items-center gap-4">
         <Label htmlFor="start_date" className="text-right font-medium text-slate-600 text-[13px]">Du <span className="text-red-500">*</span></Label>
-        <Input id="start_date" name="start_date" type="date" required defaultValue={startDateISO} className="col-span-3 bg-white border-slate-200 text-slate-700 focus-visible:ring-zinc-600 [color-scheme:dark]" />
+        <Input id="start_date" name="start_date" type="date" required value={debut} onChange={(e) => setDebut(e.target.value)} className="col-span-3 bg-white border-slate-200 text-slate-700 focus-visible:ring-zinc-600 [color-scheme:dark]" />
       </div>
 
       <div className="grid grid-cols-4 items-center gap-4">
-        <Label htmlFor="end_date" className="text-right font-medium text-slate-600 text-[13px]">Au</Label>
-        <Input id="end_date" name="end_date" type="date" defaultValue={endDateISO} className="col-span-3 bg-white border-slate-200 text-slate-700 focus-visible:ring-zinc-600 [color-scheme:dark]" />
+        <Label htmlFor="end_date" className="text-right font-medium text-slate-600 text-[13px]">Au <span className="text-red-500">*</span></Label>
+        <Input id="end_date" name="end_date" type="date" required min={debut} defaultValue={endDateISO} className="col-span-3 bg-white border-slate-200 text-slate-700 focus-visible:ring-zinc-600 [color-scheme:dark]" />
       </div>
 
       <div className="grid grid-cols-4 items-start gap-4">
@@ -145,7 +150,7 @@ export function EditAbsenceForm({ event, drivers, onSuccess }: EditAbsenceFormPr
             Fermer
           </Button>
           <Button type="submit" disabled={isPending} className="bg-indigo-600 text-white hover:bg-indigo-700 shadow-md shadow-indigo-500/20">
-            {isPending ? "Modification..." : "Modifier l'événement"}
+            {isPending ? "Modification..." : aConfirmer ? "Enregistrer quand même" : "Modifier l'événement"}
           </Button>
         </div>
       </div>

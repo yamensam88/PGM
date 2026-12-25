@@ -1,3 +1,4 @@
+import { finEffective } from "@/lib/absence";
 import prisma from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -118,7 +119,7 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
       start_date: { lte: endDate },
       OR: [
         { end_date: { gte: startDate } },
-        { end_date: null }
+        { end_date: null, start_date: { gte: startDate } }
       ],
       status: 'active'
     },
@@ -285,7 +286,8 @@ export async function DispatchDashboard(props: { searchParams: Promise<{ filter?
 
   hrEvents.forEach(evt => {
     const evtStart = evt.start_date < startDate ? startDate : evt.start_date;
-    const evtEnd = evt.end_date ? (evt.end_date > endDate ? endDate : evt.end_date) : endDate;
+    const evtFin = finEffective(evt);
+    const evtEnd = evtFin > endDate ? endDate : evtFin;
     let days = countWorkingDays(evtStart, evtEnd);
     
     // CAP OVERLAP: A driver cannot be absent more days than the dashboard filter's total span

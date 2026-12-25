@@ -1,3 +1,4 @@
+import { MAX_KM_PER_DAY } from "./run-validation";
 import { measureFuel, MIN_FILL_UPS, MIN_KM, type FuelMeasurement } from "./fuel-measured";
 
 /**
@@ -39,7 +40,7 @@ import { measureFuel, MIN_FILL_UPS, MIN_KM, type FuelMeasurement } from "./fuel-
  */
 
 /** Au-dela, le kilometrage d'une journee n'est pas croyable et fausserait la norme. */
-export const MAX_KM_PER_RUN = 600;
+export const MAX_KM_PER_RUN = MAX_KM_PER_DAY;
 
 /** En deca, on ne dit rien d'un ecart : le bruit domine. */
 export const NOISE_THRESHOLD = 0.1;

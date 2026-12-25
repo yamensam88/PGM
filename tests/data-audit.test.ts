@@ -59,7 +59,7 @@ const find = (runs: AuditRun[], id: string) => auditRuns(runs).findings.find((f)
 
 // --- Cout chauffeur nul : 367 cas reels, 33 535 EUR -----------------------
 {
-  const f = find([base({ cost_driver: 0, revenue_calculated: 500 }), base()], "cout-chauffeur-nul")!;
+  const f = find([base({ cost_driver: 0, revenue_calculated: 500 }), base({ driver_id: "drv-2" })], "cout-chauffeur-nul")!;
   check("un CA sans cout chauffeur est detecte", f !== undefined && f.count === 1);
   check("le montant en jeu est le cout chauffeur manquant", f.amount === 150, String(f.amount));
   check("c'est classe comme faussant les chiffres", f.severity === "fausse");
@@ -443,10 +443,10 @@ const famille = (r: ReturnType<typeof auditRuns>, id: string) => r.findings.find
 }
 
 {
-  const r = auditRuns([tournee({ id: "a", km_total: 600 })]);
-  check("600 km exactement reste acceptable", !famille(r, "km-total-aberrant"));
-  const r2 = auditRuns([tournee({ id: "b", km_total: 601 })]);
-  check("601 km bascule en aberrant", !!famille(r2, "km-total-aberrant"));
+  const r = auditRuns([tournee({ id: "a", km_total: 500 })]);
+  check("500 km exactement reste acceptable", !famille(r, "km-total-aberrant"));
+  const r2 = auditRuns([tournee({ id: "b", km_total: 501 })]);
+  check("501 km bascule en aberrant", !!famille(r2, "km-total-aberrant"));
 }
 
 {
@@ -456,6 +456,33 @@ const famille = (r: ReturnType<typeof auditRuns>, id: string) => r.findings.find
     tournee({ id: "b", vehicle_id: "v2" }),
   ]);
   check("deux vehicules distincts sont accuses chacun", famille(r, "cout-vehicule-nul")!.count === 2);
+}
+
+/* --------------------------------------------------------------------------
+ * Le cout du jour peut etre porte par l'autre tournee. Fausses alertes
+ * constatees le 25/12/2026 : l'ordre des tournees d'un meme jour est arbitraire.
+ * ----------------------------------------------------------------------- */
+{
+  const jour = "2026-12-18T00:00:00.000Z";
+  const zero = base({ id: "z", date: jour, cost_driver: 0, margin_net: 340 });
+  const paye = base({ id: "p", date: jour });
+  check("le forfait porte par la 2e tournee n'accuse pas la 1re",
+    !famille(auditRuns([zero, paye]), "cout-chauffeur-nul"));
+  check("ni dans l'autre ordre", !famille(auditRuns([paye, zero]), "cout-chauffeur-nul"));
+  const aucun = famille(auditRuns([zero, { ...zero, id: "z2" }]), "cout-chauffeur-nul");
+  check("deux tournees sans aucun forfait : une seule alerte, pour un forfait",
+    aucun?.count === 1 && aucun?.amount === 150, JSON.stringify(aucun));
+  check("le forfait de la veille ne couvre pas le jour",
+    !!famille(auditRuns([zero, base({ id: "v", date: "2026-12-17T00:00:00.000Z" })]), "cout-chauffeur-nul"));
+
+  const colis = { pay_mode: "per_package", worker_type: "independant", daily_base_cost: 0, cost_per_package: 1 };
+  check("au colis, chaque tournee doit porter son cout",
+    famille(auditRuns([{ ...zero, driver: colis }, { ...paye, driver: colis }]), "cout-chauffeur-nul")?.count === 1);
+
+  check("le loyer porte par la 2e tournee n'accuse pas la 1re",
+    !famille(auditRuns([tournee({ id: "a" }), tournee({ id: "b", cost_vehicle: 39.48 })]), "cout-vehicule-nul"));
+  check("une simple penalite au km ne vaut pas le loyer",
+    !!famille(auditRuns([tournee({ id: "a" }), tournee({ id: "b", cost_vehicle: 4 })]), "cout-vehicule-nul"));
 }
 
 console.log("");
