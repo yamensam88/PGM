@@ -20,8 +20,9 @@
  * differents porteraient la meme reference.
  *
  * 24/12/2026 : duree de l'essai ramenee de sept a cinq jours (article 2).
+ * 25/12/2026 : adresse de contact remplacee par contact@pgm.supply (article 15).
  */
-export const LEGAL_LAST_UPDATED = "2026-12-24";
+export const LEGAL_LAST_UPDATED = "2026-12-25";
 
 export const EDITEUR = {
   /** Denomination sociale au RNE. Enseigne commerciale : ADVICE. SIRET du siege : 912 471 752 00051. */
@@ -34,7 +35,7 @@ export const EDITEUR = {
   tvaIntracom: "FR93 912 471 752",
   adresse: "6 chemin de la Godelle, 88390 Uxegney, France",
   directeurPublication: "Sami Radhouani",
-  email: "ngba.advice@gmail.com",
+  email: "contact@pgm.supply",
   telephone: "",
 } as const;
 
@@ -104,4 +105,4 @@ export const SOUS_TRAITANTS: SousTraitant[] = [
 ];
 
 /** Adresse de contact pour l'exercice des droits RGPD. */
-export const CONTACT_DONNEES = "ngba.advice@gmail.com";
+export const CONTACT_DONNEES = "contact@pgm.supply";

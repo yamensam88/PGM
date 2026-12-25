@@ -12,7 +12,7 @@ Le détail technique de l'application est dans `README.md`.
 
 `src/lib/legal.ts` ne contient plus aucun `TODO`. Les valeurs renseignées
 (NGBA, 6 chemin de la Godelle, 88390 Uxegney, SIRET 912471752,
-TVA FR93912471752, contact `ngba.advice@gmail.com`) alimentent
+TVA FR93912471752, contact `contact@pgm.supply`) alimentent
 `/mentions-legales`, `/cgv`, `/confidentialite` et `/sous-traitance`.
 
 L'adresse `contact@pgm.fr`, codée en dur à deux endroits et pointant sur un domaine
