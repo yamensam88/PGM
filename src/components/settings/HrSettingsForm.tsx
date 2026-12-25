@@ -124,6 +124,17 @@ export function HrSettingsForm({ settings }: { settings: HrSettings }) {
             </select>
           </div>
         </Row>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Jours habituellement travaillés</legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {[["Lundi", 1], ["Mardi", 2], ["Mercredi", 3], ["Jeudi", 4], ["Vendredi", 5], ["Samedi", 6], ["Dimanche", 0]].map(([label, j]) => (
+              <Check key={j} name={`leaveDay${j}`} defaultChecked={settings.leaveWorkingDays.includes(Number(j))} label={String(label)} />
+            ))}
+          </div>
+          <p className="text-[11px] text-slate-400">
+            En jours ouvrés, seuls ces jours consomment un congé. En jours ouvrables, on compte toujours du lundi au samedi. Les jours fériés ne sont jamais décomptés.
+          </p>
+        </fieldset>
         <Row>
           <div className="space-y-2">
             <Label htmlFor="leaveAnnualCap">Plafond annuel (jours)</Label>

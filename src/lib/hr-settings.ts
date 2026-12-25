@@ -34,6 +34,12 @@ export type HrSettings = {
   /** Acquisition mensuelle, en jours ouvres (2,08) ou ouvrables (2,5). */
   leaveAccrualPerMonth: number;
   leaveUnit: "ouvres" | "ouvrables";
+  /**
+   * Jours habituellement travailles (0 = dimanche, 6 = samedi), pour savoir quels
+   * jours d'une absence consomment un conge en jours ouvres. Tout le monde ne
+   * travaille pas du lundi au vendredi : en livraison, mardi-samedi est courant.
+   */
+  leaveWorkingDays: number[];
   /** Plafond annuel d'acquisition. */
   leaveAnnualCap: number;
   /** Les conges de la periode N-1 non pris sont-ils reportables ? */
@@ -72,6 +78,7 @@ export const DEFAULT_HR_SETTINGS: HrSettings = {
   leavePeriodStartDay: 1,
   leaveAccrualPerMonth: 2.08,
   leaveUnit: "ouvres",
+  leaveWorkingDays: [1, 2, 3, 4, 5],
   leaveAnnualCap: 25,
   leaveCarryOverAllowed: true,
   leaveCarryOverCap: 25,

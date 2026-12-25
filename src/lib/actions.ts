@@ -4404,6 +4404,11 @@ export async function updateHrSettings(formData: FormData) {
       );
     }
 
+    const leaveWorkingDays = [0, 1, 2, 3, 4, 5, 6].filter((j) => bool(`leaveDay${j}`));
+    if (leaveWorkingDays.length === 0) {
+      throw new Error("Cochez au moins un jour travaillé : sans lui, aucun congé ne serait décompté.");
+    }
+
     const hr = {
       monthlyReferenceHours: num("monthlyReferenceHours", 1, 400, 151.67),
       dailyReferenceHours: num("dailyReferenceHours", 1, 24, 7),
@@ -4414,6 +4419,7 @@ export async function updateHrSettings(formData: FormData) {
       leavePeriodStartDay: num("leavePeriodStartDay", 1, 28, 1),
       leaveAccrualPerMonth: num("leaveAccrualPerMonth", 0, 5, 2.08),
       leaveUnit: str("leaveUnit") === "ouvrables" ? "ouvrables" : "ouvres",
+      leaveWorkingDays,
       leaveAnnualCap: num("leaveAnnualCap", 0, 60, 25),
       leaveCarryOverAllowed: bool("leaveCarryOverAllowed"),
       leaveCarryOverCap: num("leaveCarryOverCap", 0, 60, 25),

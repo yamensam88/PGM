@@ -24,6 +24,7 @@
 import type { HrSettings } from "@/lib/hr-settings";
 import { DEFAULT_HR_SETTINGS } from "@/lib/hr-settings";
 import { accruesPaidLeave } from "@/lib/worker";
+import { getFrenchHolidays } from "@/lib/calendar";
 
 export type LeaveBreakdown = {
   /** Solde utilisable aujourd'hui, arrondi a la demi-journee. */
@@ -89,20 +90,43 @@ function toDate(v: any): Date | null {
   return isNaN(d.getTime()) ? null : d;
 }
 
-/** Nombre de jours pris (bornes incluses) entre deux dates, borne a une fenetre. */
-function daysTaken(events: any[], from: Date, to: Date): number {
-  return events
-    .filter((e) => e.event_type === "vacation")
-    .reduce((sum, e) => {
-      const s = toDate(e.start_date);
-      if (!s) return sum;
-      const en = toDate(e.end_date) || s;
-      const clampedStart = s < from ? from : s;
-      const clampedEnd = en > to ? to : en;
-      if (clampedEnd < clampedStart) return sum;
-      const d = Math.floor((clampedEnd.getTime() - clampedStart.getTime()) / 86400000) + 1;
-      return sum + Math.max(0, d);
-    }, 0);
+/**
+ * Jours de la semaine qui consomment un conge (0 = dimanche).
+ * En jours ouvrables, la loi compte du lundi au samedi quel que soit le planning.
+ * En jours ouvres, ce sont les jours habituellement travailles dans l'entreprise.
+ */
+export function joursDecomptes(s: HrSettings): number[] {
+  if (s.leaveUnit === "ouvrables") return [1, 2, 3, 4, 5, 6];
+  return s.leaveWorkingDays?.length ? s.leaveWorkingDays : [1, 2, 3, 4, 5];
+}
+
+/**
+ * Nombre de jours de conges pris entre deux dates (bornes incluses).
+ *
+ * L'ancien calcul comptait tous les jours du calendrier, dimanches et jours de
+ * repos compris, alors que l'acquisition se fait en jours ouvres : un droit gagne
+ * sur 5 jours par semaine etait consomme sur 7. Un meme jour couvert par deux
+ * lignes n'est compte qu'une fois.
+ */
+function daysTaken(events: any[], from: Date, to: Date, settings: HrSettings): number {
+  const semaine = new Set(joursDecomptes(settings));
+  const pris = new Set<string>();
+  for (const e of events) {
+    if (e.event_type !== "vacation") continue;
+    const s = toDate(e.start_date);
+    if (!s) continue;
+    const en = toDate(e.end_date) || s;
+    const fin = en > to ? to : en;
+    const jour = new Date(s < from ? from : s);
+    jour.setUTCHours(0, 0, 0, 0);
+    for (; jour <= fin; jour.setUTCDate(jour.getUTCDate() + 1)) {
+      const iso = jour.toISOString().slice(0, 10);
+      if (!semaine.has(jour.getUTCDay())) continue;
+      if (getFrenchHolidays(jour.getUTCFullYear()).has(iso)) continue;
+      pris.add(iso);
+    }
+  }
+  return pris.size;
 }
 
 /** Mois entiers ecoules entre deux dates (acquisition mensuelle). */
@@ -167,7 +191,7 @@ export function computeLeaveBalance(
     lost = previousBalance;
   }
 
-  const taken = daysTaken(events, periodStart, periodEnd);
+  const taken = daysTaken(events, periodStart, periodEnd, settings);
   const balance = Math.max(0, roundHalfDay(accruedCurrent + carriedOver - taken));
 
   return {

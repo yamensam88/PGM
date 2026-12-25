@@ -148,6 +148,22 @@ const indep = { worker_type: "independant", hire_date: "2024-01-01", paid_leave_
 const b4 = computeLeaveBalance(indep, s, on);
 check("Un indépendant a un solde de congés nul", b4.balance === 0 && !!b4.note);
 
+// Jours reellement travailles : mardi-samedi, le lundi en heures supplementaires.
+const pris = (settings: HrSettings, ...periodes: [string, string | null][]) =>
+  computeLeaveBalance({
+    worker_type: "salarie", hire_date: "2024-01-01", paid_leave_balance: 0,
+    hr_events: periodes.map(([start_date, end_date]) => ({ event_type: "vacation", start_date, end_date })),
+  }, settings, on).taken;
+const marSam: HrSettings = { ...s, leaveWorkingDays: [2, 3, 4, 5, 6] };
+const ouvrables: HrSettings = { ...s, leaveUnit: "ouvrables" };
+check("Mardi-samedi : une semaine entière vaut 5 jours", pris(marSam, ["2026-08-24", "2026-08-30"]) === 5);
+check("Mardi-samedi : un lundi ne consomme rien", pris(marSam, ["2026-09-07", "2026-09-07"]) === 0);
+check("Mardi-samedi : un samedi consomme un jour", pris(marSam, ["2026-09-05", "2026-09-05"]) === 1);
+check("Lundi-vendredi par défaut : le samedi ne consomme rien", pris(s, ["2026-09-05", "2026-09-05"]) === 0);
+check("Ouvrables : une semaine vaut 6 jours", pris(ouvrables, ["2026-08-24", "2026-08-30"]) === 6);
+check("Un jour férié n'est pas décompté", pris(s, ["2026-07-13", "2026-07-17"]) === 4);
+check("Deux lignes sur le même jour ne comptent qu'une fois", pris(s, ["2026-09-08", "2026-09-09"], ["2026-09-09", null]) === 2);
+
 // Le solde ne doit pas dependre des dates affichees (corrige le 25/12/2026).
 const filtre = leaveEventsFilter(s, on);
 check("Les congés chargés couvrent toute la période de référence",
