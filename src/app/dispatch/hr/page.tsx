@@ -13,8 +13,7 @@ import { Users, UserCheck, UserX, Receipt, CalendarClock, BriefcaseMedical, Plus
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { CreateEmployeeForm } from "@/components/forms/CreateEmployeeForm";
-import { EditAbsenceForm } from "@/components/forms/EditAbsenceForm";
-import { EditPenaltyForm } from "@/components/forms/EditPenaltyForm";
+import { EditEventDialog } from "@/components/hr/EditEventDialog";
 import { CreateAbsenceDialog, CreatePenaltyDialog } from "@/components/hr/HrActionDialogs";
 import { HrDocumentManager } from "@/components/hr/HrDocumentManager";
 import { DateRangePicker } from "@/components/dashboard/DateRangePicker";
@@ -32,7 +31,7 @@ import { HeadcountCard } from "@/components/dashboard/HeadcountCard";
 import { resolvePeriod, parisToday } from "@/lib/period";
 import { hrSettingsFor } from "@/lib/hr-settings";
 import { contractLabel, isSalarie as isSalarieWorker } from "@/lib/worker";
-import { computeLeaveBalance } from "@/lib/leave";
+import { computeLeaveBalance, leaveEventsFilter } from "@/lib/leave";
 import { computeAbsenceDeduction, evaluateAttendanceBonus } from "@/lib/payroll";
 import { EmployeeCalendarDialog } from "@/components/hr/EmployeeCalendarDialog";
 
@@ -127,7 +126,14 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
   // Conges payes : source de verite UNIQUE (lib/leave), avec periode de reference,
   // plafond annuel, regle de report et arrondi a la demi-journee. Cet ecran recalculait
   // auparavant son propre solde, sans aucune de ces regles — d'ou des soldes a 50 jours.
-  const calculateDynamicLeaveBalance = (d: any) => computeLeaveBalance(d, hrSettings).balance;
+  // Les conges viennent de toute la periode de reference, pas de d.hr_events, qui
+  // ne contient que la periode affichee : sinon le solde change avec la vue.
+  const congesDeLaPeriode = await prisma.hrEvent.findMany({
+    where: { organization_id: orgId, ...leaveEventsFilter(hrSettings) },
+    select: { driver_id: true, event_type: true, start_date: true, end_date: true },
+  });
+  const calculateDynamicLeaveBalance = (d: any) =>
+    computeLeaveBalance({ ...d, hr_events: congesDeLaPeriode.filter((e) => e.driver_id === d.id) }, hrSettings).balance;
 
   // Calculate high-level KPIs
   const totalDrivers = drivers.length;
@@ -644,20 +650,7 @@ export default async function HumanResourcesPage(props: { searchParams: Promise<
                                 </td>
                                 <td className="px-6 py-4 flex justify-end">
                                   {['sick_leave', 'vacation', 'absence', 'sanction'].includes(event.event_type) && (
-                                    <Dialog>
-                                      <DialogTrigger render={<button className={`text-slate-400 hover:text-${event.event_type === 'sanction' ? 'red' : 'blue'}-500 text-[11px] font-semibold underline decoration-transparent hover:decoration-${event.event_type === 'sanction' ? 'red' : 'blue'}-500/30 underline-offset-2 transition-all`} />}>Modifier</DialogTrigger>
-                                      <DialogContent className="sm:max-w-[500px] bg-white border-slate-200 text-slate-800">
-                                        <DialogHeader>
-                                          <DialogTitle className={event.event_type === 'sanction' ? "text-red-500" : "text-indigo-500"}>Modifier {event.event_type === 'sanction' ? 'la pénalité' : "l'événement"}</DialogTitle>
-                                          <DialogDescription className="text-slate-500">Mettez à jour les informations enregistrées.</DialogDescription>
-                                        </DialogHeader>
-                                        {event.event_type === 'sanction' ? (
-                                          <EditPenaltyForm event={event} drivers={drivers} />
-                                        ) : (
-                                          <EditAbsenceForm event={event} drivers={drivers} />
-                                        )}
-                                      </DialogContent>
-                                    </Dialog>
+                                    <EditEventDialog event={event} drivers={drivers} />
                                   )}
                                 </td>
                              </tr>

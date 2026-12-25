@@ -60,6 +60,24 @@ export function leavePeriodEnd(start: Date): Date {
   return end;
 }
 
+/**
+ * Filtre Prisma des conges a charger pour calculer un solde : ceux de TOUTE la
+ * periode de reference, jamais ceux de la periode affichee a l'ecran.
+ *
+ * Constate le 25/12/2026 : la page RH passait au calcul les evenements filtres
+ * par le selecteur de dates. En vue << Aujourd'hui >>, un conge pris la semaine
+ * d'avant n'etait pas deduit, et le solde changeait quand on changeait de vue.
+ */
+export function leaveEventsFilter(s: HrSettings, on: Date = new Date()) {
+  const debut = leavePeriodStart(on, s);
+  const fin = leavePeriodEnd(debut);
+  return {
+    event_type: "vacation",
+    start_date: { lte: fin },
+    OR: [{ end_date: { gte: debut } }, { end_date: null, start_date: { gte: debut } }],
+  };
+}
+
 /** Arrondi a la demi-journee : un droit a conges ne se compte pas en centiemes. */
 export function roundHalfDay(n: number): number {
   return Math.round(n * 2) / 2;

@@ -11,9 +11,11 @@ interface EditAbsenceFormProps {
   event: any;
   drivers: { id: string; first_name: string; last_name: string }[];
   onSuccess?: () => void;
+  /** Appele seulement apres un enregistrement ou une annulation reussis. */
+  onSaved?: () => void;
 }
 
-export function EditAbsenceForm({ event, drivers, onSuccess }: EditAbsenceFormProps) {
+export function EditAbsenceForm({ event, drivers, onSuccess, onSaved }: EditAbsenceFormProps) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   // Le serveur a trouve des tournees sur la periode : on previent, et le
@@ -33,6 +35,7 @@ export function EditAbsenceForm({ event, drivers, onSuccess }: EditAbsenceFormPr
       try {
         const result = await updateDriverAbsence(formData);
         if (result.success) {
+          if (onSaved) onSaved();
           if (onSuccess) onSuccess();
         } else {
           setAConfirmer(Boolean((result as any).aConfirmer));
@@ -52,6 +55,7 @@ export function EditAbsenceForm({ event, drivers, onSuccess }: EditAbsenceFormPr
       try {
         const result = await deleteDriverAbsence(event.id);
         if (result.success) {
+          if (onSaved) onSaved();
           if (onSuccess) onSuccess();
         } else {
           setError((result as any).error || "Erreur lors de la suppression.");

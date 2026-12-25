@@ -10,9 +10,11 @@ import { Textarea } from "@/components/ui/textarea";
 interface CreateAbsenceFormProps {
   drivers: { id: string; first_name: string; last_name: string }[];
   onSuccess?: () => void;
+  /** Appele seulement apres un enregistrement reussi. */
+  onSaved?: () => void;
 }
 
-export function CreateAbsenceForm({ drivers, onSuccess }: CreateAbsenceFormProps) {
+export function CreateAbsenceForm({ drivers, onSuccess, onSaved }: CreateAbsenceFormProps) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   // Le serveur a trouve des tournees sur la periode : on previent, et le
@@ -32,6 +34,7 @@ export function CreateAbsenceForm({ drivers, onSuccess }: CreateAbsenceFormProps
       try {
         const result = await recordDriverAbsence(formData);
         if (result.success) {
+          if (onSaved) onSaved();
           if (onSuccess) onSuccess();
         } else {
           setAConfirmer(Boolean((result as any).aConfirmer));

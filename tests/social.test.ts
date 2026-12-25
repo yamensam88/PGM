@@ -5,7 +5,8 @@
  */
 import { normalizeWorker, contractLabel, isIndependant, accruesPaidLeave, costCategoryOf, contractOptionsFor } from "../src/lib/worker";
 import { computeAbsenceDeduction, evaluateAttendanceBonus, workingDaysInMonth } from "../src/lib/payroll";
-import { computeLeaveBalance, leavePeriodStart, roundHalfDay } from "../src/lib/leave";
+import { readFileSync } from "node:fs";
+import { computeLeaveBalance, leaveEventsFilter, leavePeriodStart, roundHalfDay } from "../src/lib/leave";
 import { DEFAULT_HR_SETTINGS, type HrSettings } from "../src/lib/hr-settings";
 
 let passed = 0;
@@ -146,6 +147,19 @@ check("Congés pris décomptés, bornes incluses (5 jours)", b3.taken === 5, Str
 const indep = { worker_type: "independant", hire_date: "2024-01-01", paid_leave_balance: 30, hr_events: [] };
 const b4 = computeLeaveBalance(indep, s, on);
 check("Un indépendant a un solde de congés nul", b4.balance === 0 && !!b4.note);
+
+// Le solde ne doit pas dependre des dates affichees (corrige le 25/12/2026).
+const filtre = leaveEventsFilter(s, on);
+check("Les congés chargés couvrent toute la période de référence",
+  filtre.start_date.lte.toISOString().startsWith("2027-05-31") &&
+  (filtre.OR[0] as any).end_date.gte.toISOString().startsWith("2026-06-01"));
+check("Une ligne sans fin ne compte que dans sa propre période",
+  (filtre.OR[1] as any).end_date === null && (filtre.OR[1] as any).start_date.gte.toISOString().startsWith("2026-06-01"));
+const actionsSrc = readFileSync("src/lib/actions.ts", "utf8");
+const rhSrc = readFileSync("src/app/dispatch/hr/page.tsx", "utf8");
+check("La fiche chauffeur n'invente plus 25 jours", !/25 - vacationDays/.test(actionsSrc));
+check("La fiche et la page RH chargent les mêmes congés",
+  actionsSrc.includes("...leaveEventsFilter(leaveSettings)") && rhSrc.includes("...leaveEventsFilter(hrSettings)"));
 
 check("Arrondi demi-journée : 8,62 → 8,5", roundHalfDay(8.62) === 8.5);
 check("Arrondi demi-journée : 0,02 → 0", roundHalfDay(0.02) === 0);

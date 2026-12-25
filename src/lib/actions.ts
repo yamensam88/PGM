@@ -10,6 +10,8 @@ import { driverCostFor, computeRunRevenue, deriveDeliveredPackages } from "@/lib
 import { allocateFuelCost } from "@/lib/fuel-allocation";
 import { fuelRateFor } from "@/lib/fuel-rate-db";
 import { countWorkingDays } from "@/lib/calendar";
+import { computeLeaveBalance, leaveEventsFilter } from "@/lib/leave";
+import { hrSettingsFor } from "@/lib/hr-settings";
 import { randomBytes } from "crypto";
 import { blockingMessage } from "@/lib/run-validation";
 import { periodeAbsenceRefusee, finEffective, estNonTravaille } from "@/lib/absence";
@@ -3298,7 +3300,19 @@ export async function getDriverFinancialHistory(driverId: string, filterStr?: st
     
     // Unique days worked
     const presentDays = new Set(runs.map(r => r.date.toISOString().split('T')[0])).size;
-    const vacationBalance = 25 - vacationDays; // Mocked 25-day standard balance
+    // Meme calcul que la page RH. Il valait << 25 - conges de la periode >> pour
+    // tout le monde, sans tenir compte de la date d'entree.
+    const [leaveOrg, leaveDriver] = await Promise.all([
+      prisma.organization.findUnique({ where: { id: orgId }, select: { settings_json: true } }),
+      prisma.driver.findFirst({ where: { id: driverId, organization_id: orgId } }),
+    ]);
+    const leaveSettings = hrSettingsFor(leaveOrg);
+    const leaveEvents = await prisma.hrEvent.findMany({
+      where: { organization_id: orgId, driver_id: driverId, ...leaveEventsFilter(leaveSettings) },
+    });
+    const vacationBalance = leaveDriver
+      ? computeLeaveBalance({ ...leaveDriver, hr_events: leaveEvents }, leaveSettings).balance
+      : 0;
 
     // Last 5 runs for the UI
     const recentRuns = await prisma.dailyRun.findMany({
@@ -3331,7 +3345,7 @@ export async function getDriverFinancialHistory(driverId: string, filterStr?: st
         sickLeaveDays,
         vacationDays,
         presentDays,
-        vacationBalance: vacationBalance > 0 ? vacationBalance : 0,
+        vacationBalance,
         totalCompanyCost,
         recentRuns: recentRuns.map(r => ({
           ...r,

@@ -11,9 +11,11 @@ interface EditPenaltyFormProps {
   event: any;
   drivers: { id: string; first_name: string; last_name: string }[];
   onSuccess?: () => void;
+  /** Appele seulement apres un enregistrement ou une annulation reussis. */
+  onSaved?: () => void;
 }
 
-export function EditPenaltyForm({ event, drivers, onSuccess }: EditPenaltyFormProps) {
+export function EditPenaltyForm({ event, drivers, onSuccess, onSaved }: EditPenaltyFormProps) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -28,6 +30,7 @@ export function EditPenaltyForm({ event, drivers, onSuccess }: EditPenaltyFormPr
       try {
         const result = await updateDriverPenalty(formData);
         if (result.success) {
+          if (onSaved) onSaved();
           if (onSuccess) onSuccess();
         } else {
           setError((result as any).error || "Erreur lors de la modification.");
@@ -46,6 +49,7 @@ export function EditPenaltyForm({ event, drivers, onSuccess }: EditPenaltyFormPr
       try {
         const result = await deleteDriverPenalty(event.id);
         if (result.success) {
+          if (onSaved) onSaved();
           if (onSuccess) onSuccess();
         } else {
           setError((result as any).error || "Erreur lors de la suppression.");
