@@ -13,7 +13,7 @@ import { countWorkingDays } from "@/lib/calendar";
 import { computeLeaveBalance, leaveEventsFilter } from "@/lib/leave";
 import { hrSettingsFor } from "@/lib/hr-settings";
 import { randomBytes } from "crypto";
-import { blockingMessage } from "@/lib/run-validation";
+import { blockingMessage, kmNonConfirmes } from "@/lib/run-validation";
 import { periodeAbsenceRefusee, finEffective, estNonTravaille } from "@/lib/absence";
 import { logAppError } from "@/lib/observability";
 import { LEGAL_LAST_UPDATED } from "@/lib/legal";
@@ -1036,6 +1036,8 @@ export async function finishRun(formData: FormData) {
       packages_returned,
     });
     if (colisBlocage) throw new Error(colisBlocage);
+    const kmAVerifier = kmNonConfirmes(final_km_start, km_end, formData.get("km_verifie"));
+    if (kmAVerifier) throw new Error(kmAVerifier);
 
     // 2. Formulate Cost & Revenue based on fetched parameters
     const base_flat = Number(run.rate_card?.base_daily_flat || 0);
@@ -1517,6 +1519,8 @@ export async function createRun(formData: FormData) {
   // qui a produit 3 288,87 EUR de cout vehicule fantome en une journee.
   const kmBlocageCreation = blockingMessage({ km_start, km_end });
   if (kmBlocageCreation) throw new Error(kmBlocageCreation);
+  const kmAVerifierCreation = kmNonConfirmes(km_start, km_end, formData.get("km_verifie"));
+  if (kmAVerifierCreation) return { success: false, error: kmAVerifierCreation };
 
   // fix P0-07 : tout id reçu du client doit appartenir à l'organisation, quel que soit le statut du run.
   await assertBelongsToOrg("driver", driver_id, orgId);
@@ -2331,6 +2335,8 @@ export async function saveUnifiedDelivery(formData: FormData) {
     // chargement) entraient ici sans que rien ne les arrete.
     const kmBlocageUnified = blockingMessage({ km_start: kmStart, km_end: kmEnd });
     if (kmBlocageUnified) throw new Error(kmBlocageUnified);
+    const kmAVerifierUnified = kmNonConfirmes(kmStart, kmEnd, formData.get("km_verifie"));
+    if (kmAVerifierUnified) throw new Error(kmAVerifierUnified);
 
     let isFirstIteration = true;
 
@@ -3723,6 +3729,10 @@ export async function updateRun(formData: FormData) {
       packages_returned: formData.has("packages_returned") ? Number(formData.get("packages_returned")) : Number(run.packages_returned || 0),
     });
     if (saisieBloquee) return { success: false, error: saisieBloquee };
+    // Corriger un nombre de colis ne doit pas redemander des compteurs deja enregistres.
+    const kmChanges = final_km_start !== Number(run.km_start || 0) || final_km_end !== Number(run.km_end || 0);
+    const kmAVerifierMaj = kmChanges ? kmNonConfirmes(final_km_start, final_km_end, formData.get("km_verifie")) : null;
+    if (kmAVerifierMaj) return { success: false, error: kmAVerifierMaj };
 
     const dataToUpdate: any = {
        driver_id: formDriverId || undefined,

@@ -32,7 +32,8 @@ export interface RunAnomaly {
 }
 
 /**
- * Kilometrage journalier au-dela duquel une saisie est jugee impossible.
+ * Kilometrage journalier au-dela duquel le controle des donnees et la norme de
+ * carburant tiennent une tournee pour aberrante. Ne bloque plus la saisie.
  * Un vehicule de livraison du dernier kilometre depasse rarement 300 km par jour ;
  * Seuil fixe par l'exploitation le 25/12/2026 : aucune tournee reelle n'atteint
  * 500 km. Il etait a 1 500 km auparavant, ce qui laissait entrer des compteurs mal
@@ -41,8 +42,22 @@ export interface RunAnomaly {
  */
 export const MAX_KM_PER_DAY = 500;
 
-/** Au-dela, on avertit sans bloquer. */
+/** Seuil « tres eleve mais possible » du controle des donnees. */
 export const SUSPICIOUS_KM_PER_DAY = 400;
+
+/**
+ * A partir de ce kilometrage, la saisie demande de confirmer les compteurs.
+ * Choix de l'exploitation le 26/12/2026 : un garde-fou, pas un blocage. Un
+ * chauffeur envoye plus loin que d'habitude doit pouvoir etre enregistre, mais
+ * jamais sans que quelqu'un ait relu les deux compteurs.
+ */
+export const KM_A_CONFIRMER = 300;
+
+/**
+ * Seul refus definitif : aucun vehicule ne roule autant en une journee. C'est un
+ * compteur recopie en entier ou un chiffre de trop (cas reel : 15 129 km).
+ */
+export const KM_IMPOSSIBLE = 1500;
 
 export interface RunEntry {
   km_start?: number | null;
@@ -83,17 +98,17 @@ export function validateRunEntry(run: RunEntry): RunAnomaly[] {
       });
     } else {
       const parcourus = kmEnd - kmStart;
-      if (parcourus > MAX_KM_PER_DAY) {
+      if (parcourus > KM_IMPOSSIBLE) {
         anomalies.push({
           field: "km_end",
           severity: "bloquant",
           message: `${parcourus.toLocaleString("fr-FR")} km sur une seule tournée : saisie impossible. Vérifiez le compteur d'arrivée — une erreur ici peut déclencher la pénalité de dépassement kilométrique et coûter plusieurs milliers d'euros de marge.`,
         });
-      } else if (parcourus > SUSPICIOUS_KM_PER_DAY) {
+      } else if (parcourus >= KM_A_CONFIRMER) {
         anomalies.push({
           field: "km_end",
           severity: "avertissement",
-          message: `${parcourus.toLocaleString("fr-FR")} km sur une tournée, c'est inhabituel pour du dernier kilomètre. Confirmez le relevé.`,
+          message: `${parcourus.toLocaleString("fr-FR")} km sur une tournée, c'est plus que d'habitude. Relisez le compteur de départ et le compteur d'arrivée.`,
         });
       }
     }
@@ -124,6 +139,23 @@ export function validateRunEntry(run: RunEntry): RunAnomaly[] {
   }
 
   return anomalies;
+}
+
+/** Kilometres a faire confirmer avant d'enregistrer, ou null s'il n'y a rien a demander. */
+export function kmAConfirmer(kmStart: unknown, kmEnd: unknown): number | null {
+  if (kmStart === null || kmStart === undefined || kmEnd === null || kmEnd === undefined) return null;
+  const d = Math.round((Number(kmEnd) - Number(kmStart)) * 10) / 10;
+  return Number.isFinite(d) && d >= KM_A_CONFIRMER && d <= KM_IMPOSSIBLE ? d : null;
+}
+
+/**
+ * Message de refus tant que ces kilometres n'ont pas ete confirmes, ou null.
+ * La confirmation porte sur un nombre precis : changer un compteur l'annule.
+ */
+export function kmNonConfirmes(kmStart: unknown, kmEnd: unknown, confirmation: unknown): string | null {
+  const km = kmAConfirmer(kmStart, kmEnd);
+  if (km === null || confirmation === String(km)) return null;
+  return `${km.toLocaleString("fr-FR")} km sur cette tournée : vérifiez les deux compteurs, puis cochez la case de confirmation pour enregistrer.`;
 }
 
 /** Les anomalies qui doivent empecher l'enregistrement. */

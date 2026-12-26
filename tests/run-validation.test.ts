@@ -3,7 +3,7 @@
  *
  * Lancer : npx tsx tests/run-validation.test.ts
  */
-import { validateRunEntry, blockingMessage, MAX_KM_PER_DAY } from "../src/lib/run-validation";
+import { validateRunEntry, blockingMessage, kmAConfirmer, kmNonConfirmes, KM_IMPOSSIBLE } from "../src/lib/run-validation";
 
 let passed = 0;
 const failures: string[] = [];
@@ -57,13 +57,19 @@ const longue = validateRunEntry({ km_start: 0, km_end: 450 });
 check("450 km avertit sans bloquer",
   longue.some((a) => a.severity === "avertissement") && longue.every((a) => a.severity !== "bloquant"));
 
-check("501 km est refuse", blockingMessage({ km_start: 0, km_end: 501 }) !== null);
-check("622 km est refuse : c'etait une erreur de compteur", blockingMessage({ km_start: 0, km_end: 622 }) !== null);
-check("400 km ne declenche rien", validateRunEntry({ km_start: 0, km_end: 400 }).length === 0);
+check("622 km n'est plus refuse", blockingMessage({ km_start: 0, km_end: 622 }) === null);
+check("mais il faut le confirmer", kmNonConfirmes(14270, 14892, null) !== null);
+check("confirme, il passe", kmNonConfirmes(14270, 14892, "622") === null);
+check("une confirmation ne vaut que pour ce kilometrage", kmNonConfirmes(14270, 14900, "622") !== null);
+check("300 km demande confirmation", kmAConfirmer(1000, 1300) === 300);
+check("299 km ne demande rien", kmAConfirmer(1000, 1299) === null);
+check("compteur absent : rien a confirmer", kmAConfirmer(null, 1299) === null);
+check("les decimales n'empechent pas de confirmer", kmNonConfirmes(1000.1, 1320.3, "320.2") === null);
+check("299 km n'affiche rien", validateRunEntry({ km_start: 0, km_end: 299 }).length === 0);
 
 // --- Bornes ---------------------------------------------------------------
-check("exactement le plafond passe", validateRunEntry({ km_start: 0, km_end: MAX_KM_PER_DAY }).every((a) => a.severity !== "bloquant"));
-check("un km au-dessus du plafond bloque", validateRunEntry({ km_start: 0, km_end: MAX_KM_PER_DAY + 1 }).some((a) => a.severity === "bloquant"));
+check("exactement le plafond passe", validateRunEntry({ km_start: 0, km_end: KM_IMPOSSIBLE }).every((a) => a.severity !== "bloquant"));
+check("un km au-dessus du plafond bloque", validateRunEntry({ km_start: 0, km_end: KM_IMPOSSIBLE + 1 }).some((a) => a.severity === "bloquant"));
 check("des compteurs vides ne declenchent rien", validateRunEntry({ km_start: 0, km_end: 0 }).length === 0);
 check("une valeur non numerique ne casse pas", validateRunEntry({ km_end: "abc" as any, km_start: "x" as any }).length === 0);
 

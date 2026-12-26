@@ -1,6 +1,6 @@
 "use client";
 
-import { validateRunEntry, type RunEntry, type RunAnomaly } from "@/lib/run-validation";
+import { kmAConfirmer, validateRunEntry, type RunEntry, type RunAnomaly } from "@/lib/run-validation";
 import { AlertTriangle, Info } from "lucide-react";
 
 /**
@@ -17,19 +17,24 @@ import { AlertTriangle, Info } from "lucide-react";
  * rouvrir 367 fiches. Le dire au moment ou le champ est rempli coute une
  * seconde a celui qui se trompe, et rien du tout a celui qui tape juste.
  *
- * Ce composant n'empeche rien et ne bloque rien : il montre. Le refus, lui,
- * reste cote serveur, ou il ne peut pas etre contourne.
+ * Ce composant montre. Il ne retient l'envoi que dans un cas : au-dela de
+ * KM_A_CONFIRMER, une case a cocher atteste que les compteurs ont ete relus. Le
+ * serveur verifie la meme chose, ou cela ne peut pas etre contourne.
  */
 export function ControlesSaisie({
   entry,
   className = "",
+  confirmerKm = true,
 }: {
   entry: RunEntry;
   /** Classes supplementaires, pour s'inserer dans une grille. */
   className?: string;
+  /** Faux quand les compteurs affiches sont deja enregistres et inchanges. */
+  confirmerKm?: boolean;
 }) {
   const anomalies = validateRunEntry(entry);
   if (anomalies.length === 0) return null;
+  const km = confirmerKm ? kmAConfirmer(entry.km_start, entry.km_end) : null;
 
   return (
     <div className={`space-y-2 ${className}`} role="status" aria-live="polite">
@@ -57,6 +62,13 @@ export function ControlesSaisie({
           </div>
         );
       })}
+      {km !== null && (
+        // key : modifier un compteur decoche la case, il faut relire.
+        <label key={km} className="flex cursor-pointer items-start gap-2 rounded-lg border border-amber-300 bg-white p-2.5 text-[13px] font-semibold text-amber-900">
+          <input type="checkbox" name="km_verifie" value={String(km)} required className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>J&apos;ai vérifié les deux compteurs : {km.toLocaleString("fr-FR")} km, c&apos;est bien ça.</span>
+        </label>
+      )}
     </div>
   );
 }

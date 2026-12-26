@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { saveUnifiedDelivery } from "@/lib/actions";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { ControlesSaisie } from "@/components/forms/ControlesSaisie";
 
 export function UnifiedDeliveryForm({
   driverId,
@@ -187,6 +188,13 @@ export function UnifiedDeliveryForm({
              <Label htmlFor="km_end" className="text-sm font-semibold text-zinc-700">Kilométrage Arrivée</Label>
              <Input type="number" id="km_end" name="km_end" value={kmEnd} onChange={e => setKmEnd(e.target.value)} required className="h-10 w-full" />
           </div>
+          <ControlesSaisie
+            className="md:col-span-2"
+            entry={{
+              km_start: kmStart === "" ? null : Number(kmStart),
+              km_end: kmEnd === "" ? null : Number(kmEnd),
+            }}
+          />
           <div className="space-y-1.5">
              <Label htmlFor="fuel_liters" className="text-sm font-semibold text-zinc-700">Quantité de Carburant (L)</Label>
              <Input type="number" step="0.01" id="fuel_liters" name="fuel_liters" value={fuelLiters} onChange={e => setFuelLiters(e.target.value)} className="h-10 w-full" />

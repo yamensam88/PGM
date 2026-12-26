@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { updateRun } from "@/lib/actions";
+import { ControlesSaisie } from "@/components/forms/ControlesSaisie";
 
 export function UpdateRunForm({ initialData, onSuccess }: { initialData: any; onSuccess?: () => void }) {
   const [isPending, startTransition] = useTransition();
@@ -18,6 +19,10 @@ export function UpdateRunForm({ initialData, onSuccess }: { initialData: any; on
   const [returned, setReturned] = useState<string>(String(initialData.packages_returned ?? 0));
   // Colis livrés saisis par l'exploitant (comptage terrain), à réconcilier avec le calcul.
   const [deliveredInput, setDeliveredInput] = useState<string>(String(initialData.packages_delivered ?? 0));
+
+  const [kmStart, setKmStart] = useState<string>(String(initialData.km_start ?? ""));
+  const [kmEnd, setKmEnd] = useState<string>(String(initialData.km_end ?? ""));
+  const kmModifies = Number(kmStart) !== Number(initialData.km_start ?? 0) || Number(kmEnd) !== Number(initialData.km_end ?? 0);
 
   const calculated = Math.max(0, (Number(loaded) || 0) - (Number(advisedDirect) || 0) - (Number(returned) || 0));
   const deliveredNum = Number(deliveredInput) || 0;
@@ -108,12 +113,20 @@ export function UpdateRunForm({ initialData, onSuccess }: { initialData: any; on
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="km_start">Km Départ</Label>
-          <Input id="km_start" name="km_start" type="number" step="0.1" defaultValue={initialData.km_start ?? ""} />
+          <Input id="km_start" name="km_start" type="number" step="0.1" value={kmStart} onChange={(e) => setKmStart(e.target.value)} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="km_end">Km Arrivée</Label>
-          <Input id="km_end" name="km_end" type="number" step="0.1" defaultValue={initialData.km_end ?? ""} />
+          <Input id="km_end" name="km_end" type="number" step="0.1" value={kmEnd} onChange={(e) => setKmEnd(e.target.value)} />
         </div>
+        <ControlesSaisie
+          className="col-span-2"
+          confirmerKm={kmModifies}
+          entry={{
+            km_start: kmStart === "" ? null : Number(kmStart),
+            km_end: kmEnd === "" ? null : Number(kmEnd),
+          }}
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-4">
