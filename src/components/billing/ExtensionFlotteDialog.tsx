@@ -156,7 +156,7 @@ export function ExtensionFlotteDialog({
               </div>
               <div className="mt-1.5 flex justify-between border-t border-slate-200 pt-1.5 text-slate-800">
                 <span className="font-semibold">Supplément</span>
-                <span className="font-black tabular-nums">+{formatEuros(supplement)} / mois</span>
+                <span className="font-black tabular-nums">+{formatEuros(supplement)} HT / mois</span>
               </div>
             </div>
 
@@ -189,8 +189,8 @@ export function ExtensionFlotteDialog({
                 {enCours
                   ? "…"
                   : statut === "payant"
-                    ? `Étendre — +${formatEuros(supplement)} / mois`
-                    : `S'abonner — ${formatEuros(prixCible)} / mois`}
+                    ? `Étendre — +${formatEuros(supplement)} HT / mois`
+                    : `S'abonner — ${formatEuros(prixCible)} HT / mois`}
               </button>
             </div>
           </>

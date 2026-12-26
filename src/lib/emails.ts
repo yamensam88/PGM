@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { TRIAL_DURATION_DAYS } from "@/lib/plans";
+import { formatEurosCents, withVat } from "@/lib/pricing";
 
 const resend = new Resend(process.env.RESEND_API_KEY || "re_missing_api_key");
 
@@ -186,7 +187,7 @@ export async function sendSubscriptionConfirmation(
              </tr>
              <tr>
                <td style="padding:10px 0; color:#64748b;">Montant</td>
-               <td style="padding:10px 0; text-align:right; font-weight:700;">${euros(details.amountHT)} ${periode}</td>
+               <td style="padding:10px 0; text-align:right; font-weight:700;">${euros(details.amountHT)} ${periode}<br><span style="font-weight:400; color:#64748b;">soit ${formatEurosCents(withVat(details.amountHT))} TTC</span></td>
              </tr>
            </table>
            <p style="font-size:13px; color:#64748b;">Votre facture et votre moyen de paiement se gèrent

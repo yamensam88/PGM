@@ -8,6 +8,10 @@ import {
   annualMonthlyEquivalent,
   nextVehiclePrice,
   formatEuros,
+  formatEurosCents,
+  vatOf,
+  withVat,
+  VAT_PERCENT,
 } from "@/lib/pricing";
 import { CheckoutButton } from "@/components/billing/CheckoutButton";
 
@@ -62,6 +66,7 @@ export function FleetSizeChooser({
   const annuel = annualPriceForVehicles(vehicles);
   const equivalent = annualMonthlyEquivalent(vehicles);
   const suivant = nextVehiclePrice(vehicles);
+  const factureHT = interval === "annual" ? annuel : mensuel;
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-6">
@@ -147,7 +152,7 @@ export function FleetSizeChooser({
           </p>
           <p className="mt-1 text-3xl font-black tabular-nums text-slate-900">{formatEuros(equivalent)}</p>
           <p className="text-[11px] text-slate-500">
-            par mois — soit {formatEuros(annuel)} facturés en une fois
+            par mois, HT — soit {formatEuros(annuel)} HT facturés en une fois
           </p>
         </button>
       </div>
@@ -168,18 +173,32 @@ export function FleetSizeChooser({
           ))}
           <tr>
             <td className="pt-3 font-semibold text-slate-700">
-              {interval === "annual" ? "Facturé une fois par an" : "Facturé chaque mois"}
+              Total HT
             </td>
             <td />
-            <td className="pt-3 text-right font-black tabular-nums text-slate-900">
-              {formatEuros(interval === "annual" ? annuel : mensuel)}
+            <td className="pt-3 text-right font-semibold tabular-nums text-slate-900">
+              {formatEurosCents(factureHT)}
+            </td>
+          </tr>
+          <tr>
+            <td className="pt-1 text-slate-600">TVA {VAT_PERCENT} %</td>
+            <td />
+            <td className="pt-1 text-right tabular-nums text-slate-600">{formatEurosCents(vatOf(factureHT))}</td>
+          </tr>
+          <tr>
+            <td className="pt-2 font-semibold text-slate-700">
+              {interval === "annual" ? "Facturé une fois par an, TTC" : "Facturé chaque mois, TTC"}
+            </td>
+            <td />
+            <td className="pt-2 text-right font-black tabular-nums text-slate-900">
+              {formatEurosCents(withVat(factureHT))}
             </td>
           </tr>
         </tbody>
       </table>
 
       <p className="mt-3 text-[11px] text-slate-500">
-        Le {vehicles + 1}<sup>e</sup> véhicule vous coûterait {formatEuros(suivant)} de plus par mois.
+        Le {vehicles + 1}<sup>e</sup> véhicule vous coûterait {formatEuros(suivant)} HT de plus par mois.
       </p>
 
       <div className="mt-5">
@@ -189,7 +208,7 @@ export function FleetSizeChooser({
           label={
             paid
               ? `Mettre à jour — ${vehicles} véhicule${vehicles > 1 ? "s" : ""}, ${interval === "annual" ? "annuel" : "mensuel"}`
-              : `S'abonner — ${vehicles} véhicule${vehicles > 1 ? "s" : ""}, ${formatEuros(interval === "annual" ? annuel : mensuel)} ${interval === "annual" ? "par an" : "par mois"}`
+              : `S'abonner — ${vehicles} véhicule${vehicles > 1 ? "s" : ""}, ${formatEurosCents(withVat(factureHT))} TTC ${interval === "annual" ? "par an" : "par mois"}`
           }
           className="w-full rounded-lg bg-indigo-600 text-white text-sm font-semibold px-4 py-2.5 hover:bg-indigo-700 disabled:opacity-50"
         />

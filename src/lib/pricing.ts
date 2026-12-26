@@ -149,6 +149,29 @@ export function priceFor(vehicles: number, interval: "monthly" | "annual"): numb
   return interval === "annual" ? annualPriceForVehicles(vehicles) : monthlyPriceForVehicles(vehicles);
 }
 
+/**
+ * TVA française, en pourcentage. Tous les prix de ce fichier sont HT ; la TVA
+ * s'y ajoute au paiement (article 3 des CGV). Stripe lit cette même valeur
+ * (cf. vatRateId dans lib/stripe.ts) : l'écran et le prélèvement ne peuvent pas
+ * annoncer deux taux différents.
+ */
+export const VAT_PERCENT = 20;
+
+/** Montant de TVA d'un prix HT, au centime. */
+export function vatOf(amountHT: number): number {
+  return Math.round(amountHT * VAT_PERCENT) / 100;
+}
+
+/** Prix TTC, au centime : c'est ce que le client paie réellement. */
+export function withVat(amountHT: number): number {
+  return Math.round((amountHT + vatOf(amountHT)) * 100) / 100;
+}
+
+/** Formatage euros avec centimes, pour les montants TTC. */
+export function formatEurosCents(amount: number): string {
+  return `${amount.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+}
+
 /** Formatage euros sans décimales, pour l'affichage. */
 export function formatEuros(amount: number): string {
   return `${Math.round(amount).toLocaleString("fr-FR")} €`;

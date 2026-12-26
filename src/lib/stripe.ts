@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { VAT_PERCENT } from "@/lib/pricing";
 
 /** Client Stripe — null si la clé n'est pas configurée (repli propre, pas de crash). */
 // Sur Vercel (serverless), le client HTTP Node par défaut du SDK peut échouer
@@ -40,6 +41,30 @@ export function fleetPriceId(interval: "monthly" | "annual"): string | null {
   return interval === "annual"
     ? clean(process.env.STRIPE_PRICE_FLEET_ANNUAL)
     : clean(process.env.STRIPE_PRICE_FLEET_MONTHLY);
+}
+
+/**
+ * Identifiant du taux de TVA a appliquer aux abonnements, en sus du prix HT.
+ *
+ * Le taux est retrouve chez Stripe, ou cree la premiere fois. Aucun identifiant
+ * n'est a recopier dans Vercel : le mode test et le mode reel ont chacun le
+ * leur, et un oubli lors de la bascule aurait encaisse sans TVA.
+ * En cas d'echec, l'erreur remonte et le paiement ne s'ouvre pas : mieux vaut
+ * un paiement refuse qu'une facture sans TVA.
+ */
+export async function vatRateId(client: Stripe): Promise<string> {
+  const rates = await client.taxRates.list({ active: true, inclusive: false, limit: 100 });
+  const connu = rates.data.find((r) => r.metadata?.pgm === "tva" && r.percentage === VAT_PERCENT);
+  if (connu) return connu.id;
+  const cree = await client.taxRates.create({
+    display_name: "TVA",
+    percentage: VAT_PERCENT,
+    inclusive: false,
+    country: "FR",
+    tax_type: "vat",
+    metadata: { pgm: "tva" },
+  });
+  return cree.id;
 }
 
 export function appBaseUrl(): string {

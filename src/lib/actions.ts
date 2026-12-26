@@ -4493,7 +4493,7 @@ export async function createCheckoutSession(
     const orgId = session.user.organization_id;
     const iv = interval === "annual" ? "annual" : "monthly";
 
-    const { stripe, fleetPriceId, appBaseUrl, stripeKeyDebug } = await import("@/lib/stripe");
+    const { stripe, fleetPriceId, appBaseUrl, stripeKeyDebug, vatRateId } = await import("@/lib/stripe");
     if (!stripe) return { ok: false, error: "Stripe non configure (STRIPE_SECRET_KEY manquante)." };
     const _kd = stripeKeyDebug();
     const priceId = fleetPriceId(iv as "monthly" | "annual");
@@ -4530,7 +4530,8 @@ export async function createCheckoutSession(
     const checkout = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: customerId,
-      line_items: [{ price: priceId as string, quantity }],
+      // Le prix est HT : la TVA s'ajoute ici, et reste attachee a l'abonnement.
+      line_items: [{ price: priceId as string, quantity, tax_rates: [await vatRateId(stripe)] }],
       client_reference_id: orgId,
       metadata: { orgId, interval: iv, vehicles: String(quantity) },
       allow_promotion_codes: true,
@@ -4579,7 +4580,7 @@ export async function extendSubscription(
   try {
     const session = await requireDirection();
     const orgId = session.user.organization_id;
-    const { stripe } = await import("@/lib/stripe");
+    const { stripe, vatRateId } = await import("@/lib/stripe");
     if (!stripe) return { ok: false, error: "Stripe non configure." };
 
     const [org, actifs] = await Promise.all([
@@ -4604,7 +4605,7 @@ export async function extendSubscription(
     if (Number(item.quantity) === quantity) return { ok: true, quantity };
 
     await stripe.subscriptions.update(sub.id, {
-      items: [{ id: item.id, quantity }],
+      items: [{ id: item.id, quantity, tax_rates: [await vatRateId(stripe)] }],
       proration_behavior: "create_prorations",
     });
 
@@ -4625,7 +4626,7 @@ export async function syncSubscriptionQuantity(): Promise<{ ok: boolean; quantit
   try {
     const session = await requireDirection();
     const orgId = session.user.organization_id;
-    const { stripe } = await import("@/lib/stripe");
+    const { stripe, vatRateId } = await import("@/lib/stripe");
     if (!stripe) return { ok: false, error: "Stripe non configure." };
 
     const [org, vehicleCount] = await Promise.all([
@@ -4647,7 +4648,7 @@ export async function syncSubscriptionQuantity(): Promise<{ ok: boolean; quantit
     if (item.quantity === quantity) return { ok: true, quantity };
 
     await stripe.subscriptions.update(sub.id, {
-      items: [{ id: item.id, quantity }],
+      items: [{ id: item.id, quantity, tax_rates: [await vatRateId(stripe)] }],
       proration_behavior: "create_prorations",
     });
 

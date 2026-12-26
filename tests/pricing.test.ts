@@ -10,6 +10,7 @@
  *
  * Lancer : npx tsx tests/pricing.test.ts
  */
+import { readFileSync } from "node:fs";
 import {
   monthlyPriceForVehicles,
   annualPriceForVehicles,
@@ -18,6 +19,8 @@ import {
   nextVehiclePrice,
   billedVehicles,
   priceFor,
+  vatOf,
+  withVat,
   PRICING_BANDS,
   ANNUAL_DISCOUNT,
   ANNUAL_MONTHS_BILLED,
@@ -148,6 +151,18 @@ for (const v of [1, 5, 6, 10, 15, 16, 18, 20, 50]) {
 check("18 vehicules = 413 EUR par mois", monthlyPriceForVehicles(18) === 413);
 check("18 vehicules = 4 130 EUR par an", annualPriceForVehicles(18) === 4130);
 check("priceFor suit la periodicite", priceFor(10, "monthly") === 255 && priceFor(10, "annual") === annualPriceForVehicles(10));
+
+// --- TVA -------------------------------------------------------------------
+check("413 EUR HT = 82,60 EUR de TVA", vatOf(413) === 82.6, String(vatOf(413)));
+check("413 EUR HT = 495,60 EUR TTC", withVat(413) === 495.6, String(withVat(413)));
+check("29 EUR HT = 34,80 EUR TTC", withVat(29) === 34.8, String(withVat(29)));
+check("4 130 EUR HT = 4 956 EUR TTC", withVat(4130) === 4956, String(withVat(4130)));
+{
+  // Un seul appel Stripe oublie, et un client serait preleve hors taxes.
+  const src = readFileSync("src/lib/actions.ts", "utf8");
+  const lignes = src.split("\n").filter((l) => /\bquantity\b.*\}\]/.test(l) && /items:/.test(l));
+  check("les trois appels Stripe portent la TVA", lignes.length === 3 && lignes.every((l) => l.includes("tax_rates")), `${lignes.length} appel(s)`);
+}
 
 // --- Comparaison avec l'ancienne grille ------------------------------------
 // L'ancienne grille : 99 EUR de 1 a 5, 249 EUR de 6 a 15, devis au-dela.
