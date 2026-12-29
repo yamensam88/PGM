@@ -34,8 +34,10 @@ const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   // Ne fuite pas l'URL complete (qui contient des identifiants d'organisation) vers l'exterieur.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // Aucune de ces API n'est utilisee par PGM.
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+  // Camera : scan des colis par le chauffeur, sur notre propre site uniquement. Elle est
+  // ouverte partout, car le navigateur retient la regle de la PREMIERE page chargee
+  // (la connexion) et non celle de l'ecran de scan. Le reste n'est pas utilise.
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" },
   { key: "Content-Security-Policy-Report-Only", value: CSP_REPORT_ONLY },
 ];
 
@@ -61,6 +63,18 @@ const nextConfig = {
       {
         source: "/:path*",
         headers: SECURITY_HEADERS,
+      },
+      {
+        // Outil de tournee commune : affiche dans un cadre de PGM, jamais ailleurs, et
+        // interroge le service public d'adresses de l'Etat. A cle egale, la derniere regle gagne.
+        source: "/dispatch/optimisation/outil.html",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Content-Security-Policy-Report-Only",
+            value: CSP_REPORT_ONLY.replace("frame-ancestors 'none'", "frame-ancestors 'self'").replace("connect-src 'self'", "connect-src 'self' https://data.geopf.fr"),
+          },
+        ],
       },
     ];
   },

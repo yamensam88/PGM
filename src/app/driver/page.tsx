@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Truck, AlertTriangle, CheckCircle, Clock } from "lucide-react";
+import { EVENT_TOURNEE, jourParis, relireTournee, resumeAvancement } from "@/lib/tournee-commune";
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +34,15 @@ export default async function DriverHome() {
     orderBy: { created_at: "asc" }
   });
 
+  // Tournee commune envoyee par l'exploitation : celle du jour, sinon la prochaine.
+  const envoyee = await prisma.eventsLog.findFirst({
+    where: { organization_id: orgId, driver_id: driver.id, event_type: EVENT_TOURNEE, event_timestamp: { gte: new Date(`${jourParis()}T00:00:00Z`) } },
+    orderBy: { event_timestamp: "asc" },
+    select: { id: true, metadata_json: true },
+  });
+  const tournee = envoyee ? relireTournee(envoyee.metadata_json) : null;
+  const avancement = tournee ? resumeAvancement(tournee) : null;
+
   const isCompleted = currentRuns.length > 0 && currentRuns.every(r => r.status === 'completed');
 
   return (
@@ -47,6 +57,21 @@ export default async function DriverHome() {
             {driver.first_name.charAt(0)}
          </div>
       </section>
+
+      {envoyee && tournee && avancement && (
+        <Link href={`/driver/tournee?id=${envoyee.id}`} className="block rounded-2xl border-2 border-indigo-600 bg-white p-5 shadow-sm transition-transform active:scale-[0.98]">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-xl font-extrabold text-zinc-900">{tournee.date === jourParis() ? "Ma tournée à livrer" : "Ma prochaine tournée"}</h2>
+            <span className="text-lg font-extrabold tabular-nums text-zinc-900">{avancement.livres + avancement.echecs} / {avancement.total}</span>
+          </div>
+          <p className="mt-1 text-[15px] text-zinc-600">L&apos;ordre des arrêts, Waze et le scan des colis.</p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {tournee.clients.filter((_, i) => tournee.stops.some((s) => s.p.some(([c]) => c === i))).map((c) => (
+              <span key={c.nom} className="rounded-md px-2.5 py-1 text-sm font-bold" style={{ background: c.col, color: c.txt }}>{c.nom}</span>
+            ))}
+          </div>
+        </Link>
+      )}
 
       {/* Hero Widget: Tournée du jour */}
       <section>

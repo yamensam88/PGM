@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tournée commune</title>
+<style>/*LEAFLET_CSS*/</style>
+<style>
+:root{color-scheme:light;--ink:#17212b;--mut:#5c6a78;--line:#d9dfe5;--bg:#f3f5f7;--card:#fff;--c0:#3b5bdb;--c1:#c2410c;--c2:#0b7a75;--go:#17212b;--warn:#8a5300;--warnbg:#fff4de}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;min-height:40px}
+button:hover{border-color:#9aa7b4}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #8fb0ff;outline-offset:1px}
+.primary{background:var(--go);color:#fff;border-color:var(--go);font-weight:650;width:100%;min-height:46px}
+.primary:hover{background:#2b3947}
+input[type=text],input[type=time],input[type=number],textarea,select{border:1px solid #b9c3cd;border-radius:8px;padding:8px 10px;background:#fff;width:100%;min-height:40px}
+header{padding:18px 22px 4px}
+h1{font-size:23px;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:16px;margin:0 0 10px}
+header p{margin:4px 0 0;color:var(--mut);max-width:70ch}
+main{display:grid;grid-template-columns:350px minmax(0,1fr);gap:16px;padding:14px 22px 40px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side{display:grid;gap:14px}
+.client{border-left:5px solid var(--c);padding:2px 0 2px 12px;margin-bottom:16px}
+.client:last-of-type{margin-bottom:0}
+.client .top{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.client input.nom{font-weight:650;min-height:36px;padding:6px 9px}
+.badge{display:inline-flex;align-items:center;gap:4px;background:var(--c);color:var(--t,#fff);border-radius:6px;padding:2px 7px;font-size:13px;font-weight:650;white-space:nowrap}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>button{flex:1 1 0}
+.drop{border:1.5px dashed transparent;border-radius:10px;padding:4px;margin:-4px}
+.drop.on{border-color:var(--c);background:#f6f8ff}
+.info{font-size:13.5px;color:var(--mut);margin-top:6px}
+.opt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+label.f{display:block;font-size:13.5px;color:var(--mut)}
+label.f>*{margin-top:3px;color:var(--ink)}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px}
+.chk input{width:18px;height:18px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+.stats>div{padding:2px 18px;border-left:1px solid var(--line)}
+.stats>div:first-child{padding-left:0;border-left:0}
+.modes{border:0;padding:0;margin:0 0 12px;display:grid;gap:6px}
+.modes legend{padding:0;margin:0 0 6px}
+.modes label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:9px 11px;cursor:pointer}
+.modes label:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.modes input{width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:var(--ink)}
+.modes b,.modes small{display:block;line-height:1.35}
+.modes small{color:var(--mut);font-size:13px}
+.big{font-size:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.15}
+.lab{color:var(--mut);font-size:14px}
+.gain{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);max-width:75ch}
+#map{height:430px;border-radius:12px;border:1px solid var(--line);background:#e8edf0;z-index:0}
+.out{display:grid;gap:14px;min-width:0}
+.pin{width:28px;height:28px;border-radius:50%;background:var(--c);color:var(--t,#fff);text-shadow:0 0 2px #0005;font:700 12px/24px system-ui;text-align:center;border:2px solid #fff;box-shadow:0 1px 3px #0006}
+.pin.depot{background:#17212b;border-radius:6px}
+.pin.multi{background:#17212b}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar .row>button{flex:0 0 auto}
+ol.stops{list-style:none;margin:0;padding:0}
+ol.stops li{display:grid;grid-template-columns:150px 50px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.who{display:grid;gap:3px;align-self:stretch;grid-auto-rows:1fr}
+.who>div{background:var(--c);color:var(--t);border-radius:8px;padding:8px 12px;display:flex;flex-direction:column;justify-content:center;min-height:56px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.who b{font-size:18px;line-height:1.15;overflow-wrap:anywhere}
+.who span{font-size:13px}
+.num small{display:block;font-weight:400;font-size:13.5px;color:var(--mut)}
+#legend{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mut)}
+#legend .badge{font-size:15px;padding:5px 12px}
+.client .top select{width:auto;flex:0 0 auto;padding:6px;min-height:36px}
+.client input.nom{min-width:0}
+.num{font-weight:700;font-size:17px;text-align:right;font-variant-numeric:tabular-nums}
+.time{color:var(--mut);font-variant-numeric:tabular-nums;font-size:14px}
+.adr{display:block;color:inherit;text-decoration:underline;text-decoration-color:#9aa7b4;text-underline-offset:3px;font-weight:600;overflow-wrap:anywhere}
+.refs{font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+.bd{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.gps{text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:9px 13px;color:var(--ink);font-weight:600}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:12px 14px}
+.warn h2{color:inherit;margin-bottom:4px}
+.fix{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:8px;color:var(--ink)}
+.tag{font-size:13px;color:var(--warn)}
+.prog{height:6px;background:#dfe5ea;border-radius:3px;overflow:hidden;margin-top:10px}
+.prog i{display:block;height:100%;background:var(--ink);width:0}
+.msg{min-height:20px;font-size:14px;color:var(--mut);margin-top:8px}
+.msg.err{color:#a4161a}
+dialog{border:0;border-radius:14px;padding:20px;width:min(560px,94vw);box-shadow:0 20px 60px #0005}
+dialog::backdrop{background:#17212b88}
+#scv{position:relative;background:#17212b;border-radius:10px;overflow:hidden;height:210px;margin:6px 0 10px}
+#scv video{width:100%;height:100%;object-fit:cover;display:block}
+#scv i{position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ff3b30}
+#scr{min-height:190px;border-radius:12px;background:var(--c,#eef1f4);color:var(--t,var(--ink));padding:14px 18px;margin-bottom:10px;display:grid;align-content:center}
+#scr .n{font-size:92px;font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#scr .w{font-size:22px;font-weight:700}
+dialog textarea{height:190px;margin:10px 0}
+.hide{display:none!important}
+.empty{padding:40px 20px;text-align:center;color:var(--mut)}
+.empty p{max-width:52ch;margin:0 auto 14px}
+.pgm header{display:none}
+.pgm #scan{background:#fff!important;color:inherit!important;border-color:var(--line)!important}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);padding:12px}header{padding:14px 14px 0}#map{height:320px}}
+@media(max-width:560px){.stats{grid-template-columns:1fr}.stats>div{border-left:0;border-top:1px solid var(--line);padding:10px 0}.stats>div:first-child{border-top:0;padding-top:0}ol.stops li{grid-template-columns:44px minmax(0,1fr) auto;gap:8px 10px;padding:14px 0}.who{grid-column:1/-1}.who>div{flex-direction:row;justify-content:space-between;align-items:center;min-height:46px}.who b{font-size:20px}.big{font-size:26px}}
+@media print{body{background:#fff}.side,header p,#map,.bar .row,.noprint,.gps{display:none!important}main{display:block;padding:0}.card{border:0;padding:0;margin-bottom:12px}ol.stops li{break-inside:avoid;padding:6px 0}.badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header><h1>Tournée commune</h1><p>Plusieurs clients, un seul chauffeur, un seul ordre de passage.</p></header>
+<main>
+<section class="side">
+  <div class="card"><h2>1. Les colis de chaque client</h2><div class="info" style="margin:-6px 0 12px">Pour changer un nom, écris directement dessus.</div><div id="clients"></div></div>
+  <div class="card"><h2>2. La tournée</h2>
+    <fieldset class="modes"><legend class="info">Comment optimiser ?</legend>
+      <label><input type="radio" name="mode" value="loin"><span><b>Du plus près au plus loin</b><small>Finit au dernier arrêt, le plus éloigné.</small></span></label>
+      <label><input type="radio" name="mode" value="boucle" checked><span><b>Retour au point de départ</b><small>Départ et arrivée à la même adresse.</small></span></label>
+      <label><input type="radio" name="mode" value="choix"><span><b>Départ et arrivée au choix</b><small>Deux adresses différentes.</small></span></label>
+    </fieldset>
+    <label class="f">Adresse de départ<input type="text" id="depot" value="6 chemin de la Godelle 88390 Uxegney"></label>
+    <label class="f hide" id="finbox" style="margin-top:10px">Adresse d'arrivée<input type="text" id="fin" placeholder="Numéro, rue, code postal, ville"></label>
+    <div class="opt">
+      <label class="f">Heure de départ<input type="time" id="start" value="10:30"></label>
+      <label class="f">Minutes par arrêt<input type="number" id="svc" min="0" max="30" step="0.5" value="2"></label>
+    </div>
+    
+  </div>
+  <div><button class="primary" id="go">Calculer la tournée</button><div class="prog hide" id="prog"><i></i></div><div class="msg" id="msg" role="status"></div></div>
+</section>
+<section class="out">
+  <div class="card empty" id="empty"><p>Ajoute les colis d'au moins un client, puis calcule. Ou regarde d'abord ce que ça donne avec des colis inventés.</p><button id="demo">Voir un exemple</button></div>
+  <div id="res" class="out hide">
+    <div class="card" id="sum"></div>
+    <div id="bad"></div>
+    <div id="legend"></div>
+    <div id="map"></div>
+    <div class="card"><div class="bar"><h2 style="margin:0">Feuille de route</h2><div class="row"><button id="send" class="hide" style="background:var(--go);color:#fff;border-color:var(--go);font-weight:650">Envoyer au chauffeur</button><button id="scan" style="background:var(--go);color:#fff;border-color:var(--go);font-weight:650">Scanner les colis</button><button id="road">Affiner sur la vraie route</button><button id="wa">Copier pour WhatsApp</button><button id="csv">Télécharger pour Excel</button><button id="pr">Imprimer</button></div></div><ol class="stops" id="list"></ol><div id="fini" style="border-top:1px solid var(--line);padding-top:12px"></div></div>
+  </div>
+</section>
+</main>
+<dialog id="dlg"><h2 id="dt"></h2><div class="info">Une adresse par ligne, ou un tableau copié depuis Excel avec sa ligne de titres.</div><textarea id="ta" placeholder="12 rue de Nancy 88000 Épinal"></textarea><div class="row"><button id="dn">Annuler</button><button id="dy" class="primary" style="width:auto">Ajouter</button></div></dialog>
+<dialog id="col"><h2>Quelles colonnes utiliser ?</h2><div class="info" id="colinfo"></div><div class="opt" id="cols"></div><div class="row" style="margin-top:14px"><button id="cn">Annuler</button><button id="cy" class="primary" style="width:auto">Ajouter ces colis</button></div></dialog>
+<dialog id="sc"><div class="bar"><h2 style="margin:0">Scanner les colis</h2><button id="scx">Fermer</button></div>
+<div id="scv"><video id="vid" playsinline muted></video><i></i></div>
+<div id="scr" aria-live="assertive"></div>
+<form id="scf" class="row"><input type="text" id="sct" placeholder="Ou tape le numéro du colis" autocomplete="off" style="flex:1 1 160px;width:auto"><button>Chercher</button><button type="button" id="scp">Prendre une photo</button></form>
+<input type="file" id="sci" class="hide" accept="image/*" capture="environment">
+<div class="info" id="scn"></div></dialog>
+<script>/*LEAFLET_JS*/</script>
+<script>/*ZXING_JS*/</script>
+<script>/*CORE_JS*/</script>
+<script>/*DEMO_JS*/</script>
+<script>/*APP_JS*/</script>
+</body></html>

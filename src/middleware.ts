@@ -15,8 +15,8 @@ const DEFAULT_PATHS: Record<string, string> = {
 const ALLOWED_PREFIXES: Record<string, string[]> = {
   admin: ['/dispatch', '/driver'],
   owner: ['/dispatch', '/driver'],
-  dispatcher: ['/dispatch/runs', '/driver'],
-  manager: ['/dispatch/runs', '/driver'],
+  dispatcher: ['/dispatch/runs', '/dispatch/optimisation', '/driver'],
+  manager: ['/dispatch/runs', '/dispatch/optimisation', '/driver'],
   hr: ['/dispatch/hr'],
   finance: ['/dispatch/dashboard', '/dispatch/retroactive'],
   driver: ['/driver'],

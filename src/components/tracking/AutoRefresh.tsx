@@ -23,7 +23,7 @@ export function AutoRefresh({ seconds = 60 }: { seconds?: number }) {
   const hh = last.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+    <span suppressHydrationWarning className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
       <RefreshCw className="w-3 h-3 text-emerald-500" />
       Actualisation auto · {hh}
     </span>

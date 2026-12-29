@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { LayoutDashboard, Route, Truck, Users, ShieldAlert, BarChart3, Settings, Briefcase, History, CreditCard, Menu, Map, Lock, Radio, Clock, ClipboardCheck, ShieldCheck } from "lucide-react";
+import { LayoutDashboard, Route, Truck, Users, ShieldAlert, BarChart3, Settings, Briefcase, History, CreditCard, Menu, Map, Lock, Radio, Clock, ClipboardCheck, ShieldCheck, Waypoints } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
@@ -12,6 +12,7 @@ const navItems = [
   { name: "Mise en route", href: "/dispatch/mise-en-route", icon: ClipboardCheck },
   { name: "Contrôle données", href: "/dispatch/controle", icon: ShieldCheck },
   { name: "Exploitation & Flotte", href: "/dispatch/runs", icon: Route },
+  { name: "Tournée commune", href: "/dispatch/optimisation", icon: Waypoints },
   { name: "RH", href: "/dispatch/hr", icon: Users },
   { name: "Simulateur / Reprise", href: "/dispatch/retroactive", icon: History },
   { name: "Suivi Livraisons", href: "/dispatch/tracking", icon: Radio },
@@ -29,10 +30,10 @@ const navItems = [
 ];
 
 const allowedPaths: Record<string, string[]> = {
-  admin: ['/dispatch/mise-en-route', '/dispatch/controle', '/dispatch/dashboard', '/dispatch/runs', '/dispatch/hr', '/dispatch/retroactive', '/dispatch/tracking', '/dispatch/settings', '/dispatch/settings/billing', '/driver'],
-  owner: ['/dispatch/mise-en-route', '/dispatch/controle', '/dispatch/dashboard', '/dispatch/runs', '/dispatch/hr', '/dispatch/retroactive', '/dispatch/tracking', '/dispatch/direction', '/dispatch/settings', '/dispatch/settings/billing', '/super-admin', '/driver'],
-  dispatcher: ['/dispatch/runs', '/driver'],
-  manager: ['/dispatch/runs', '/driver'],
+  admin: ['/dispatch/mise-en-route', '/dispatch/controle', '/dispatch/dashboard', '/dispatch/runs', '/dispatch/optimisation', '/dispatch/hr', '/dispatch/retroactive', '/dispatch/tracking', '/dispatch/settings', '/dispatch/settings/billing', '/driver'],
+  owner: ['/dispatch/mise-en-route', '/dispatch/controle', '/dispatch/dashboard', '/dispatch/runs', '/dispatch/optimisation', '/dispatch/hr', '/dispatch/retroactive', '/dispatch/tracking', '/dispatch/direction', '/dispatch/settings', '/dispatch/settings/billing', '/super-admin', '/driver'],
+  dispatcher: ['/dispatch/runs', '/dispatch/optimisation', '/driver'],
+  manager: ['/dispatch/runs', '/dispatch/optimisation', '/driver'],
   hr: ['/dispatch/hr'],
   finance: ['/dispatch/mise-en-route', '/dispatch/controle', '/dispatch/dashboard', '/dispatch/retroactive'],
 };
@@ -130,7 +131,8 @@ function SidebarContent({ userRole, isSuperAdmin, userPermissions = {}, planFeat
              return null;
           }
           // Suivi Livraisons : interface INTERNE, reservee a notre societe (compte maitre). Jamais visible chez les abonnes.
-          if (item.name === "Suivi Livraisons" && !isMasterOrg) {
+          // Tournee commune : en rodage chez nous avant d'etre proposee aux abonnes.
+          if ((item.name === "Suivi Livraisons" || item.name === "Tournée commune") && !isMasterOrg) {
              return null;
           }
 
