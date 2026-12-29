@@ -47,7 +47,7 @@ export default async function OptimisationPage() {
       date: t.date,
       km: t.km,
       colis: t.stops.reduce((n, s) => n + s.p.length, 0),
-      clients: t.clients.filter((_, i) => t.stops.some((s) => s.p.some(([c]) => c === i))),
+      carte: { depot: t.depot, arrivee: t.arrivee, clients: t.clients, stops: t.stops, mode: t.mode, done: t.done },
       ...resumeAvancement(t),
     }];
   });

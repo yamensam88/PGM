@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { publierTournee, supprimerTournee } from "@/lib/tournee-actions";
-import type { ClientTournee } from "@/lib/tournee-commune";
+import type { Tournee, Avancement } from "@/lib/tournee-commune";
+import { CarteTournee } from "@/components/tournee/CarteTournee";
 
 export type SuiviTournee = {
-  id: string; chauffeur: string; date: string; km: number; colis: number; clients: ClientTournee[];
+  id: string; chauffeur: string; date: string; km: number; colis: number; carte: Pick<Tournee, "depot" | "arrivee" | "clients" | "stops" | "mode"> & { done: Avancement };
   total: number; livres: number; echecs: number; restants: number; dernier: string | null; pct: number;
 };
 type Chauffeur = { id: string; nom: string; compte: boolean };
@@ -36,6 +37,8 @@ export function OptimisationTournees({ chauffeurs, suivi, aujourdhui, jourPropos
   const [date, setDate] = useState(jourPropose);
   const [avis, setAvis] = useState<{ texte: string; confirmer: boolean } | null>(null);
   const [aSupprimer, setASupprimer] = useState("");
+  // La premiere tournee montre sa carte d'office ; les autres au clic, pour ne pas charger dix cartes.
+  const [cartes, setCartes] = useState<Record<string, boolean>>({});
   const [enCours, lancer] = useTransition();
 
   useEffect(() => {
@@ -48,6 +51,7 @@ export function OptimisationTournees({ chauffeurs, suivi, aujourdhui, jourPropos
     window.addEventListener("message", recevoir);
     return () => window.removeEventListener("message", recevoir);
   }, []);
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("vue") === "suivre") setVue("suivre"); }, []);
   const fermer = useCallback(() => { setEnvoi(null); setAvis(null); }, []);
   useEffect(() => {
     if (!envoi) return;
@@ -98,7 +102,10 @@ export function OptimisationTournees({ chauffeurs, suivi, aujourdhui, jourPropos
         </div>
       ) : (
         <ul className="space-y-3">
-          {suivi.map((t) => (
+          {suivi.map((t, rang) => {
+            const carteOuverte = cartes[t.id] ?? rang === 0;
+            const presents = t.carte.clients.filter((_, i) => t.carte.stops.some((s) => s.p.some(([c]) => c === i)));
+            return (
             <li key={t.id} className="rounded-2xl border border-slate-200 bg-white p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                 <h3 className="text-lg font-extrabold text-slate-900">{t.chauffeur}</h3>
@@ -114,7 +121,7 @@ export function OptimisationTournees({ chauffeurs, suivi, aujourdhui, jourPropos
                 {t.dernier && <span suppressHydrationWarning>. Dernier pointage à {new Date(t.dernier).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}</span>}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {t.clients.map((c) => <span key={c.nom} className="rounded-md px-2.5 py-1 text-sm font-bold" style={{ background: c.col, color: c.txt }}>{c.nom}</span>)}
+                {presents.map((c) => <span key={c.nom} className="rounded-md px-2.5 py-1 text-sm font-bold" style={{ background: c.col, color: c.txt }}>{c.nom}</span>)}
                 <span className="grow" />
                 {aSupprimer === t.id ? (
                   <>
@@ -124,13 +131,16 @@ export function OptimisationTournees({ chauffeurs, suivi, aujourdhui, jourPropos
                   </>
                 ) : (
                   <>
+                    <button type="button" aria-expanded={carteOuverte} onClick={() => setCartes((x) => ({ ...x, [t.id]: !carteOuverte }))} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-800 hover:border-indigo-400">{carteOuverte ? "Masquer la carte" : "Voir la carte"}</button>
                     <Link href={`/driver/tournee?id=${t.id}`} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-800 hover:border-indigo-400">Voir comme le chauffeur</Link>
                     <button type="button" onClick={() => setASupprimer(t.id)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:text-rose-700">Supprimer</button>
                   </>
                 )}
               </div>
+              {carteOuverte && <CarteTournee {...t.carte} chauffeur={t.chauffeur} />}
             </li>
-          ))}
+            );
+          })}
         </ul>
       ))}
 

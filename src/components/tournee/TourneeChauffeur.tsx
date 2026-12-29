@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pointerArret } from "@/lib/tournee-actions";
 import { heure, lienWaze, resumeAvancement, type Avancement, type StatutArret, type TourneeEnregistree } from "@/lib/tournee-commune";
+import { CarteTournee } from "@/components/tournee/CarteTournee";
 import { ScannerColis } from "@/components/tournee/ScannerColis";
 
 type Attente = Record<string, { s: StatutArret | null; at: string }>;
@@ -134,7 +135,7 @@ export function TourneeChauffeur({ id, tournee, aujourdhui, apercu }: { id: stri
 
   return (
     <div className="space-y-4">
-      {apercu && <p className="rounded-xl bg-indigo-100 px-4 py-3 text-sm font-semibold text-indigo-900">Aperçu de la tournée de {apercu}. Le pointage est réservé au chauffeur. <Link href="/dispatch/optimisation" className="underline">Retour</Link></p>}
+      {apercu && <p className="rounded-xl bg-indigo-100 px-4 py-3 text-sm font-semibold text-indigo-900">Aperçu de la tournée de {apercu}. Le pointage est réservé au chauffeur. <Link href="/dispatch/optimisation?vue=suivre" className="underline">Retour</Link></p>}
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4">
         <div className="flex items-baseline justify-between gap-3">
@@ -150,6 +151,8 @@ export function TourneeChauffeur({ id, tournee, aujourdhui, apercu }: { id: stri
         {erreur && <p className="mt-2 text-sm font-semibold text-rose-700" role="alert">{erreur}</p>}
         <button type="button" onClick={() => setScan(true)} className="mt-3 w-full rounded-xl border-2 border-indigo-600 py-3 text-base font-extrabold text-indigo-700 active:bg-indigo-50">Scanner les colis pour les numéroter</button>
       </section>
+
+      {apercu && <CarteTournee depot={tournee.depot} arrivee={tournee.arrivee} clients={tournee.clients} stops={tournee.stops} mode={tournee.mode} done={done} chauffeur={apercu} />}
 
       {prochain >= 0 ? (
         <section ref={carte} aria-label="Prochain arrêt" className="scroll-mt-20 rounded-2xl border border-zinc-300 bg-white p-4 shadow-sm">
