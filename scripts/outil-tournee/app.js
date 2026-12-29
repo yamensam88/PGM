@@ -71,14 +71,36 @@ async function askGeo(url) {
     await new Promise((z) => setTimeout(z, 700 * (k + 1)));
   }
 }
-async function geocode(query, cp) {
-  const k = plain(query) + "|" + (cp || ""); if (cache.has(k)) return cache.get(k);
-  const ask = async (withCp) => {
-    const j = await askGeo(`${API}/geocodage/search?limit=1&q=${encodeURIComponent(query.slice(0, 190))}${withCp ? "&postcode=" + cp : ""}`);
-    const f = j.features?.[0]; if (!f) return null;
-    const p = f.properties; return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], label: `${p.name}, ${p.postcode} ${p.city}`, name: p.name, city: p.city, cp: p.postcode, type: p.type, score: p.score };
+// Sans code postal (export GoFo) : on trouve d'abord la commune autour du départ, puis on cherche la rue dans cette commune seulement.
+const communes = new Map();
+function communesDe(ville, pres) {
+  const k = plain(ville) + "|" + pres.lat + "|" + pres.lon;
+  if (!communes.has(k)) {
+    const r = askGeo(`${API}/geocodage/search?limit=8&type=municipality&q=${encodeURIComponent(ville.slice(0, 100))}&lat=${pres.lat}&lon=${pres.lon}`).then((j) => {
+      const l = (j.features || []).map((f) => ({ code: f.properties.citycode, nom: f.properties.city || f.properties.name, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] })).filter((c) => c.code && haversine(pres, c) < 150 && sameTown(ville, c.nom));
+      const exact = l.filter((c) => plain(c.nom) === plain(ville)); return exact.length ? exact : l;
+    });
+    r.catch(() => communes.delete(k)); communes.set(k, r);
+  }
+  return communes.get(k);
+}
+async function geocode(query, cp, ville, pres) {
+  const k = plain(query) + "|" + (cp || "") + "|" + plain(ville || ""); if (cache.has(k)) return cache.get(k);
+  const ask = async (q, plus, n = 1) => {
+    const j = await askGeo(`${API}/geocodage/search?limit=${n}&q=${encodeURIComponent(q.slice(0, 190))}${plus}`);
+    return (j.features || []).map((f) => { const p = f.properties; return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], label: `${p.name}, ${p.postcode} ${p.city}`, name: p.name, city: p.city, cp: p.postcode, type: p.type, score: p.score, oldcity: p.oldcity }; });
   };
-  const hit = (/^\d{5}$/.test(cp || "") && (await ask(true))) || (await ask(false));
+  const bonne = (h) => h && sameStreet(query, h.name || "", ville);
+  const essais = [...new Set([query, courte(query, ville)])];
+  let hit = null;
+  if (/^\d{5}$/.test(cp || "")) for (const q of essais) { const h = (await ask(q, "&postcode=" + cp))[0]; if (bonne(h)) { hit = h; break; } hit = hit || h || null; }
+  else if (ville && pres) {
+    const lieux = await communesDe(ville, pres), pris = [];
+    for (const c of lieux) for (const q of essais) { const l = await ask(q, "&citycode=" + c.code, 5), h = l.find(bonne); if (h) { pris.push(h); break; } hit = hit || l[0] || null; }
+    // Deux communes au nom voisin ont la même rue : on ne choisit pas en silence.
+    if (pris.length) hit = pris.length > 1 ? { ...pris[0], doute: true } : pris[0];
+  }
+  if (!bonne(hit)) { const h = (await ask(query, pres && !cp ? `&lat=${pres.lat}&lon=${pres.lon}` : ""))[0]; if (!hit || (bonne(h) && (!pres || haversine(pres, h) < 150))) hit = h || hit; }
   cache.set(k, hit); return hit;
 }
 async function pool(items, size, fn, tick) { let n = 0, i = 0; await Promise.all(Array.from({ length: size }, async () => { while (i < items.length) { const x = items[i++]; await fn(x); tick?.(++n / items.length); } })); }
@@ -92,8 +114,8 @@ async function run() {
     const d = await geocode($("depot").value.trim(), ($("depot").value.match(/\b\d{5}\b/) || [])[0]);
     if (!d) throw new Error("Adresse de départ introuvable.");
     await pool(all.filter((p) => p.lat === undefined), 6, async (p) => {
-      const h = await geocode(streetOnly(p.query), p.cp); p.status = judge(p, h);
-      if (h && !(p.cp && h.cp.slice(0, 2) !== p.cp.slice(0, 2))) Object.assign(p, { lat: h.lat, lon: h.lon, label: h.label }); else p.status = "introuvable";
+      const h = await geocode(streetOnly(p.query), p.cp, p.ville, d); p.status = judge(p, h);
+      if (h && (p.cp ? h.cp.slice(0, 2) === p.cp.slice(0, 2) : haversine(d, h) < 150)) Object.assign(p, { lat: h.lat, lon: h.lon, label: h.label }); else p.status = "introuvable";
     }, progress);
     say("Calcul de l'ordre…"); await new Promise((r) => setTimeout(r, 30));
     let end = null; if (mode() === "boucle") end = d;
@@ -204,7 +226,7 @@ document.addEventListener("click", (e) => {
   if (d.add) { const n = clients.length; clients.push({ nom: "Client " + (n + 1), code: "C" + (n + 1), col: COLORS.findIndex((_, k) => !clients.some((c) => c.col === k)), parcels: [], files: [] }); remember(); drawClients(); const f = document.querySelector(`[data-nom="${n}"]`); f.focus(); f.select(); }
   if (d.drop) { const c = clients.pop(); remember(); drawClients(); const left = clients.flatMap((x) => x.parcels); if (state && c.parcels.length) { if (left.length) compute(state.depot, left, state.end); else { state = null; $("res").classList.add("hide"); $("empty").classList.remove("hide"); } } say(`${c.nom} retiré.`); }
   if (d.clear) { clients[d.clear].parcels = []; clients[d.clear].files = []; drawClients(); }
-  if (d.fixgo) { const v = document.querySelector(`[data-fix="${d.fixgo}"]`).value.trim(); d.fixgo.split(",").forEach((k) => { const p = state.all[k]; p.query = v; p.cp = (v.match(/\b\d{5}\b/g) || [p.cp]).pop(); delete p.lat; delete p.lon; }); run(); }
+  if (d.fixgo) { const v = document.querySelector(`[data-fix="${d.fixgo}"]`).value.trim(); d.fixgo.split(",").forEach((k) => { const p = state.all[k]; p.query = v; p.ville = ""; p.cp = (v.match(/\b\d{5}\b/g) || [p.cp]).pop(); delete p.lat; delete p.lon; }); run(); }
 });
 document.addEventListener("change", (e) => {
   const d = e.target.dataset || {};

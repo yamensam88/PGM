@@ -207,14 +207,14 @@ function rowsToParcels(rows, det, client) {
     let q = adresse.replace(/\s+/g, " ");
     if (cp && !q.includes(cp)) q += " " + cp;
     if (ville && !plain(q).includes(plain(ville))) q += " " + ville;
-    out.push({ client, ref: g("colis") || `ligne ${head + 2 + i}`, query: q.trim(), cp: cp || (q.match(/\b\d{5}\b/g) || []).pop() || "" });
+    out.push({ client, ref: g("colis") || `ligne ${head + 2 + i}`, query: q.trim(), ville, cp: cp || (q.match(/\b\d{5}\b/g) || []).pop() || "" });
   });
   return out;
 }
 // Étage, appartement, bâtiment… : utiles au chauffeur, gênants pour trouver la rue. L'adresse affichée reste entière.
 function streetOnly(q) {
   return q.replace(/^[^\d,]{2,40},\s*(?=\d+\s*(?:bis|ter|[a-z]\b)?\s*,?\s*[a-zà-ÿ])/i, "").replace(/,?\s*\b(?:FRA|France)\s*$/i, "").replace(/[,;(\-]?\s*\b(?:\d+\s*(?:er|e|è?me|eme)|rdc|rez)\s*(?:[ée]tage|de chauss[ée]e|[ée]t\b)\)?/gi, " ")
-    .replace(/[,;(\-]?\s*\b(?:app|apt|appt|appart|appartement|bat|b[âa]t|b[âa]timent|esc|escalier|porte|interphone|digicode)\b\.?\s*(?:n°?\s*)?(?:[a-z]?\d{1,4}[a-z]?|[a-z])\b(?!['’])\)?/gi, " ")
+    .replace(/[,;(\-]?\s*\b(?:app|apt|appt|aprt|appart|appartement|logement|logt|bat|b[âa]t|b[âa]timent|esc|escalier|porte|interphone|digicode)\b\.?\s*(?:n°?\s*)?(?:[a-z]?\d{1,4}[a-z]?|[a-z])\b(?!['’])\)?/gi, " ")
     .replace(/\s+,/g, ",").replace(/\s+/g, " ").trim();
 }
 const TYPES = { rue: "rue", r: "rue", avenue: "avenue", av: "avenue", ave: "avenue", boulevard: "boulevard", bd: "boulevard", bld: "boulevard", place: "place", pl: "place", route: "route", rte: "route", chemin: "chemin", che: "chemin", chem: "chemin", ch: "chemin", impasse: "impasse", imp: "impasse", allee: "allee", all: "allee", quai: "quai", square: "square", faubourg: "faubourg", fg: "faubourg" };
@@ -231,8 +231,25 @@ function near(a, b) {
   for (let i = 1; i <= a.length; i++) { const r = [i]; for (let k = 1; k <= b.length; k++) r[k] = Math.min(p[k] + 1, r[k - 1] + 1, p[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1)); p = r; }
   return p[b.length] <= max;
 }
-function sameStreet(query, name) {
-  const q = streetWords(query.replace(/\b\d{5}\b.*$/, "")), h = streetWords(name);
+// Sans code postal, la commune fait la preuve. « St Dié » vaut « Saint-Dié-des-Vosges » ; « Nancy » ne vaut pas « Épinal ».
+function sameTown(a, b) {
+  const w = (s) => plain(s).split(" ").filter((x) => x && !SMALL.has(x) && x !== "cedex" && !/^\d+$/.test(x)).map((x) => SHORT[x] || x);
+  const [c, l] = [w(a), w(b)].sort((x, y) => x.length - y.length);
+  return c.length > 0 && c.every((x) => l.some((y) => near(x, y))) && near(c[0], l[0]);
+}
+const rueSeule = (query, ville) => {
+  const q = query.replace(/\b\d{5}\b.*$/, ""); if (q !== query || !ville) return q;
+  return q.toLowerCase().endsWith(ville.toLowerCase()) ? q.slice(0, -ville.length) : q;
+};
+// Quand l'adresse complète ne donne rien, on réessaie sans ce qui est écrit pour le livreur (« maison », « à droite », « tout au-dessus »…).
+function courte(q, ville) {
+  let s = rueSeule(q.replace(/(\b\d{5}\b).*$/, "$1"), ville).replace(/[’`]/g, "'").trim();
+  const c = s.replace(/[\s,;(\-]+(?:maison|logement|r[ée]sidence|immeuble|droite|gauche|chez|derri[èe]re|face|au fond|tout au|en face|portail|sonnette|bo[iî]te|[ée]tage|b[âa]timent|b[âa]t|appartement|apt|appt|aprt)\b.*$/i, "");
+  if (streetWords(c).words.length) s = c;
+  return (s.replace(/[\s,]+$/, "") + " " + ((q.match(/\b\d{5}\b/) || [""])[0]) + " " + (ville || "")).replace(/\s+/g, " ").trim();
+}
+function sameStreet(query, name, ville) {
+  const q = streetWords(rueSeule(query, ville)), h = streetWords(name);
   if (!h.words.length || (q.type && h.type && q.type !== h.type)) return false;
   const hit = h.words.map((x) => q.words.some((y) => near(x, y)));
   return hit[hit.length - 1] && hit.filter(Boolean).length * 2 >= hit.length;
@@ -240,10 +257,12 @@ function sameStreet(query, name) {
 // ok : sûre. numero : bonne rue, numéro absent de la base. verifier : la rue trouvée n'est pas celle demandée, ou la commune est douteuse.
 function judge(parcel, hit) {
   if (!hit) return "introuvable";
-  if (!sameStreet(parcel.query, hit.name || "")) return "verifier";
+  if (hit.doute) return "verifier";
+  if (!sameStreet(parcel.query, hit.name || "", parcel.ville)) return "verifier";
   if (parcel.cp && hit.cp && parcel.cp !== hit.cp && !(" " + plain(parcel.query) + " ").includes(" " + plain(hit.city || "?") + " ")) return "verifier";
+  if (!parcel.cp && parcel.ville && ![hit.city, hit.oldcity].some((v) => v && sameTown(parcel.ville, v))) return "verifier";
   if (hit.type === "housenumber") return "ok";
-  return /^\D{0,12}\d/.test(streetOnly(parcel.query).replace(/\b\d{5}\b.*$/, "")) ? "numero" : "ok";
+  return /^\D{0,12}\d/.test(rueSeule(streetOnly(parcel.query), parcel.ville)) ? "numero" : "ok";
 }
 function groupStops(parcels) {
   const m = new Map();
@@ -256,4 +275,4 @@ function groupStops(parcels) {
   return [...m.values()];
 }
 const legMinutes = (km) => (km <= 0 ? 0 : (km / (km < 1 ? 18 : km < 4 ? 32 : 48)) * 60);
-if (typeof module !== "undefined") module.exports = { streetOnly, sameStreet, nearToFar, haversine, roadKm, optimise, tourKm, neighbourPairs, parseCsv, detectColumns, rowsToParcels, judge, groupStops, pairKey, plain, legMinutes };
+if (typeof module !== "undefined") module.exports = { sameTown, courte, streetOnly, sameStreet, nearToFar, haversine, roadKm, optimise, tourKm, neighbourPairs, parseCsv, detectColumns, rowsToParcels, judge, groupStops, pairKey, plain, legMinutes };
