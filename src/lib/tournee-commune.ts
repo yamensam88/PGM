@@ -102,6 +102,53 @@ export function lireTournee(brut: unknown): Tournee {
   };
 }
 
+/**
+ * Preparation : les colis deja places et leur partage entre chauffeurs, avant tout envoi.
+ * Elle permet de preparer sur un ordinateur et de reprendre sur un telephone. Effacee
+ * au bout de sept jours comme les tournees.
+ */
+export const EVENT_PREPARATION = "tournee_preparation";
+/** [client, numero, adresse cherchee, ville, code postal, lat, lon, adresse trouvee, statut] */
+export type ColisPrepare = [number, string, string, string, string, number | null, number | null, string, string];
+export type Preparation = {
+  v: 1; mode: Tournee["mode"]; depot: PointTournee; arrivee: PointTournee | null;
+  depart: string; svc: number; nb: string; maxh: number;
+  clients: { nom: string; col: number }[]; tours: ColisPrepare[][]; hors: ColisPrepare[];
+};
+export type ResumePreparation = { titre: string; par: string; le: string };
+
+export function lirePreparation(brut: unknown): Preparation {
+  const o = (brut ?? {}) as Record<string, unknown>;
+  const clients = (Array.isArray(o.clients) ? o.clients : []).map((c, i) => {
+    const x = (c ?? {}) as Record<string, unknown>;
+    return { nom: texte(x.nom, 60) || `Client ${i + 1}`, col: Math.round(nombre(x.col, 0, 6)) };
+  });
+  if (!clients.length || clients.length > 6) throw new Error("Préparation illisible : clients manquants.");
+  let n = 0;
+  const colis = (v: unknown): ColisPrepare => {
+    const q = Array.isArray(v) ? v : [];
+    if (!Number.isInteger(q[0]) || q[0] < 0 || q[0] >= clients.length) throw new Error("Préparation illisible : client inconnu.");
+    if (++n > MAX_COLIS) throw new Error(`Préparation trop lourde : ${MAX_COLIS} colis au maximum.`);
+    const place = q[5] !== null && q[5] !== undefined;
+    return [q[0], texte(q[1], 60), texte(q[2], 200), texte(q[3], 80), texte(q[4], 10), place ? nombre(q[5], -90, 90) : null, place ? nombre(q[6], -180, 180) : null, texte(q[7], 200),
+      ["ok", "numero", "verifier", "introuvable"].includes(q[8]) ? q[8] : "verifier"];
+  };
+  const tours = (Array.isArray(o.tours) ? o.tours : []).map((t) => (Array.isArray(t) ? t : []).map(colis));
+  if (!tours.length || tours.length > 20 || tours.some((t) => !t.length || t.some((c) => c[5] === null))) throw new Error("La préparation est vide ou incomplète.");
+  return {
+    v: 1, mode: o.mode === "loin" || o.mode === "choix" ? o.mode : "boucle",
+    depot: point(o.depot), arrivee: o.mode === "choix" ? point(o.arrivee) : null,
+    depart: /^\d{2}:\d{2}$/.test(String(o.depart)) ? String(o.depart) : "10:30",
+    svc: nombre(o.svc, 0, 60), nb: /^(min|\d{1,2})$/.test(String(o.nb)) ? String(o.nb) : "1", maxh: nombre(o.maxh, 1, 24),
+    clients, tours, hors: (Array.isArray(o.hors) ? o.hors : []).map(colis),
+  };
+}
+export function titrePreparation(p: Preparation): string {
+  const tous = [...p.tours.flat(), ...p.hors];
+  const noms = p.clients.filter((_, i) => tous.some((c) => c[0] === i)).map((c) => c.nom).join(", ");
+  return `${noms} : ${tous.length} colis, ${p.tours.length} tournée${p.tours.length > 1 ? "s" : ""}`;
+}
+
 /** Relit une tournee stockee ; null si la ligne est abimee, plutot qu'une page en erreur. */
 export function relireTournee(json: unknown): TourneeEnregistree | null {
   try {

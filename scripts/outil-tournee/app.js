@@ -15,7 +15,7 @@ const paint = () => clients.forEach((c, i) => { document.documentElement.style.s
 const tint = (i) => `--c:var(--c${i});--t:var(--t${i})`;
 const inStop = (s) => clients.map((_, i) => i).filter((i) => s.parcels.some((p) => p.client === i));
 const cache = new Map(), known = new Map();
-let state = null, map = null, layer = null, lines = null, busy = false;
+let state = null, tours = [], rang = 0, map = null, layer = null, lines = null, busy = false;
 
 function drawClients() {
   paint();
@@ -31,7 +31,7 @@ function progress(x) { $("prog").classList.toggle("hide", x === null); if (x !==
 function add(i, rows, name) {
   const det = detectColumns(rows);
   const width = Math.max(0, ...rows.map((r) => r.length));
-  if (width > 1 && det.head < 0) return askColumns(i, rows, det, name);
+  if (width > 1 && det.head < 0 && (det.map.cp < 0 || det.map.colis < 0)) return askColumns(i, rows, det, name);
   finishAdd(i, rowsToParcels(rows, det, i), name, det.head >= 0 ? rows[det.head][det.map.adresse] : "");
 }
 function finishAdd(i, ps, name, via) {
@@ -117,34 +117,56 @@ async function run() {
       const h = await geocode(streetOnly(p.query), p.cp, p.ville, d); p.status = judge(p, h);
       if (h && (p.cp ? h.cp.slice(0, 2) === p.cp.slice(0, 2) : haversine(d, h) < 150)) Object.assign(p, { lat: h.lat, lon: h.lon, label: h.label }); else p.status = "introuvable";
     }, progress);
-    say("Calcul de l'ordre…"); await new Promise((r) => setTimeout(r, 30));
+    say($("nb").value === "1" ? "Calcul de l'ordre…" : "Je partage les colis entre les chauffeurs…"); await new Promise((r) => setTimeout(r, 30));
     let end = null; if (mode() === "boucle") end = d;
     if (mode() === "choix") { const q = $("fin").value.trim(); if (!q) throw new Error("Écris l'adresse d'arrivée."); end = await geocode(q, (q.match(/\b\d{5}\b/) || [])[0]); if (!end) throw new Error("Adresse d'arrivée introuvable."); }
-    compute(d, all, end); say(`Départ : ${d.label}.` + (mode() === "choix" ? ` Arrivée : ${end.label}.` : ""));
+    const note = calcul(d, all, end); say(`Départ : ${d.label}.` + (mode() === "choix" ? ` Arrivée : ${end.label}.` : "") + note);
   } catch (e) { say(/fetch|network|service/i.test(e.message) ? NET : e.message, true); }
   busy = false; $("go").disabled = false; progress(null);
 }
 const mode = () => document.querySelector("[name=mode]:checked").value;
 const solve = (depot, stops, end, opt) => (end ? optimise(depot, stops, { ...opt, end }) : nearToFar(depot, stops, opt));
 // end : point d'arrivée (le départ lui-même pour une boucle), ou null pour « du plus près au plus loin ».
-function compute(depot, all, end) {
-  const opt = { known };
-  const stops = groupStops(all);
-  const best = solve(depot, stops, end, { ...opt, budgetMs: 1200 });
+// donne : ordre déjà connu (préparation reprise), sinon on le calcule.
+function plan(depot, all, end, { budget = 1200, donne = false } = {}) {
+  const opt = { known }, stops = groupStops(all);
+  const best = donne ? { order: stops.map((_, i) => i), km: tourKm(depot, stops, end || false, known) } : solve(depot, stops, end, { ...opt, budgetMs: budget });
   // Une boucle se fait dans les deux sens pour la même distance : on commence toujours par le bout le plus proche.
-  if (end && haversine(depot, end) === 0 && best.order.length > 1 && haversine(depot, stops[best.order[0]]) > haversine(depot, stops[best.order.at(-1)])) best.order.reverse();
-  const apart = clients.map((c, i) => { const ps = all.filter((p) => p.client === i), s = groupStops(ps); return s.length ? { i, n: ps.length, stops: s, ...solve(depot, s, end, { ...opt, budgetMs: 500 }) } : null; }).filter(Boolean);
-  state = { depot, all, stops, seq: best.order.map((k) => stops[k]), km: best.km, apart, end, mode: mode(), exact: false, geo: null };
-  render();
+  if (!donne && end && haversine(depot, end) === 0 && best.order.length > 1 && haversine(depot, stops[best.order[0]]) > haversine(depot, stops[best.order.at(-1)])) best.order.reverse();
+  const seuls = clients.map((_, i) => all.filter((p) => p.client === i && p.lat !== undefined));
+  const apart = seuls.filter((x) => x.length).length < 2 ? [] : seuls.map((ps, i) => { const s = groupStops(ps); return s.length ? { i, n: ps.length, stops: s, ...solve(depot, s, end, { ...opt, budgetMs: Math.min(500, budget) }) } : null; }).filter(Boolean);
+  return { depot, all, stops, seq: best.order.map((k) => stops[k]), km: best.km, apart, end, mode: mode(), exact: false, geo: null };
 }
-function timing() {
-  const svc = Math.max(0, +$("svc").value || 0), [h, m] = ($("start").value || "10:30").split(":").map(Number); let t = h * 60 + m, p = state.depot; const at = [];
-  for (const s of state.seq) { t += legMinutes(roadKm(p, s, known)); at.push(t); t += svc + 0.5 * (s.parcels.length - 1); p = s; }
-  if (state.end && state.seq.length) t += legMinutes(roadKm(p, state.end, known));
+// Recalcule la tournée affichée seulement (affinage sur la route).
+function compute(depot, all, end) { const pour = state?.pour; state = plan(depot, all, end); if (pour) state.pour = pour; tours[rang] = state; render(); }
+const minutes = () => Math.max(0, +$("svc").value || 0);
+// Partage entre chauffeurs, puis une tournée par chauffeur.
+function calcul(depot, all, end) {
+  const stops = groupStops(all), lost = all.filter((p) => p.lat === undefined), choix = $("nb").value, max = Math.max(1, +$("maxh").value || 9) * 60, o = { known, svc: minutes() };
+  let groupes = [stops], note = "";
+  if (stops.length > 1 && choix !== "1") {
+    if (choix === "min") {
+      const seul = dureeTournee(depot, optimise(depot, stops, { known, end, retour: !!end, budgetMs: 300 }).order.map((i) => stops[i]), end, o);
+      let k = Math.max(1, Math.floor(seul / max));
+      for (; ; k++) { groupes = repartir(depot, stops, k, end, o); const long = Math.max(...groupes.map((g) => dureeTournee(depot, g, end, o))); if (long <= max) break; if (k >= 12 || k >= stops.length) { note = ` Même à ${groupes.length} chauffeurs, une journée dépasse ${hm(max)}.`; break; } }
+    } else groupes = repartir(depot, stops, Math.min(+choix, stops.length), end, o);
+  }
+  tours = groupes.map((g) => plan(depot, [...g.flatMap((s) => s.parcels), ...lost], end, { budget: Math.max(300, 1200 / groupes.length) }));
+  rang = 0; state = tours[0] || null; if (state) render(); return note;
+}
+const villes = (t) => { const n = {}; t.seq.forEach((s) => { const v = ((s.found || s.label).match(/\d{5}\s+(.+)$/) || [])[1]; if (v) n[v] = (n[v] || 0) + s.parcels.length; }); return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 3).map((x) => x[0]).join(", "); };
+function drawTabs() {
+  const n = tours.length; $("tabs").classList.toggle("hide", n < 2); if (n < 2) return;
+  $("tabs").innerHTML = `<h2>${n} tournées, ${km(tours.reduce((s, t) => s + t.km, 0))} en tout</h2><div class="info" style="margin:-4px 0 10px">Durée : route et livraisons, sans la pause ni le chargement. Choisis une tournée pour la voir et l'envoyer.</div><div class="tabs">` + tours.map((t, i) => `<button data-tour="${i}" aria-pressed="${i === rang}"><b>Tournée ${i + 1}</b><span>${t.seq.reduce((s, x) => s + x.parcels.length, 0)} colis, ${hm(timing(t).total)}, ${km(t.km)}</span><small>${esc(villes(t))}</small>${t.pour ? `<small class="ok">Envoyée à ${esc(t.pour)}</small>` : ""}</button>`).join("") + "</div>";
+}
+function timing(st = state) {
+  const svc = Math.max(0, +$("svc").value || 0), [h, m] = ($("start").value || "10:30").split(":").map(Number); let t = h * 60 + m, p = st.depot; const at = [];
+  for (const s of st.seq) { t += legMinutes(roadKm(p, s, known)); at.push(t); t += svc + 0.5 * (s.parcels.length - 1); p = s; }
+  if (st.end && st.seq.length) t += legMinutes(roadKm(p, st.end, known));
   return { at, end: t, total: t - (h * 60 + m) };
 }
 function render() {
-  $("empty").classList.add("hide"); $("res").classList.remove("hide");
+  $("empty").classList.add("hide"); $("res").classList.remove("hide"); drawTabs();
   const { seq, apart, depot } = state, t = timing(), placed = seq.reduce((s, x) => s + x.parcels.length, 0), sep = apart.reduce((s, a) => s + a.km, 0), shared = seq.filter((s) => new Set(s.parcels.map((p) => p.client)).size > 1).length;
   $("sum").innerHTML = `<div class="stats"><div><div class="big">${seq.length} arrêts</div><div class="lab">pour ${placed} colis</div></div><div><div class="big">${km(state.km)}</div><div class="lab">${state.exact ? "mesurés sur la route" : "environ, à affiner"}</div></div><div><div class="big">${hm(t.total)}</div><div class="lab">fin vers ${clock(t.end)}</div></div></div>` +
     (apart.length > 1 ? `<p class="gain"><b>Séparément, il faudrait ${km(sep)}</b> en ${apart.length} tournées : ${apart.map((a) => `${esc(clients[a.i].nom)} ${km(a.km)}`).join(", ")}. Ensemble : ${km(state.km)}, soit <b>${km(sep - state.km)} de moins</b>.${shared ? ` ${shared} adresse${shared > 1 ? "s reçoivent" : " reçoit"} des colis de plusieurs clients.` : ""}</p>` : "");
@@ -217,14 +239,15 @@ function demo() {
   DEMO.road.forEach(([a, b, d]) => { const P = (i) => (i < 0 ? { lat: DEMO.depot[0], lon: DEMO.depot[1] } : { lat: DEMO.adr[i][3], lon: DEMO.adr[i][4] }); known.set(pairKey(P(a), P(b)), d); });
   drawClients(); const D = { lat: DEMO.depot[0], lon: DEMO.depot[1], label: "6 Chemin de la Godelle, 88390 Uxegney" };
   cache.set(plain(HOME) + "|88390", D); $("depot").value = HOME; if (mode() === "choix") { document.querySelector("[value=boucle]").checked = true; showMode(); }
-  compute(D, clients.flatMap((c) => c.parcels), mode() === "boucle" ? D : null); say("Colis inventés, dans de vraies rues du secteur.");
+  calcul(D, clients.flatMap((c) => c.parcels), mode() === "boucle" ? D : null); say("Colis inventés, dans de vraies rues du secteur.");
 }
 document.addEventListener("click", (e) => {
   const d = e.target.dataset || {};
   if (d.file) document.querySelector(`[data-input="${d.file}"]`).click();
   if (d.paste) { $("dt").textContent = "Coller les colis : " + clients[d.paste].nom; $("dlg").dataset.i = d.paste; $("ta").value = ""; $("dlg").showModal(); }
   if (d.add) { const n = clients.length; clients.push({ nom: "Client " + (n + 1), code: "C" + (n + 1), col: COLORS.findIndex((_, k) => !clients.some((c) => c.col === k)), parcels: [], files: [] }); remember(); drawClients(); const f = document.querySelector(`[data-nom="${n}"]`); f.focus(); f.select(); }
-  if (d.drop) { const c = clients.pop(); remember(); drawClients(); const left = clients.flatMap((x) => x.parcels); if (state && c.parcels.length) { if (left.length) compute(state.depot, left, state.end); else { state = null; $("res").classList.add("hide"); $("empty").classList.remove("hide"); } } say(`${c.nom} retiré.`); }
+  if (d.drop) { const c = clients.pop(); remember(); drawClients(); const left = clients.flatMap((x) => x.parcels); if (state && c.parcels.length) { if (left.length) calcul(state.depot, left, state.end); else { state = null; tours = []; $("res").classList.add("hide"); $("empty").classList.remove("hide"); } } say(`${c.nom} retiré.`); }
+  const o = e.target.closest?.("[data-tour]"); if (o && !busy) { rang = +o.dataset.tour; state = tours[rang]; render(); }
   if (d.clear) { clients[d.clear].parcels = []; clients[d.clear].files = []; drawClients(); }
   if (d.fixgo) { const v = document.querySelector(`[data-fix="${d.fixgo}"]`).value.trim(); d.fixgo.split(",").forEach((k) => { const p = state.all[k]; p.query = v; p.ville = ""; p.cp = (v.match(/\b\d{5}\b/g) || [p.cp]).pop(); delete p.lat; delete p.lon; }); run(); }
 });
@@ -233,7 +256,9 @@ document.addEventListener("change", (e) => {
   if (d.input) { [...e.target.files].forEach((f) => readFile(+d.input, f)); }
   if (d.color) { const n = +e.target.value, o = clients.findIndex((c) => c.col === n); if (o >= 0) clients[o].col = clients[d.color].col; clients[d.color].col = n; remember(); drawClients(); if (state) render(); }
   if (d.nom) { const c = clients[d.nom]; c.nom = e.target.value.trim() || c.nom; c.code = codeOf(c.nom); e.target.value = c.nom; e.target.previousElementSibling.textContent = c.code; remember(); say(`Nom enregistré : ${c.nom}.`); if (state) render(); }
-  if (state && ["start", "svc"].includes(e.target.id)) render();
+  if (e.target.id === "nb") $("maxbox").classList.toggle("hide", $("nb").value !== "min");
+  if (state && e.target.id === "start") render();
+  if (state && !busy && ["svc", "nb", "maxh"].includes(e.target.id)) { if (e.target.id === "svc" && $("nb").value === "1") render(); else { say("Je partage les colis entre les chauffeurs…"); setTimeout(() => say(calcul(state.depot, clients.flatMap((c) => c.parcels), state.end).trim()), 40); } }
   if (e.target.name === "mode") { showMode(); keep(); if (mode() === "choix" && !$("fin").value.trim()) { $("fin").focus(); say("Écris l'adresse d'arrivée, puis calcule."); } else if (state) run(); }
   if (["depot", "fin"].includes(e.target.id)) { keep(); if (state) say("Adresse changée : clique sur « Calculer la tournée »."); }
 });
@@ -309,7 +334,28 @@ function pourPgm() {
 }
 if (new URLSearchParams(location.search).has("pgm") && window.parent !== window) {
   document.body.classList.add("pgm"); $("send").classList.remove("hide");
-  $("send").onclick = () => state && window.parent.postMessage({ type: "tournee-commune", tournee: pourPgm(), hors: state.all.filter((p) => p.lat === undefined).length, aVerifier: state.seq.filter((s) => s.status === "verifier").length }, location.origin);
+  $("send").onclick = () => state && window.parent.postMessage({ type: "tournee-commune", tournee: pourPgm(), rang: rang + 1, total: tours.length, hors: state.all.filter((p) => p.lat === undefined).length, aVerifier: state.seq.filter((s) => s.status === "verifier").length }, location.origin);
+  $("garder").classList.remove("hide"); $("garder").onclick = () => state && window.parent.postMessage({ type: "tournee-preparation", preparation: preparation() }, location.origin);
+  window.addEventListener("message", (e) => {
+    if (e.origin !== location.origin || e.source !== window.parent) return;
+    if (e.data?.type === "tournee-reprendre") { try { reprendre(e.data.preparation); } catch { say("Cette préparation n'a pas pu être relue.", true); } }
+    if (e.data?.type === "tournee-envoyee" && tours[e.data.rang - 1]) { tours[e.data.rang - 1].pour = String(e.data.chauffeur); if (tours.length > 1) drawTabs(); }
+  });
+}
+// Préparation gardée dans PGM : les colis déjà placés et leur partage, pour la rouvrir sur un autre appareil.
+function preparation() {
+  const L = (p) => [p.client, p.ref, p.query, p.ville || "", p.cp || "", p.lat ?? null, p.lon ?? null, p.label || "", p.status || ""], P = (p) => ({ label: p.label, lat: p.lat, lon: p.lon });
+  return { mode: state.mode, depot: P(state.depot), arrivee: state.mode === "choix" ? P(state.end) : null, depart: $("start").value, svc: minutes(), nb: $("nb").value, maxh: +$("maxh").value || 9,
+    clients: clients.map((c) => ({ nom: c.nom, col: c.col })), tours: tours.map((t) => t.seq.flatMap((s) => s.parcels.map(L))), hors: state.all.filter((p) => p.lat === undefined).map(L) };
+}
+function reprendre(x) {
+  if (busy) return;
+  clients.length = 0; x.clients.forEach((c) => clients.push({ nom: c.nom, code: codeOf(c.nom), col: c.col, parcels: [], files: [] })); remember();
+  const O = ([client, ref, query, ville, cp, lat, lon, label, status]) => { const p = { client, ref, query, ville, cp, status }; if (lat !== null) Object.assign(p, { lat, lon, label }); const c = clients[client]; c.parcels.push(p); c.files = ["préparation enregistrée"]; return p; };
+  document.querySelector(`[name=mode][value="${x.mode}"]`).checked = true; $("depot").value = x.depot.label; if (x.arrivee) $("fin").value = x.arrivee.label; showMode();
+  $("start").value = x.depart; $("svc").value = x.svc; $("nb").value = x.nb; $("maxh").value = x.maxh; $("maxbox").classList.toggle("hide", x.nb !== "min");
+  const end = x.mode === "boucle" ? x.depot : x.arrivee, hors = x.hors.map(O);
+  tours = x.tours.map((t) => plan(x.depot, [...t.map(O), ...hors], end, { donne: true, budget: 200 })); rang = 0; state = tours[0]; drawClients(); render(); say("Préparation rouverte."); $("res").scrollIntoView({ block: "start" });
 }
 const HOME = $("depot").value;
 const showMode = () => { $("finbox").classList.toggle("hide", mode() !== "choix"); };

@@ -169,13 +169,33 @@ const FIELDS = {
   adresse: ["adresse de livraison", "adresse destinataire", "adresse complete", "delivery address", "receiver address", "adresse", "address", "rue", "street", "voie", "adr"],
   cp: ["code postal", "codepostal", "postal code", "postcode", "zip code", "zipcode", "zip", "cp"],
   ville: ["ville", "city", "commune", "localite", "town"],
-  colis: ["numero de suivi", "n de suivi", "tracking number", "tracking", "numero de colis", "n colis", "ref colis", "reference colis", "waybill", "barcode", "code barre", "colis", "parcel", "reference", "ref"],
+  colis: ["numero de commande commerciale", "numero de suivi", "n de suivi", "tracking number", "tracking", "numero de colis", "n colis", "ref colis", "reference colis", "waybill", "barcode", "code barre", "colis", "parcel", "reference", "ref"],
 };
+// Colonnes qui ressemblent aux bonnes sans l'être : expéditeur, retour, alertes, corrections (traitées à part).
+const PIEGE = /\b(?:shipper|return|expediteur|invalide|abnormal|abnormale|etiquette|modified|destination zip)\b/;
+const GPS = /latitude.*longitude/, CORRIGE = { adresse: "modified detail address", cp: "modified zip code", ville: "modified city" };
+function lirePosition(s) {
+  const m = String(s ?? "").match(/^\s*\(?(-?\d+\.\d+)\s*[,;]\s*(-?\d+\.\d+)\)?\s*$/); if (!m) return null;
+  const [a, b] = [+m[1], +m[2]], fr = (la, lo) => la > 41 && la < 51.5 && lo > -5.5 && lo < 10;
+  return fr(a, b) ? { lat: a, lon: b } : fr(b, a) ? { lat: b, lon: a } : null;
+}
+// Fichier sans titres (Colis Privé) : on reconnaît le code postal, la ville et le numéro de colis à leur contenu.
+function devineColonnes(rows, adresse) {
+  const w = Math.max(...rows.map((r) => r.length)), n = rows.length, map = { adresse, cp: -1, ville: -1, colis: -1 }; if (n < 5) return map;
+  const col = (c) => rows.map((r) => String(r[c] ?? "").trim()), part = (v, re) => v.filter((x) => re.test(x)).length / n;
+  for (let c = 0; c < w; c++) {
+    if (c === adresse) continue; const v = col(c);
+    if (map.cp < 0 && part(v, /^\d{5}$/) > 0.9 && new Set(v).size < n * 0.6) map.cp = c;
+    else if (map.colis < 0 && part(v, /^(?=.*\d{5})[A-Z0-9-]{8,30}$/i) > 0.9 && new Set(v).size > n * 0.95) map.colis = c;
+  }
+  if (map.cp >= 0) for (const c of [map.cp - 1, map.cp + 1]) if (map.ville < 0 && c >= 0 && c < w && c !== adresse && c !== map.colis && part(col(c), /^[^\d]{2,}$/) > 0.9) map.ville = c;
+  return map;
+}
 // Trouve la ligne d'en-tête et les colonnes utiles. Les autres colonnes (nom, téléphone…) sont ignorées.
 function detectColumns(rows) {
   let best = { head: -1, map: { adresse: -1, cp: -1, ville: -1, colis: -1 }, score: 0 };
   rows.slice(0, 15).forEach((r, i) => {
-    const cells = r.map((c) => (/\d/.test(c) ? "" : plain(c))), map = {}, used = new Set(); let score = 0;
+    const cells = r.map((c, k) => (/\d/.test(c) || PIEGE.test(plain(c)) || (rows.length > i + 1 && !rows.slice(i + 1).some((x) => String(x[k] ?? "").trim())) ? "" : plain(c))), map = {}, used = new Set(); let score = 0;
     for (const [f, names] of Object.entries(FIELDS)) {
       map[f] = -1;
       for (const exact of [true, false]) {
@@ -193,21 +213,23 @@ function detectColumns(rows) {
     // Pas d'en-tête : la colonne qui ressemble le plus à des adresses
     const w = Math.max(...rows.map((r) => r.length)); let bc = 0, bs = -1;
     for (let c = 0; c < w; c++) { const s = rows.filter((r) => /\b\d{5}\s+(?!x$)[a-z]|(^|\s)(rue|avenue|av|route|place|chemin|impasse|allee|lotissement|bd|boulevard)\s/i.test(plain(r[c]) + " x")).length; if (s > bs) { bs = s; bc = c; } }
-    best.map.adresse = bc;
+    best.map = devineColonnes(rows, bc);
   }
   return best;
 }
 function rowsToParcels(rows, det, client) {
-  const { map, head } = det, out = [];
+  const { map, head } = det, out = [], titres = head >= 0 ? rows[head].map(plain) : [];
+  const gps = titres.findIndex((t) => GPS.test(t)), neuf = Object.fromEntries(Object.entries(CORRIGE).map(([f, t]) => [f, titres.indexOf(t)]));
   rows.slice(head + 1).forEach((r, i) => {
-    const g = (f) => (map[f] >= 0 ? String(r[map[f]] ?? "").trim() : "");
+    const c = (k) => (k >= 0 ? String(r[k] ?? "").trim() : ""), corrige = !!c(neuf.adresse);
+    const g = (f) => (corrige && f in neuf && c(neuf[f])) || c(map[f]);
     let cp = g("cp").replace(/\.0$/, ""); if (/^\d{4}$/.test(cp)) cp = "0" + cp;
     const adresse = g("adresse"), ville = g("ville");
     if (!adresse && !cp && !ville) return;
     let q = adresse.replace(/\s+/g, " ");
     if (cp && !q.includes(cp)) q += " " + cp;
     if (ville && !plain(q).includes(plain(ville))) q += " " + ville;
-    out.push({ client, ref: g("colis") || `ligne ${head + 2 + i}`, query: q.trim(), ville, cp: cp || (q.match(/\b\d{5}\b/g) || []).pop() || "" });
+    out.push({ client, ref: g("colis") || `ligne ${head + 2 + i}`, query: q.trim(), ville, gps: corrige ? null : lirePosition(c(gps)), cp: cp || (q.match(/\b\d{5}\b/g) || []).pop() || "" });
   });
   return out;
 }
@@ -275,4 +297,54 @@ function groupStops(parcels) {
   return [...m.values()];
 }
 const legMinutes = (km) => (km <= 0 ? 0 : (km / (km < 1 ? 18 : km < 4 ? 32 : 48)) * 60);
-if (typeof module !== "undefined") module.exports = { sameTown, courte, streetOnly, sameStreet, nearToFar, haversine, roadKm, optimise, tourKm, neighbourPairs, parseCsv, detectColumns, rowsToParcels, judge, groupStops, pairKey, plain, legMinutes };
+// ---------- Plusieurs chauffeurs ----------
+/** Durée d'une suite d'arrêts, en minutes : route, arrêts, retour éventuel. */
+function dureeTournee(depot, seq, end, { known = null, svc = 2 } = {}) {
+  let t = 0, p = depot; for (const s of seq) { t += legMinutes(roadKm(p, s, known)) + svc + 0.5 * (s.parcels.length - 1); p = s; }
+  return end && seq.length ? t + legMinutes(roadKm(p, end, known)) : t;
+}
+/**
+ * Partage les arrêts entre k chauffeurs, avec des journées les plus égales possible.
+ * On range d'abord tous les arrêts sur une grande boucle, puis on la coupe en k morceaux :
+ * chaque chauffeur garde ainsi un secteur d'un seul tenant.
+ */
+function repartir(depot, stops, k, end, opt = {}) {
+  if (k <= 1 || stops.length <= k) return [stops.slice()].filter((g) => g.length);
+  const { known = null, svc = 2 } = opt, n = stops.length;
+  const angle = (s) => Math.atan2(s.lat - depot.lat, (s.lon - depot.lon) * Math.cos(depot.lat * Math.PI / 180));
+  const boucles = [optimise(depot, stops, { known, budgetMs: opt.budgetMs || 1500 }).order, stops.map((_, i) => i).sort((a, b) => angle(stops[a]) - angle(stops[b]))];
+  const jambe = (a, b) => legMinutes(roadKm(a, b, known)), poids = stops.map((s) => svc + 0.5 * (s.parcels.length - 1));
+  let best = null;
+  for (const b of boucles) for (let d = 0; d < 24; d++) {
+    const o = Array.from({ length: n }, (_, i) => b[(i + Math.floor((d * n) / 24)) % n]);
+    const couper = (max) => {
+      const cuts = []; let i = 0;
+      while (i < n) {
+        let j = i, t = jambe(depot, stops[o[i]]) + poids[o[i]];
+        if (t + (end ? jambe(stops[o[i]], end) : 0) > max) return null;
+        while (j + 1 < n) { const u = t + jambe(stops[o[j]], stops[o[j + 1]]) + poids[o[j + 1]]; if (u + (end ? jambe(stops[o[j + 1]], end) : 0) > max) break; t = u; j++; }
+        cuts.push(o.slice(i, j + 1)); i = j + 1; if (cuts.length > k) return null;
+      }
+      return cuts;
+    };
+    let lo = 0, hi = best ? best.max : 1e5, got = couper(hi); if (!got) continue;
+    while (hi - lo > 1) { const m = (lo + hi) / 2, c = couper(m); if (c) { got = c; hi = m; } else lo = m; }
+    if (!best || hi < best.max - 0.5) best = { max: hi, groupes: got };
+  }
+  let G = best.groupes.map((g) => g.map((i) => stops[i])); while (G.length < k) { G.sort((a, b) => b.length - a.length); const g = G.shift(), h = g.length >> 1; if (!h) { G.push(g); break; } G.push(g.slice(0, h), g.slice(h)); }
+  const calc = (g) => { const seq = optimise(depot, g, { known, end, retour: !!end, budgetMs: 60 }).order.map((i) => g[i]); return { seq, t: dureeTournee(depot, seq, end, { known, svc }) }; };
+  let R = G.map(calc);
+  // Puis le plus chargé cède ses arrêts proches du secteur d'un autre, tant que la plus longue journée raccourcit.
+  for (let tour = 0; tour < 60; tour++) {
+    const w = R.reduce((m, r, i) => (r.t > R[m].t ? i : m), 0), essais = [];
+    R.forEach((r, j) => { if (j !== w) for (const s of R[w].seq) essais.push([Math.min(...r.seq.map((x) => haversine(s, x))) + (r.t - R[w].t) / 60, s, j]); });
+    essais.sort((a, b) => a[0] - b[0]); let bouge = false;
+    for (const [, s, j] of essais.slice(0, 12)) {
+      const a = calc(R[w].seq.filter((x) => x !== s)), b = calc([...R[j].seq, s]);
+      if (Math.max(a.t, b.t) < R[w].t - 0.5) { R[w] = a; R[j] = b; bouge = true; break; }
+    }
+    if (!bouge) break;
+  }
+  return R.map((r) => r.seq);
+}
+if (typeof module !== "undefined") module.exports = { repartir, dureeTournee, lirePosition, devineColonnes, sameTown, courte, streetOnly, sameStreet, nearToFar, haversine, roadKm, optimise, tourKm, neighbourPairs, parseCsv, detectColumns, rowsToParcels, judge, groupStops, pairKey, plain, legMinutes };

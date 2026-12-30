@@ -3,7 +3,7 @@
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { assertBelongsToOrg, assertCanOperateRun, getMasterOrgId, requireRole, requireSession } from "@/lib/authz";
-import { EVENT_TOURNEE, JOURS_CONSERVATION, jourParis, lireTournee, relireTournee, type StatutArret } from "@/lib/tournee-commune";
+import { EVENT_PREPARATION, EVENT_TOURNEE, JOURS_CONSERVATION, jourParis, lirePreparation, lireTournee, relireTournee, titrePreparation, type Preparation, type StatutArret } from "@/lib/tournee-commune";
 
 type Reponse = { ok: true } | { ok: false; erreur: string; confirmer?: boolean };
 const echec = (e: unknown): Reponse => ({ ok: false, erreur: e instanceof Error ? e.message : "Erreur inattendue." });
@@ -43,7 +43,7 @@ export async function publierTournee(driverId: string, date: string, contenu: un
     await prisma.$transaction([
       // Adresses de destinataires : rien n'est garde au-dela du delai annonce.
       prisma.eventsLog.deleteMany({
-        where: { organization_id: orgId, event_type: EVENT_TOURNEE, event_timestamp: { lt: new Date(`${jourParis(new Date(), -JOURS_CONSERVATION)}T00:00:00Z`) } },
+        where: { organization_id: orgId, event_type: { in: [EVENT_TOURNEE, EVENT_PREPARATION] }, event_timestamp: { lt: new Date(`${jourParis(new Date(), -JOURS_CONSERVATION)}T00:00:00Z`) } },
       }),
       prisma.eventsLog.deleteMany({ where: { ...cle, organization_id: orgId } }),
       prisma.eventsLog.create({
@@ -64,6 +64,53 @@ export async function supprimerTournee(id: string): Promise<Reponse> {
     await prisma.eventsLog.deleteMany({ where: { id, organization_id: session.user.organization_id, event_type: EVENT_TOURNEE } });
     revalidatePath("/dispatch/optimisation");
     revalidatePath("/driver");
+    return { ok: true };
+  } catch (e) {
+    return echec(e);
+  }
+}
+
+/** Garde une preparation dans PGM. Avec un id, met a jour la meme au lieu d'en creer une autre. Rien n'est envoye aux chauffeurs. */
+export async function enregistrerPreparation(contenu: unknown, id?: string): Promise<{ ok: true; id: string } | { ok: false; erreur: string }> {
+  try {
+    const session = await exigerExploitation();
+    const orgId = session.user.organization_id;
+    const p = lirePreparation(contenu);
+    const le = new Date();
+    const metadata_json = { ...p, resume: { titre: titrePreparation(p), par: (session.user.email ?? "").split("@")[0], le: le.toISOString() } };
+    await prisma.eventsLog.deleteMany({
+      where: { organization_id: orgId, event_type: EVENT_PREPARATION, event_timestamp: { lt: new Date(`${jourParis(le, -JOURS_CONSERVATION)}T00:00:00Z`) } },
+    });
+    if (id) {
+      const r = await prisma.eventsLog.updateMany({ where: { id, organization_id: orgId, event_type: EVENT_PREPARATION }, data: { metadata_json, event_timestamp: le } });
+      if (r.count) { revalidatePath("/dispatch/optimisation"); return { ok: true, id }; }
+    }
+    const cree = await prisma.eventsLog.create({
+      data: { organization_id: orgId, event_type: EVENT_PREPARATION, event_timestamp: le, source: "admin_panel", metadata_json }, select: { id: true },
+    });
+    revalidatePath("/dispatch/optimisation");
+    return { ok: true, id: cree.id };
+  } catch (e) {
+    return { ok: false, erreur: e instanceof Error ? e.message : "Erreur inattendue." };
+  }
+}
+
+export async function chargerPreparation(id: string): Promise<{ ok: true; preparation: Preparation } | { ok: false; erreur: string }> {
+  try {
+    const session = await exigerExploitation();
+    const ligne = await prisma.eventsLog.findFirst({ where: { id, organization_id: session.user.organization_id, event_type: EVENT_PREPARATION }, select: { metadata_json: true } });
+    if (!ligne) throw new Error("Cette préparation n'existe plus. Actualisez la page.");
+    return { ok: true, preparation: lirePreparation(ligne.metadata_json) };
+  } catch (e) {
+    return { ok: false, erreur: e instanceof Error ? e.message : "Erreur inattendue." };
+  }
+}
+
+export async function supprimerPreparation(id: string): Promise<Reponse> {
+  try {
+    const session = await exigerExploitation();
+    await prisma.eventsLog.deleteMany({ where: { id, organization_id: session.user.organization_id, event_type: EVENT_PREPARATION } });
+    revalidatePath("/dispatch/optimisation");
     return { ok: true };
   } catch (e) {
     return echec(e);

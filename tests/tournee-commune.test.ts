@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { heure, jourParis, jourPropose, lienWaze, lireTournee, relireTournee, resumeAvancement, trouverArret } from "../src/lib/tournee-commune";
+import { heure, jourParis, jourPropose, lienWaze, lirePreparation, lireTournee, titrePreparation, relireTournee, resumeAvancement, trouverArret } from "../src/lib/tournee-commune";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const M: any = createRequire(path.join(process.cwd(), "package.json"))("./scripts/outil-tournee/core.js");
@@ -60,6 +60,32 @@ check("coordonnees absentes refusees", leve(avec({ stops: [{ ...bon.stops[0], la
 check("plus de 1000 arrets refuse", leve(avec({ stops: Array(1001).fill(bon.stops[0]) })));
 check("couleur piegee remplacee", lireTournee({ ...bon, clients: [{ nom: "A", col: "red;background:url(x)", txt: "#fff" }, bon.clients[1]] }).clients[0].col === "#334155");
 check("ligne abimee : null, pas d'erreur", relireTournee({ stops: "?" }) === null && relireTournee(null) === null);
+
+// --- Preparation gardee dans PGM ---
+const prep = { mode: "boucle", depot: bon.depot, depart: "10:30", svc: 2, nb: "min", maxh: 9, clients: [{ nom: "GoFo", col: 1 }, { nom: "Cainiao", col: 2 }],
+  tours: [[[1, "D1", "1 rue A", "X", "88000", 48.1, 6.4, "1 Rue A, 88000 X", "ok", "Mme SECRET"]], [[1, "D2", "2 rue B", "", "88000", 48.2, 6.5, "2 Rue B", "pirate"]]], hors: [[1, "D3", "?", "", "", null, null, "", "introuvable"]] };
+const pr = lirePreparation(prep);
+check("preparation relue, sans champ inconnu", pr.tours.length === 2 && pr.tours[1][0][8] === "verifier" && !JSON.stringify(pr).includes("SECRET") && JSON.stringify(lirePreparation(pr)) === JSON.stringify(pr));
+check("titre de preparation", titrePreparation(pr) === "Cainiao : 3 colis, 2 tournées");
+check("preparation vide, client inconnu ou colis non place : refus", leve(() => lirePreparation({ ...prep, tours: [] })) && leve(() => lirePreparation({ ...prep, tours: [[[9, "D1"]]] })) && leve(() => lirePreparation({ ...prep, tours: [prep.hors] })));
+
+// --- Partage entre chauffeurs ---
+const D0 = { lat: 48.2, lon: 6.4 };
+const arrets = Array.from({ length: 90 }, (_, i) => ({ lat: 48.2 + Math.sin(i * 2.4) * (0.05 + (i % 9) * 0.03), lon: 6.4 + Math.cos(i * 2.4) * (0.05 + (i % 9) * 0.04), parcels: [{ ref: String(i) }] }));
+for (const k of [2, 3, 5]) {
+  const g = M.repartir(D0, arrets, k, D0, { svc: 2, budgetMs: 200 });
+  const durees = g.map((x: unknown[]) => M.dureeTournee(D0, x, D0, { svc: 2 }));
+  check(`${k} chauffeurs : aucun colis perdu ni en double, journees equilibrees`, g.length === k && new Set(g.flat()).size === 90 && g.flat().length === 90 && Math.max(...durees) < Math.min(...durees) * 1.4);
+}
+
+// --- Fichiers des clients ---
+const cai = [['Numéro de commande commerciale', 'Numéro logistique', 'Numéro réel du colis', 'Receiver"s City', 'Receiver"s Zip Code', 'Receiver"s Detail Address', 'Étiquette de code postal invalide', 'Modified City', 'Modified Zip Code', 'Modified Detail Address', "Shipper's Zip Code"],
+  ["DOFR1HD", "LP1", "", "EPINAL", "88000.0", "1 rue A", "false", "", "", "", ""], ["DOFR2HD", "LP2", "", "Vosges", "88200.0", "2 rue fausse", "false", "Éloyes", "88510.0", "2 rue B", ""]];
+const pc = M.rowsToParcels(cai, M.detectColumns(cai), 0);
+check("fichier Cainiao : bonnes colonnes, adresse corrigee prioritaire", pc[0].cp === "88000" && pc[0].ref === "DOFR1HD" && pc[1].cp === "88510" && pc[1].query === "2 rue B 88510 Éloyes");
+const cpv = Array.from({ length: 12 }, (_, i) => [`Q9${1000000000 + i}`, "", "", `${i + 1} RUE DE LA GARE`, "", i % 2 ? "EPINAL" : "GERARDMER", i % 2 ? "88000" : "88400", "", ""]);
+const pv = M.rowsToParcels(cpv, M.detectColumns(cpv), 0);
+check("fichier Colis Prive sans titres : colonnes devinees", pv.length === 12 && pv[0].cp === "88400" && pv[0].ville === "GERARDMER" && pv[0].ref === "Q91000000000");
 
 // --- Avancement ---
 const e = relireTournee({ ...t, date: "2026-12-30", done: { "0": { s: "livre", at: "2026-12-30T10:00:00Z" }, "1": { s: "pirate" }, x: { s: "livre" } } })!;

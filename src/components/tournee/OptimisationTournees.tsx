@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { publierTournee, supprimerTournee } from "@/lib/tournee-actions";
-import type { Tournee, Avancement } from "@/lib/tournee-commune";
+import { chargerPreparation, enregistrerPreparation, publierTournee, supprimerPreparation, supprimerTournee } from "@/lib/tournee-actions";
+import type { Tournee, Avancement, ResumePreparation } from "@/lib/tournee-commune";
 import { CarteTournee } from "@/components/tournee/CarteTournee";
 
 export type SuiviTournee = {
@@ -13,7 +13,8 @@ export type SuiviTournee = {
   total: number; livres: number; echecs: number; restants: number; dernier: string | null; pct: number;
 };
 type Chauffeur = { id: string; nom: string; compte: boolean };
-type Envoi = { tournee: { stops: unknown[]; km: number }; hors: number; aVerifier: number };
+type Envoi = { tournee: { stops: unknown[]; km: number }; hors: number; aVerifier: number; rang?: number; total?: number };
+type PreparationListee = ResumePreparation & { id: string };
 
 const OUTIL = "/dispatch/optimisation/outil.html?pgm=1";
 const champ = "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-[15px] text-slate-900";
@@ -26,8 +27,8 @@ function libelleJour(date: string, aujourdhui: string) {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 }
 
-export function OptimisationTournees({ chauffeurs, suivi, aujourdhui, jourPropose }: {
-  chauffeurs: Chauffeur[]; suivi: SuiviTournee[]; aujourdhui: string; jourPropose: string;
+export function OptimisationTournees({ chauffeurs, suivi, preparations, aujourdhui, jourPropose }: {
+  chauffeurs: Chauffeur[]; suivi: SuiviTournee[]; preparations: PreparationListee[]; aujourdhui: string; jourPropose: string;
 }) {
   const router = useRouter();
   const cadre = useRef<HTMLIFrameElement>(null);
@@ -40,17 +41,31 @@ export function OptimisationTournees({ chauffeurs, suivi, aujourdhui, jourPropos
   // La premiere tournee montre sa carte d'office ; les autres au clic, pour ne pas charger dix cartes.
   const [cartes, setCartes] = useState<Record<string, boolean>>({});
   const [enCours, lancer] = useTransition();
+  // Preparation ouverte : un nouvel enregistrement met a jour la meme.
+  const ouverte = useRef<string | undefined>(undefined);
+  const [prepASupprimer, setPrepASupprimer] = useState("");
 
   useEffect(() => {
     // Seul notre propre cadre peut proposer une tournee : meme origine, meme fenetre.
     const recevoir = (e: MessageEvent) => {
-      if (e.origin !== window.location.origin || e.source !== cadre.current?.contentWindow || e.data?.type !== "tournee-commune") return;
+      if (e.origin !== window.location.origin || e.source !== cadre.current?.contentWindow) return;
+      if (e.data?.type === "tournee-preparation") {
+        lancer(async () => {
+          const r = await enregistrerPreparation(e.data.preparation, ouverte.current).catch(() => ({ ok: false as const, erreur: "Connexion perdue. Réessayez." }));
+          if (!r.ok) { toast.error(r.erreur); return; }
+          ouverte.current = r.id;
+          toast.success("Préparation enregistrée. Rien n'a été envoyé aux chauffeurs.");
+          router.refresh();
+        });
+        return;
+      }
+      if (e.data?.type !== "tournee-commune") return;
       setAvis(null);
       setEnvoi(e.data as Envoi);
     };
     window.addEventListener("message", recevoir);
     return () => window.removeEventListener("message", recevoir);
-  }, []);
+  }, [router]);
   useEffect(() => { if (new URLSearchParams(window.location.search).get("vue") === "suivre") setVue("suivre"); }, []);
   const fermer = useCallback(() => { setEnvoi(null); setAvis(null); }, []);
   useEffect(() => {
@@ -66,14 +81,32 @@ export function OptimisationTournees({ chauffeurs, suivi, aujourdhui, jourPropos
     const r = await publierTournee(chauffeur, date, envoi.tournee, remplacer).catch(() => ({ ok: false as const, erreur: "Connexion perdue. Réessayez.", confirmer: false }));
     if (!r.ok) { setAvis({ texte: r.erreur, confirmer: !!r.confirmer }); return; }
     toast.success(`Tournée envoyée à ${choisi?.nom ?? "ce chauffeur"}.`);
+    cadre.current?.contentWindow?.postMessage({ type: "tournee-envoyee", rang: envoi.rang ?? 1, chauffeur: choisi?.nom ?? "" }, window.location.origin);
     fermer();
-    setVue("suivre");
+    setChauffeur("");
+    // Plusieurs chauffeurs : on reste ici pour envoyer la tournee suivante.
+    if ((envoi.total ?? 1) < 2) setVue("suivre");
     router.refresh();
   });
   const supprimer = (id: string) => lancer(async () => {
     const r = await supprimerTournee(id).catch(() => ({ ok: false as const, erreur: "Connexion perdue. Réessayez." }));
     if (r.ok) toast.success("Tournée supprimée."); else toast.error(r.erreur);
     setASupprimer("");
+    router.refresh();
+  });
+
+  const reprendre = (id: string) => lancer(async () => {
+    const r = await chargerPreparation(id).catch(() => ({ ok: false as const, erreur: "Connexion perdue. Réessayez." }));
+    if (!r.ok) { toast.error(r.erreur); return; }
+    ouverte.current = id;
+    cadre.current?.contentWindow?.postMessage({ type: "tournee-reprendre", preparation: r.preparation }, window.location.origin);
+    cadre.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  const oublier = (id: string) => lancer(async () => {
+    const r = await supprimerPreparation(id).catch(() => ({ ok: false as const, erreur: "Connexion perdue. Réessayez." }));
+    if (r.ok) toast.success("Préparation supprimée."); else toast.error(r.erreur);
+    if (ouverte.current === id) ouverte.current = undefined;
+    setPrepASupprimer("");
     router.refresh();
   });
 
@@ -90,7 +123,33 @@ export function OptimisationTournees({ chauffeurs, suivi, aujourdhui, jourPropos
       </div>
 
       {/* Le cadre reste monte quand on change d'onglet : une preparation en cours n'est jamais perdue. */}
-      <div className={vue === "preparer" ? "" : "hidden"}>
+      <div className={vue === "preparer" ? "space-y-4" : "hidden"}>
+        {preparations.length > 0 && (
+          <section aria-label="Préparations enregistrées" className="rounded-2xl border border-slate-200 bg-white px-5 py-3">
+            <h2 className="text-sm font-bold text-slate-900">Préparations enregistrées</h2>
+            <ul className="mt-1 divide-y divide-slate-100">
+              {preparations.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
+                  <div className="min-w-0 grow">
+                    <p className="font-semibold text-slate-900">{p.titre}</p>
+                    <p className="text-sm text-slate-600" suppressHydrationWarning>{p.par ? `${p.par}, ` : ""}{new Date(p.le).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}</p>
+                  </div>
+                  {prepASupprimer === p.id ? (
+                    <>
+                      <button type="button" disabled={enCours} onClick={() => oublier(p.id)} className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-bold text-white hover:bg-rose-700">Oui, supprimer</button>
+                      <button type="button" onClick={() => setPrepASupprimer("")} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">Garder</button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" disabled={enCours} onClick={() => reprendre(p.id)} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-50">Ouvrir</button>
+                      <button type="button" aria-label={`Supprimer la préparation ${p.titre}`} onClick={() => setPrepASupprimer(p.id)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:text-rose-700">Supprimer</button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <iframe ref={cadre} src={OUTIL} title="Préparer la tournée commune" allow="camera; clipboard-write"
           className="block h-[calc(100dvh-150px)] min-h-[560px] w-full rounded-2xl border border-slate-200 bg-[#f3f5f7]" />
       </div>
@@ -148,7 +207,7 @@ export function OptimisationTournees({ chauffeurs, suivi, aujourdhui, jourPropos
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/60 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) fermer(); }}>
           <div role="dialog" aria-modal="true" aria-labelledby="envoi-titre" className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <h2 id="envoi-titre" className="text-xl font-extrabold text-slate-900">Envoyer au chauffeur</h2>
-            <p className="mt-1 text-sm text-slate-600">{envoi.tournee.stops.length} arrêts, {Math.round(envoi.tournee.km)} km.</p>
+            <p className="mt-1 text-sm text-slate-600">{(envoi.total ?? 1) > 1 ? `Tournée ${envoi.rang} sur ${envoi.total}, ` : ""}{envoi.tournee.stops.length} arrêts, {Math.round(envoi.tournee.km)} km.</p>
             {envoi.hors > 0 && <p className="mt-3 rounded-lg bg-amber-100 p-3 text-sm font-semibold text-amber-900">{envoi.hors} colis sans adresse trouvée : il ne sera pas dans la tournée. Corrige-le d&apos;abord si tu peux.</p>}
             {envoi.aVerifier > 0 && <p className="mt-3 rounded-lg bg-amber-100 p-3 text-sm text-amber-900">{envoi.aVerifier} adresse{envoi.aVerifier > 1 ? "s" : ""} à vérifier : le chauffeur sera prévenu à l&apos;arrêt.</p>}
             <label className="mt-4 block text-sm font-semibold text-slate-700">Chauffeur
