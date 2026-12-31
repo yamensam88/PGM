@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { AUCUNE_FICHE, resolveSessionDriver } from "@/lib/authz";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -41,7 +42,7 @@ export default async function DriverDeliveriesPage(props: { searchParams: Promis
     driver = await prisma.driver.findFirst({
       where: { 
         organization_id: orgId,
-        email: session.user.email
+        id: (await resolveSessionDriver())?.id ?? AUCUNE_FICHE
       }
     });
   }

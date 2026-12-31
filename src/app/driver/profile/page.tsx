@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { AUCUNE_FICHE, resolveSessionDriver } from "@/lib/authz";
 import { calculateLeaveBalance } from "@/lib/leave";
 import { hrSettingsFor } from "@/lib/hr-settings";
 import { getServerSession } from "next-auth";
@@ -18,7 +19,7 @@ export default async function DriverProfilePage() {
   if (['admin', 'owner', 'dispatcher', 'manager'].includes(session.user.role as string)) {
     driver = await prisma.driver.findFirst({ where: { organization_id: orgId } });
   } else {
-    driver = await prisma.driver.findFirst({ where: { organization_id: orgId, email: session.user.email } });
+    driver = await prisma.driver.findFirst({ where: { organization_id: orgId, id: (await resolveSessionDriver())?.id ?? AUCUNE_FICHE } });
   }
 
   if (!driver) return <div className="p-4 text-center mt-20 font-bold text-zinc-500">Profil Introuvable</div>;

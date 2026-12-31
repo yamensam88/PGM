@@ -178,6 +178,8 @@ export async function assertTrialQuota(orgId: string, kind: "vehicles" | "runs")
  * Retourne null si aucun profil chauffeur n'est trouvé.
  */
 // fix P0-05
+/** Identifiant qui ne correspond a aucune fiche : un compte sans fiche ne voit rien. */
+export const AUCUNE_FICHE = "00000000-0000-0000-0000-000000000000";
 export async function resolveSessionDriver(): Promise<{ id: string } | null> {
   const session = await requireSession();
   const orgId = session.user.organization_id;

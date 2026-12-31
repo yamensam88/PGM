@@ -24,8 +24,13 @@ export const authOptions: NextAuthOptions = {
 
         // isolation-ok : la connexion precede l'organisation. L'identifiant est
         // unique sur toute la base, donc la recherche ne peut pas etre filtree ici.
-        const user = await prisma.user.findFirst({
+        const exact = await prisma.user.findFirst({
           where: { email: credentials.email },
+        });
+        // Un telephone met une majuscule au debut et parfois une espace a la fin.
+        // isolation-ok : meme raison que ci-dessus.
+        const user = exact ?? await prisma.user.findFirst({
+          where: { email: credentials.email.trim().toLowerCase() },
         });
 
         // Message volontairement identique pour un compte inexistant et un mot de passe faux :

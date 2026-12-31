@@ -19,6 +19,8 @@ import { measureFuel, fuelGap } from "@/lib/fuel-measured";
 import { ClientRateCardsManager } from "@/components/settings/ClientRateCardsManager";
 import { DeleteUserButton } from "@/components/settings/DeleteUserButton";
 import { ChangeUserPasswordButton } from "@/components/settings/ChangeUserPasswordButton";
+import { AccesChauffeurs } from "@/components/settings/AccesChauffeurs";
+import { proposerIdentifiant } from "@/lib/acces-chauffeurs";
 import { ManageUserPermissions } from "@/components/settings/ManageUserPermissions";
 import { OrganizationProfileForm } from "@/components/settings/OrganizationProfileForm";
 import prisma from "@/lib/prisma";
@@ -78,6 +80,28 @@ export default async function SettingsPage({
       role: { in: ['admin', 'owner', 'manager', 'dispatcher', 'hr', 'finance'] }
     },
     orderBy: { created_at: 'asc' }
+  });
+
+  // Acces des chauffeurs : la fiche RH et son compte, relies par le lien direct ou par la meme adresse.
+  const [fiches, comptesChauffeurs] = await Promise.all([
+    prisma.driver.findMany({
+      where: { organization_id: session.user.organization_id, deleted_at: null, status: "active" },
+      select: { id: true, first_name: true, last_name: true, email: true, user_id: true },
+      orderBy: [{ last_name: "asc" }, { first_name: "asc" }],
+    }),
+    prisma.user.findMany({
+      where: { organization_id: session.user.organization_id, role: "driver", deleted_at: null },
+      select: { id: true, email: true, last_login_at: true },
+    }),
+  ]);
+  const suffixe = (organization?.name || "").split(/\s+/)[0];
+  const lignesAcces = fiches.map((d) => {
+    const u = comptesChauffeurs.find((c) => c.id === d.user_id) ?? comptesChauffeurs.find((c) => !!d.email && c.email === d.email);
+    return {
+      id: d.id, nom: `${d.first_name} ${d.last_name}`.replace(/\s+/g, " ").trim(), identifiant: u?.email ?? null,
+      propose: proposerIdentifiant(d.last_name || d.first_name, suffixe),
+      connexion: u?.last_login_at ? u.last_login_at.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : null,
+    };
   });
 
   // Cout carburant reellement constate, pour le confronter a la valeur saisie.
@@ -212,6 +236,16 @@ export default async function SettingsPage({
                       </div>
                    </div>
                  ))}
+              </CardContent>
+            </Card>
+
+            <Card className="border-zinc-200 shadow-sm dark:border-slate-200 dark:bg-white/50">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Key className="w-5 h-5 text-indigo-500" /> Accès des chauffeurs</CardTitle>
+                <CardDescription>L&apos;identifiant et le mot de passe de chacun pour son interface chauffeur. Aucun e-mail n&apos;est envoyé.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <AccesChauffeurs lignes={lignesAcces} />
               </CardContent>
             </Card>
           </TabsContent>
