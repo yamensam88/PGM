@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pointerArret } from "@/lib/tournee-actions";
-import { heure, lienWaze, resumeAvancement, type Avancement, type StatutArret, type TourneeEnregistree } from "@/lib/tournee-commune";
+import { heure, lienAppli, lienWaze, resumeAvancement, type Avancement, type StatutArret, type TourneeEnregistree } from "@/lib/tournee-commune";
 import { CarteTournee } from "@/components/tournee/CarteTournee";
 import { ScannerColis } from "@/components/tournee/ScannerColis";
 
@@ -25,6 +25,14 @@ export function TourneeChauffeur({ id, tournee, aujourdhui, apercu }: { id: stri
   const [scan, setScan] = useState(false);
   const [charges, setCharges] = useState<string[]>([]);
   const [erreur, setErreur] = useState("");
+  // Connus seulement dans le navigateur : type de telephone, et retour d'une appli qui ne s'est pas ouverte.
+  const [tel, setTel] = useState({ ua: "", retour: "", absente: false });
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    const absente = u.searchParams.get("appli") === "absente";
+    u.searchParams.set("appli", "absente");
+    setTel({ ua: navigator.userAgent, retour: u.href, absente });
+  }, []);
   const carte = useRef<HTMLElement>(null);
   const envoiEnCours = useRef(false);
   const file = useRef<Attente>({});
@@ -115,6 +123,10 @@ export function TourneeChauffeur({ id, tournee, aujourdhui, apercu }: { id: stri
       <div className="mt-3 grid grid-cols-2 gap-2">
         <a href={lienWaze({ lat: s.lat, lon: s.lon, label: s.a, sure: s.s === "ok" })} target="_blank" rel="noopener noreferrer"
           className="col-span-2 rounded-xl bg-zinc-900 py-4 text-center text-lg font-extrabold text-white active:bg-zinc-700">Ouvrir Waze</a>
+        {!d && tournee.clients.map((c, k) => {
+          const l = tel.ua && s.p.some(([x]) => x === k) ? lienAppli(c.nom, tel.ua, tel.retour) : null;
+          return l ? <a key={k} href={l.href} className="col-span-2 rounded-xl py-4 text-center text-lg font-extrabold active:opacity-80" style={{ background: c.col, color: c.txt }}>Ouvrir {l.nom}</a> : null;
+        })}
         {!apercu && (d ? (
           <button type="button" onClick={() => pointer(i, null)} className="col-span-2 rounded-xl border border-zinc-300 bg-white py-3 font-bold text-zinc-800">Annuler le pointage</button>
         ) : (
@@ -136,6 +148,8 @@ export function TourneeChauffeur({ id, tournee, aujourdhui, apercu }: { id: stri
   return (
     <div className="space-y-4">
       {apercu && <p className="rounded-xl bg-indigo-100 px-4 py-3 text-sm font-semibold text-indigo-900">Aperçu de la tournée de {apercu}. Le pointage est réservé au chauffeur. <Link href="/dispatch/optimisation?vue=suivre" className="underline">Retour</Link></p>}
+
+      {tel.absente && <p role="alert" className="rounded-xl bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-900">L&apos;appli ne s&apos;est pas ouverte. Ouvre-la depuis ton téléphone, puis reviens ici.</p>}
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4">
         <div className="flex items-baseline justify-between gap-3">

@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { heure, jourParis, jourPropose, lienWaze, lirePreparation, lireTournee, titrePreparation, relireTournee, resumeAvancement, trouverArret } from "../src/lib/tournee-commune";
+import { heure, jourParis, jourPropose, lienAppli, lienWaze, lirePreparation, lireTournee, titrePreparation, relireTournee, resumeAvancement, trouverArret } from "../src/lib/tournee-commune";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const M: any = createRequire(path.join(process.cwd(), "package.json"))("./scripts/outil-tournee/core.js");
@@ -14,6 +14,14 @@ let ok = 0;
 const rates: string[] = [];
 const check = (nom: string, c: boolean, d = "") => { if (c) ok++; else rates.push(nom + (d ? " — " + d : "")); console.log(`${c ? "✅" : "❌"} ${nom}${c || !d ? "" : " — " + d}`); };
 const leve = (f: () => unknown) => { try { f(); return false; } catch { return true; } };
+
+// --- Bouton vers l'appli du client ---
+const IP = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", AN = "Mozilla/5.0 (Linux; Android 14)", PC = "Mozilla/5.0 (Windows NT 10.0)";
+const RET = "https://www.pgm.supply/driver/tournee?id=1&appli=absente";
+check("Appli : iPhone, fiche App Store de chaque client", lienAppli("Cainiao", IP, RET)?.href.endsWith("id6701999059") === true && lienAppli("GOFO", IP, RET)?.href.endsWith("id6451254755") === true);
+check("Appli : Android GoFo, repli Play Store", /package=com\.cps\.courier\.android;.*play\.google\.com/.test(lienAppli("GoFo", AN, RET)?.href ?? ""));
+check("Appli : Android Cainiao, repli sur PGM", (lienAppli("CAINIAO", AN, RET)?.href ?? "").includes(encodeURIComponent(RET)));
+check("Appli : rien sur ordinateur ni pour un autre client", lienAppli("GoFo", PC, RET) === null && lienAppli("Colis Privé", IP, RET) === null);
 
 // --- Moteur : compare a la solution exacte sur de petits cas ---
 let g = 11;

@@ -197,6 +197,28 @@ export function lienWaze(p: { lat: number; lon: number; label: string; sure: boo
     : `https://waze.com/ul?q=${encodeURIComponent(p.label)}`;
 }
 
+/**
+ * Applis ou le chauffeur scanne le colis, une par client. Aucune n'a de lien public
+ * vers un colis precis : on ouvre l'appli, le chauffeur y est deja connecte et scanne.
+ *   iPhone  : fiche App Store, qui affiche « Ouvrir » (pas de lien direct connu).
+ *   Android : lancement direct ; sinon Play Store, ou retour sur PGM pour Cainiao,
+ *             dont l'appli n'est pas au Play Store. Son nom technique est deduit de la
+ *             version espagnole (com.cainiao.cs.global.es) : A CONFIRMER sur un telephone.
+ */
+const APPLIS = [
+  { cle: /ca[iï]niao/i, nom: "Cainiao", ios: "https://apps.apple.com/fr/app/lds-epod-fr/id6701999059", android: "com.cainiao.cs.global.fr", playStore: false },
+  { cle: /gofo/i, nom: "GoFo", ios: "https://apps.apple.com/fr/app/gofo-courier-fr/id6451254755", android: "com.cps.courier.android", playStore: true },
+];
+/** Lien qui ouvre l'appli du client sur ce telephone ; null si client inconnu ou ordinateur. */
+export function lienAppli(client: string, userAgent: string, retour: string): { nom: string; href: string } | null {
+  const a = APPLIS.find((x) => x.cle.test(client));
+  if (!a) return null;
+  if (/iPhone|iPad|iPod/i.test(userAgent)) return { nom: a.nom, href: a.ios };
+  if (!/Android/i.test(userAgent)) return null;
+  const repli = a.playStore ? `https://play.google.com/store/apps/details?id=${a.android}` : retour;
+  return { nom: a.nom, href: `intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${a.android};S.browser_fallback_url=${encodeURIComponent(repli)};end` };
+}
+
 const nu = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 /** Retrouve l'arret d'un colis a partir du code-barres lu. -1 si le colis n'est pas dans la tournee. */
 export function trouverArret(stops: ArretTournee[], code: string): { arret: number; client: number; ref: string } | null {
